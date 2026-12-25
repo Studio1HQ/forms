@@ -4,7 +4,6 @@ import { ArrowUpRight, BookOpen, CircleAlert, CircleCheck, CircleQuestionMark, K
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CHANGES } from "@/lib/changelog";
-import { SilverIcon } from "./silver";
 import styles from "./help-menu.module.css";
 
 const SHORTCUTS = [
@@ -96,9 +95,6 @@ export function HelpMenu({ className }: { className: string }) {
         <Link href="/settings/requests?kind=feature" onClick={close}>
           <Lightbulb size={18} aria-hidden="true" /> Request a feature
         </Link>
-        <a href="https://github.com/Studio1HQ/forms" target="_blank" rel="noreferrer" onClick={close}>
-          <SilverIcon name="github" size={18} color="currentColor" /> One Forms on GitHub {away}
-        </a>
         <hr />
         <h2>What’s new</h2>
         <ul>
