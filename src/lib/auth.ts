@@ -12,7 +12,7 @@ import { getDb, schema } from "@/db";
 import { NOT_A_MEMBER, mayEnter, teamCodeWorks } from "./access";
 import { allow, clearCounters, clientIp, isSameOrigin } from "./http";
 import { claimInvites } from "./orgs";
-import { OPEN_LOGIN_PATH, openLogin } from "./open-login";
+import { LOCAL_TEST_USER, OPEN_LOGIN_PATH, openLogin } from "./open-login";
 import { hashPassword, verifyPassword } from "./password-hash";
 import { isReady, keysOf } from "./providers";
 
@@ -207,7 +207,7 @@ export const getUser = cache(async () => {
 
 export async function requireUser() {
   const user = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(LOCAL_TEST_USER ? "/api/local-login" : "/login");
   return user;
 }
 

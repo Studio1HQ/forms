@@ -59,6 +59,12 @@ input.title:focus {
   border-block: 2px solid transparent;
   color: var(--dim);
   white-space: nowrap;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease;
+}
+.tabs > a svg {
+  transition: filter 180ms ease;
 }
 .tabs > a:is(:hover, [aria-current]) svg {
   filter: brightness(0.62);

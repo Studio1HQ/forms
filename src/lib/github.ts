@@ -24,12 +24,25 @@ function github(path: string) {
   });
 }
 
+/**
+ * Says in the logs why GitHub refused. Without GITHUB_TOKEN it allows 60 requests an hour for each address,
+ * and on Cloudflare that address is shared with other sites, so the allowance is usually already used up.
+ */
+function refused(res: Response) {
+  const spent = res.headers.get("x-ratelimit-remaining") === "0" || res.status === 429;
+  const why = spent ? (process.env.GITHUB_TOKEN ? "the token's hourly limit is used up" : "the hourly limit without a token is used up: set GITHUB_TOKEN") : "check GITHUB_TOKEN if it is 401";
+  console.error(`GitHub refused a star check: HTTP ${res.status}, ${why}`);
+}
+
 /** Resolves a repository to its current name, following renames. */
 export async function findRepo(repo: string): Promise<{ status: "ok"; name: string } | { status: "missing" | "unavailable" }> {
   try {
     const res = await github(`/repos/${repo}`);
     if (res.status === 404) return { status: "missing" };
-    if (!res.ok) return { status: "unavailable" };
+    if (!res.ok) {
+      refused(res);
+      return { status: "unavailable" };
+    }
     const body = (await res.json()) as { full_name: string; private: boolean };
     return body.private ? { status: "missing" } : { status: "ok", name: body.full_name };
   } catch {
@@ -52,7 +65,7 @@ export async function checkStar(username: string, repo: string): Promise<StarRes
       );
       if (res.status === 404) return "no_user";
       if (!res.ok) {
-        console.error(`GitHub star check failed: HTTP ${res.status}`);
+        refused(res);
         return "unavailable";
       }
       const stars = (await res.json()) as { full_name: string }[];

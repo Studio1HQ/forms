@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, newField, scaleOf, type Field, type FieldType } from "@/lib/form";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
@@ -54,6 +54,31 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
   image: "image",
   video: "video",
 };
+
+/**
+ * Saved when you leave the box, so half-typed names aren't looked up on GitHub.
+ * Clicking the grey around the card closes it and removes the box before the browser says it was left, so that saves too.
+ */
+function RepoBox({ repo, onSave }: { repo: string; onSave: (repo: string) => void }) {
+  const box = useRef<HTMLInputElement>(null);
+  const saved = useRef(repo);
+  const save = useRef(onSave);
+  useEffect(() => {
+    save.current = onSave;
+  });
+  const keep = (value: string) => {
+    if (value === saved.current) return;
+    saved.current = value;
+    save.current(value);
+  };
+  useEffect(() => {
+    const input = box.current;
+    return () => {
+      if (input) keep(input.value);
+    };
+  }, []);
+  return <input ref={box} className="control" maxLength={200} placeholder="owner/repository" defaultValue={repo} onBlur={(e) => keep(e.target.value)} />;
+}
 
 /** One question, section, text, picture or video. Click to edit it in place. */
 export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders }: Props) {
@@ -125,15 +150,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
       {type === "github_star" && (
         <label className="block">
           <span className="mb-2 block">Repository people must star</span>
-          {/* Saved when you leave the box, so half-typed names aren't looked up on GitHub. */}
-          <input
-            key={field.repo}
-            className="control"
-            maxLength={200}
-            placeholder="owner/repository"
-            defaultValue={field.repo}
-            onBlur={(e) => e.target.value !== field.repo && set({ repo: e.target.value })}
-          />
+          <RepoBox key={field.repo} repo={field.repo} onSave={(repo) => set({ repo })} />
         </label>
       )}
       {type === "referral_code" && <p className="text-dim">Create the codes under Share, in Referrals.</p>}

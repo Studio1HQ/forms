@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
-// Keep this in step with src/db/schema.ts, src/lib/ai.ts and src/lib/auth.ts: it describes what they store and send.
+// Keep this in step with src/db/schema.ts, src/lib/ai.ts, src/lib/auth.ts and src/lib/views.ts: it describes what they store and send.
 export default function Privacy() {
   return (
     <DocPage
@@ -74,6 +74,10 @@ export default function Privacy() {
                   <td>Name, email address, company, company size, job title, area of focus and what you tell us about your needs.</td>
                 </tr>
                 <tr>
+                  <th scope="row">You open a form</th>
+                  <td>That the form was opened and when, the website you came from, campaign tags in the link (such as <code>utm_source</code>), the referral link you used, whether you used a phone, tablet or computer, and the city, region and country our host estimates from your IP address. We don&apos;t store the IP address with this, set a cookie for it or connect it to your answers. The form&apos;s owner sees these as totals and as a list of recent visits.</td>
+                </tr>
+                <tr>
                   <th scope="row">You answer a form</th>
                   <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
                 </tr>
@@ -82,7 +86,7 @@ export default function Privacy() {
                   <td>What you wrote and our reply, shown to our team with your name, email address and plan.</td>
                 </tr>
                 <tr>
-                  <th scope="row">You submit a form or try to log in</th>
+                  <th scope="row">You open or submit a form, or try to log in</th>
                   <td>A one-way coded version of your IP address, sometimes combined with an email address, that counts attempts and stops abuse.</td>
                 </tr>
               </tbody>
@@ -95,12 +99,12 @@ export default function Privacy() {
           body: (
             <>
               <ul>
-                <li><b>To provide the service you asked for:</b> run your account, build and publish forms, and store responses. This is needed for our contract with you.</li>
+                <li><b>To provide the service you asked for:</b> run your account, build and publish forms, store responses, and show the people who make forms how often they are opened and from where. This is needed for our contract with you.</li>
                 <li><b>To keep it secure:</b> verify logins, limit repeated attempts and investigate misuse. This is in our legitimate interest, and yours.</li>
                 <li><b>To answer you:</b> review access requests and reply to messages. This is in our legitimate interest, or is a step you asked for before joining.</li>
                 <li><b>To meet legal duties</b> that apply to us.</li>
               </ul>
-              <p>We don&apos;t sell personal data, show ads, or use advertising or analytics trackers. We don&apos;t use your forms or responses to train AI models.</p>
+              <p>We don&apos;t sell personal data, show ads, or use advertising trackers or another company&apos;s analytics. We count how often each form is opened ourselves, as described above. We don&apos;t use your forms or responses to train AI models.</p>
             </>
           ),
         },
@@ -165,7 +169,7 @@ export default function Privacy() {
           title: "How long we keep it",
           body: (
             <ul>
-              <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, banners and referral codes, and can&apos;t be undone.</li>
+              <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, the record of its views, banners and referral codes, and can&apos;t be undone.</li>
               <li><b>Login sessions:</b> they end after 30 days, or when you log out. Expired ones are cleared as people use the site.</li>
               <li><b>Attempt counters:</b> they stop counting within an hour and are cleared in the same way.</li>
               <li><b>Access requests:</b> until we remove them or you ask us to.</li>
@@ -184,7 +188,8 @@ export default function Privacy() {
                 <li>a cookie that proves your GitHub username to a form that checks for a star;</li>
                 <li>a cookie that remembers whether you want prices in rupees or dollars, for a year;</li>
                 <li>the language you picked for the docs and policies, kept in your browser;</li>
-                <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab.</li>
+                <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab;</li>
+                <li>storage in your browser tab that notes when you opened a form, so that reloading it isn&apos;t counted as another visit.</li>
               </ul>
             </>
           ),

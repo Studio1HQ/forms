@@ -7,6 +7,7 @@ import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
 import { FormView } from "./form-view";
+import { ViewBeacon } from "./view-beacon";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -37,15 +38,18 @@ export async function PublicForm({ slug, query, embed = false }: { slug: string;
 
   const referral = typeof query.ref === "string" ? await findReferral(form.id, query.ref) : null;
   return (
-    <FormView
-      doc={form.doc}
-      slug={form.slug}
-      embed={embed}
-      branded={!unbranded}
-      doneLink={doneLink}
-      github={{ signIn: githubSignInEnabled(), login: await provenGithubLogin() }}
-      referral={referral?.code}
-      notice={query.github === "failed" ? "GitHub sign-in didn't finish. Try again." : undefined}
-    />
+    <>
+      <ViewBeacon slug={form.slug} embed={embed} />
+      <FormView
+        doc={form.doc}
+        slug={form.slug}
+        embed={embed}
+        branded={!unbranded}
+        doneLink={doneLink}
+        github={{ signIn: githubSignInEnabled(), login: await provenGithubLogin() }}
+        referral={referral?.code}
+        notice={query.github === "failed" ? "GitHub sign-in didn't finish. Try again." : undefined}
+      />
+    </>
   );
 }

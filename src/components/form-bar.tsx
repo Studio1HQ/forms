@@ -7,20 +7,25 @@ import { Fragment, use, useRef, useState, type MouseEvent } from "react";
 import { api } from "@/lib/client";
 import styles from "./form-bar.module.css";
 import { FormContext } from "./form-context";
+import { toned } from "./icon-button";
 import icon from "./icon-button.module.css";
 import { ResponsesMenu } from "./responses-menu";
 import { SilverIcon, SilverTones, type IconName } from "./silver";
 
 export type FormStatus = "draft" | "live" | "closed";
 export type EditorTab = "questions" | "design" | "settings";
-type Tab = EditorTab | "responses";
+type Tab = EditorTab | "responses" | "insights";
 
 const TABS: { key: Tab; label: string; icon: IconName; tone: string; path: string }[] = [
   { key: "questions", label: "Questions", icon: "questions", tone: "#6741d9", path: "" },
   { key: "design", label: "Design", icon: "design", tone: "#e8590c", path: "?view=design" },
   { key: "responses", label: "Responses", icon: "responses", tone: "#099268", path: "/responses" },
+  { key: "insights", label: "Insights", icon: "insights", tone: "#c2255c", path: "/insights" },
   { key: "settings", label: "Settings", icon: "settings", tone: "#1c7ed6", path: "?view=settings" },
 ];
+
+/** The colours of the tools on the right. */
+const TONE = { saved: "#2f9e44", history: "#4263eb", preview: "#6741d9", link: "#1c7ed6", share: "#e8590c", stop: "#e03131" };
 
 /** What only the editor can do, because it holds edits that aren't saved yet. */
 type EditorTools = {
@@ -99,7 +104,7 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
               href={`/forms/${id}${path}`}
               aria-current={key === tab ? "page" : undefined}
               onClick={(e) => {
-                if (!editor || key === "responses" || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                if (!editor || key === "responses" || key === "insights" || e.ctrlKey || e.metaKey || e.shiftKey) return;
                 e.preventDefault();
                 editor.onTab(key);
               }}
@@ -118,30 +123,30 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
             {editor && (
               <>
                 <span role="status" className={`${icon.tool} ${styles.wide}`} data-name={SAVED[editor.saved]}>
-                  {editor.saved === "saving" && <SilverIcon name="saving" />}
-                  {editor.saved === "saved" && <SilverIcon name="saved" />}
+                  {editor.saved === "saving" && <SilverIcon name="saving" tone={TONE.saved} />}
+                  {editor.saved === "saved" && <SilverIcon name="saved" tone={TONE.saved} />}
                   {editor.saved === "failed" && <SilverIcon name="unsaved" color="var(--bad)" />}
                   <span className="sr-only">{SAVED[editor.saved]}</span>
                 </span>
-                <button type="button" className={`${icon.tool} ${styles.wide}`} aria-label="Undo" data-name="Undo" disabled={!editor.undo} onClick={editor.undo}>
-                  <SilverIcon name="undo" />
+                <button type="button" className={`${icon.tool} ${styles.wide}`} {...toned(TONE.history)} aria-label="Undo" data-name="Undo" disabled={!editor.undo} onClick={editor.undo}>
+                  <SilverIcon name="undo" tone={TONE.history} />
                 </button>
-                <button type="button" className={`${icon.tool} ${styles.wide}`} aria-label="Redo" data-name="Redo" disabled={!editor.redo} onClick={editor.redo}>
-                  <SilverIcon name="redo" />
+                <button type="button" className={`${icon.tool} ${styles.wide}`} {...toned(TONE.history)} aria-label="Redo" data-name="Redo" disabled={!editor.redo} onClick={editor.redo}>
+                  <SilverIcon name="redo" tone={TONE.history} />
                 </button>
               </>
             )}
-            <a href={`/forms/${id}/preview`} target="_blank" className={icon.tool} data-spare={status === "live" || undefined} aria-label="Preview" data-name="Preview" onClick={editor?.onPreview}>
-              <SilverIcon name="preview" />
+            <a href={`/forms/${id}/preview`} target="_blank" className={icon.tool} data-spare={status === "live" || undefined} {...toned(TONE.preview)} aria-label="Preview" data-name="Preview" onClick={editor?.onPreview}>
+              <SilverIcon name="preview" tone={TONE.preview} />
             </a>
-            <button type="button" className={`${icon.tool} ${styles.wide}`} aria-label="Copy responder link" data-name={copied || "Copy responder link"} onClick={copyLink}>
-              {copied === "Copied" ? <SilverIcon name="copied" /> : <SilverIcon name="link" />}
+            <button type="button" className={`${icon.tool} ${styles.wide}`} {...toned(copied === "Copied" ? TONE.saved : TONE.link)} aria-label="Copy responder link" data-name={copied || "Copy responder link"} onClick={copyLink}>
+              {copied === "Copied" ? <SilverIcon name="copied" tone={TONE.saved} /> : <SilverIcon name="link" tone={TONE.link} />}
               <span aria-live="polite" className="sr-only">
                 {copied}
               </span>
             </button>
-            <Link href={`/forms/${id}/share`} className={icon.tool} aria-label="Share" data-name="Share" aria-current={tab === "share" ? "page" : undefined}>
-              <SilverIcon name="share" />
+            <Link href={`/forms/${id}/share`} className={icon.tool} {...toned(TONE.share)} aria-label="Share" data-name="Share" aria-current={tab === "share" ? "page" : undefined}>
+              <SilverIcon name="share" tone={TONE.share} />
             </Link>
             {status === "live" ? (
               <button
@@ -168,11 +173,11 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
       {status === "live" && canEdit && (
         <div ref={menu} id="form-status" popover="auto" className={styles.menu}>
           <a href={`/f/${slug}`} target="_blank" rel="noreferrer">
-            <SilverIcon name="open" />
+            <SilverIcon name="open" tone={TONE.link} />
             Open form
           </a>
           <button type="button" onClick={() => change("closed")}>
-            <SilverIcon name="stop" />
+            <SilverIcon name="stop" tone={TONE.stop} />
             Stop taking responses
           </button>
         </div>

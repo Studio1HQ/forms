@@ -3,18 +3,16 @@
 import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient, settle } from "@/lib/auth-client";
+import type { Sidebar, SidebarForm } from "@/lib/sidebar";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
-import type { FormStatus } from "./form-bar";
 import { HelpMenu } from "./help-menu";
 import { PlanBadge } from "./plan-badge";
 import { Wordmark } from "./wordmark";
 
-type FormLink = { id: string; title: string; status: FormStatus; responses: number };
-type Group = { id: string; name: string; forms: (FormLink & { canDelete: boolean })[] };
 
 const ICONS = {
   new: SquarePen,
@@ -55,21 +53,93 @@ const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
 ];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const detail = (form: FormLink) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : plural(form.responses, "response"));
+const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : plural(form.responses, "response"));
+
+/**
+ * The forms as they last arrived, and whose they are. Every page draws a sidebar of its own, so this is what
+ * the next page shows until its own list arrives. Only the browser fills it in.
+ */
+let lastForms: { email: string; sidebar: Sidebar } | null = null;
+
+type ListProps = { query: string; path: string; onDelete: (form: SidebarForm) => void };
+
+function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps & { sidebar: Sidebar }) {
+  const matches = (form: SidebarForm) => form.title.toLowerCase().includes(query.trim().toLowerCase());
+  const total = shared.length + groups.reduce((sum, group) => sum + group.forms.length, 0);
+  const shown = groups.map((group) => ({ ...group, forms: group.forms.filter(matches) })).filter((group) => group.forms.length > 0);
+  const shownShared = shared.filter(matches);
+  return (
+    <>
+      {total > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
+      {(query.trim() ? shown : groups).map((group) => (
+        <div key={group.id} className={styles.group}>
+          <h2>{group.id ? <Link href={`/settings/organization?org=${group.id}`}>{group.name}</Link> : group.name}</h2>
+          <ul>
+            {group.forms.map((form) => (
+              <li key={form.id} className={form.canDelete ? styles.item : undefined}>
+                <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
+                  <span className={styles.name}>{form.title}</span>
+                  <span className={styles.meta}>{detail(form)}</span>
+                </Link>
+                {form.canDelete && (
+                  <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => onDelete(form)}>
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {shownShared.length > 0 && (
+        <div className={styles.group}>
+          <h2>Shared with you</h2>
+          <ul>
+            {shownShared.map((form) => (
+              <li key={form.id}>
+                <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
+                  <span className={styles.name}>{form.title}</span>
+                  <span className={styles.meta}>{detail(form)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Waits for this page's list, and keeps it for the next page. */
+function FreshForms({ arriving, email, ...list }: ListProps & { arriving: Promise<Sidebar>; email: string }) {
+  const sidebar = use(arriving);
+  useEffect(() => {
+    lastForms = { email, sidebar };
+  }, [email, sidebar]);
+  return <Forms sidebar={sidebar} {...list} />;
+}
+
+/** Only on the first page after opening the site: later pages show the list they already have. */
+function FormsLoading() {
+  return (
+    <div role="status" aria-label="Loading your forms" className="animate-pulse space-y-4 px-2.5 py-2">
+      {["w-2/3", "w-1/2", "w-3/4", "w-2/5", "w-3/5"].map((width) => (
+        <div key={width} className={`h-3 rounded bg-white/10 ${width}`} />
+      ))}
+    </div>
+  );
+}
 
 export function DashboardShell({
   user,
-  groups,
-  shared,
+  forms,
   upgradePrice,
   flush = false,
   children,
 }: {
   user: { name: string; email: string; credits: number; plan: string };
-  /** Their own forms, then those of each organization. */
-  groups: Group[];
-  /** Other people's forms whose responses this person can see. */
-  shared: FormLink[];
+  /** The forms to list. They arrive after the page itself, so the page never waits for them. */
+  forms: Promise<Sidebar>;
   /** The cheapest paid plan, such as "₹1,599". */
   upgradePrice: string;
   flush?: boolean;
@@ -86,12 +156,9 @@ export function DashboardShell({
     if (sidebar === "open") setSidebar("auto");
   }
   const [query, setQuery] = useState("");
-  const [deleting, setDeleting] = useState<FormLink | null>(null);
+  const [deleting, setDeleting] = useState<SidebarForm | null>(null);
   const search = useRef<HTMLInputElement>(null);
-  const matches = (form: FormLink) => form.title.toLowerCase().includes(query.trim().toLowerCase());
-  const total = shared.length + groups.reduce((sum, group) => sum + group.forms.length, 0);
-  const shown = groups.map((group) => ({ ...group, forms: group.forms.filter(matches) })).filter((group) => group.forms.length > 0);
-  const shownShared = shared.filter(matches);
+  const list: ListProps = { query, path, onDelete: setDeleting };
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
   useEffect(() => {
@@ -107,6 +174,7 @@ export function DashboardShell({
 
   async function logout() {
     await settle(authClient.signOut());
+    lastForms = null;
     router.push("/");
     router.refresh();
   }
@@ -196,42 +264,9 @@ export function DashboardShell({
             </Link>
           </nav>
           <section className={styles.list} aria-label="Forms">
-            {total > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
-            {(query.trim() ? shown : groups).map((group) => (
-              <div key={group.id} className={styles.group}>
-                <h2>{group.id ? <Link href={`/settings/organization?org=${group.id}`}>{group.name}</Link> : group.name}</h2>
-                <ul>
-                  {group.forms.map((form) => (
-                    <li key={form.id} className={form.canDelete ? styles.item : undefined}>
-                      <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
-                        <span className={styles.name}>{form.title}</span>
-                        <span className={styles.meta}>{detail(form)}</span>
-                      </Link>
-                      {form.canDelete && (
-                        <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => setDeleting(form)}>
-                          <Icon name="trash" />
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {shownShared.length > 0 && (
-              <div className={styles.group}>
-                <h2>Shared with you</h2>
-                <ul>
-                  {shownShared.map((form) => (
-                    <li key={form.id}>
-                      <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
-                        <span className={styles.name}>{form.title}</span>
-                        <span className={styles.meta}>{detail(form)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+            <Suspense fallback={lastForms?.email === user.email ? <Forms sidebar={lastForms.sidebar} {...list} /> : <FormsLoading />}>
+              <FreshForms arriving={forms} email={user.email} {...list} />
+            </Suspense>
           </section>
           <div className={styles.account}>
             <div className={styles.person}>
@@ -256,6 +291,12 @@ export function DashboardShell({
           form={deleting}
           onClose={() => setDeleting(null)}
           onDeleted={() => {
+            // The next page shows the kept list first, and the deleted form must not come back in it.
+            if (lastForms) {
+              const { groups, shared } = lastForms.sidebar;
+              const kept = <T extends SidebarForm>(forms: T[]) => forms.filter((form) => form.id !== deleting.id);
+              lastForms = { ...lastForms, sidebar: { groups: groups.map((group) => ({ ...group, forms: kept(group.forms) })), shared: kept(shared) } };
+            }
             setDeleting(null);
             if (path.startsWith(`/forms/${deleting.id}`)) router.push("/dashboard");
             router.refresh();

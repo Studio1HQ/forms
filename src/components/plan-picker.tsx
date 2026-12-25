@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { CURRENCIES, FREE_FEATURES, PLANS, money, yearly, type Currency, type Period, type Plan } from "@/lib/plans";
-import { PlanIcon, SilverFill, type PlanIconName } from "./plan-icons";
+import { PlanIcon, type PlanIconName } from "./plan-icons";
 import styles from "./dashboard.module.css";
 
 const LABELS: Record<Currency, string> = { INR: "₹ INR", USD: "$ USD" };
+
+/** Each plan has a colour, for its card, button and icons. White text is readable on all of them. */
+const TONES: Record<string, string> = { free: "#087f5b", starter: "#1971c2", growth: "#6741d9", scale: "#c2410c" };
 
 function remember(currency: Currency) {
   document.cookie = `currency=${currency}; path=/; max-age=31536000; samesite=lax`;
@@ -37,7 +40,6 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
 
   return (
     <div className={styles.plans}>
-      <SilverFill />
       <div className={styles.plansTop}>
         <h1>Plans starting at {money(PLANS[1].price[currency], currency)}</h1>
         <div className={styles.switches}>
@@ -60,7 +62,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
       </div>
       <ul>
         {PLANS.map((plan, i) => (
-          <li key={plan.id}>
+          <li key={plan.id} style={{ "--tone": TONES[plan.id] } as CSSProperties} data-recommended={(plan.id === "growth" && plan.id !== current) || undefined}>
             <h2>
               {plan.name}
               {plan.id === current ? (
@@ -68,7 +70,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
                   Current plan
                 </span>
               ) : (
-                plan.id === "growth" && <span className={styles.tag}>Recommended</span>
+                plan.id === "growth" && <span className={styles.tag} data-recommended>Recommended</span>
               )}
             </h2>
             <p>{plan.about}</p>

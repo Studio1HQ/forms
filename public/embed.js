@@ -32,10 +32,14 @@
       document.head.append(Object.assign(document.createElement("style"), { id: "one-forms-css", textContent: css }));
     }
     const frame = document.createElement("iframe");
-    const code = ref || new URLSearchParams(location.search).get("ref");
+    const page = new URLSearchParams(location.search);
+    const code = ref || page.get("ref");
+    const pass = new URLSearchParams(code ? { ref: code } : {});
+    // The form's Insights page counts views by these, as it does for the form's own link.
+    for (const tag of ["utm_source", "utm_medium", "utm_campaign"]) if (page.get(tag)) pass.set(tag, page.get(tag));
     frame.className = "one-forms-frame";
     frame.title = title || "Form";
-    frame.src = `${origin}/embed/${encodeURIComponent(form)}${code ? `?ref=${encodeURIComponent(code)}` : ""}`;
+    frame.src = `${origin}/embed/${encodeURIComponent(form)}${pass.size ? `?${pass}` : ""}`;
     frames.set(frame, form);
     return frame;
   }

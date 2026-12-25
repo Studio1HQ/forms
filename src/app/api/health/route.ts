@@ -10,14 +10,14 @@ export async function GET() {
   try {
     // Reads every column the newest changes touch, so a missing migration shows up too.
     const db = await getDb();
-    await Promise.all([db.select().from(schema.users).limit(1), db.select().from(schema.sessions).limit(1), db.select({ version: schema.forms.version, org: schema.orgs.id }).from(schema.forms).leftJoin(schema.orgs, eq(schema.orgs.id, schema.forms.orgId)).limit(1)]);
+    await Promise.all([db.select().from(schema.users).limit(1), db.select().from(schema.sessions).limit(1), db.select().from(schema.views).limit(1), db.select({ version: schema.forms.version, responses: schema.forms.responses, org: schema.orgs.id }).from(schema.forms).leftJoin(schema.orgs, eq(schema.orgs.id, schema.forms.orgId)).limit(1)]);
   } catch (error) {
     console.error("Health check failed:", error);
     const code = (error as { cause?: { code?: string } }).cause?.code;
     database = code === "42P01" || code === "42703" ? "needs npm run db:migrate" : "unreachable";
   }
   return Response.json(
-    { database, google: isReady("google") ? "on" : "needs keys", github: isReady("github") ? "on" : "needs keys" },
+    { database, google: isReady("google") ? "on" : "needs keys", github: isReady("github") ? "on" : "needs keys", starChecks: process.env.GITHUB_TOKEN ? "on" : "need GITHUB_TOKEN" },
     { status: database === "ok" ? 200 : 503, headers: { "cache-control": "no-store" } },
   );
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { count, desc, eq } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ARTS, designSchema } from "./design";
@@ -105,13 +105,11 @@ export function createMcpServer(userId: string, origin: string) {
     },
     async () => {
       const db = await getDb();
-      const { forms, submissions } = schema;
+      const { forms } = schema;
       const rows = await db
-        .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: count(submissions.id) })
+        .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: forms.responses })
         .from(forms)
-        .leftJoin(submissions, eq(submissions.formId, forms.id))
         .where(editableBy(userId))
-        .groupBy(forms.id)
         .orderBy(desc(forms.updatedAt))
         .limit(100);
       return reply(rows.map((row) => ({ ...summary(row), responses: row.responses })));

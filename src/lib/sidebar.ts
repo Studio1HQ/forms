@@ -1,0 +1,32 @@
+import "server-only";
+import { cache } from "react";
+import { desc, sql } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { sharedForms } from "./admins";
+import { editableBy } from "./forms";
+import { listOrgs } from "./orgs";
+
+export type SidebarForm = { id: string; title: string; status: "draft" | "live" | "closed"; responses: number };
+export type Sidebar = {
+  /** Their own forms, then those of each organization. */
+  groups: { id: string; name: string; forms: (SidebarForm & { canDelete: boolean })[] }[];
+  /** Other people's forms whose responses this person can see. */
+  shared: SidebarForm[];
+};
+
+/**
+ * The forms in the sidebar. Read once for each request, however many sidebars the request draws:
+ * Next.js prepares the "Page not found" screen along with every page, and that screen has a sidebar too.
+ */
+export const loadSidebar = cache(async (userId: string): Promise<Sidebar> => {
+  const { forms } = schema;
+  const editable = (await getDb())
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, ownerId: forms.ownerId, orgId: forms.orgId, responses: forms.responses })
+    .from(forms)
+    .where(editableBy(userId))
+    .orderBy(desc(forms.updatedAt));
+  const [rows, orgs, shared] = await Promise.all([editable, listOrgs(userId), sharedForms(userId)]);
+  const list = (orgId: string | null, role?: string) =>
+    rows.filter((row) => row.orgId === orgId).map(({ id, title, status, responses, ownerId }) => ({ id, title, status, responses, canDelete: ownerId === userId || role === "owner" }));
+  return { groups: [{ id: "", name: "Your forms", forms: list(null) }, ...orgs.map(({ id, name, role }) => ({ id, name, forms: list(id, role) }))], shared };
+});

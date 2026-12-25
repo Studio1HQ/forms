@@ -135,6 +135,8 @@ export const forms = pgTable(
     adminToken: uuid("admin_token").notNull().defaultRandom().unique(),
     /** Goes up with every edit, so two people can't overwrite each other without knowing. */
     version: integer("version").notNull().default(0),
+    /** How many responses it has. The database keeps this up to date itself (drizzle/0017), so lists of forms never count rows. */
+    responses: integer("responses").notNull().default(0),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -195,6 +197,35 @@ export const submissions = pgTable(
     index("submissions_form_idx").on(t.formId, t.createdAt),
     uniqueIndex("submissions_dedupe_idx").on(t.formId, t.dedupeKey),
   ],
+);
+
+/**
+ * One row each time someone opens a live form. It holds no IP address and nothing that
+ * follows a person from one visit to the next. lib/views.ts writes and counts these.
+ */
+export const views = pgTable(
+  "form_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    /** The site they came from, as a host name. Empty if they typed the address or the browser didn't say. */
+    referrer: text("referrer").notNull().default(""),
+    /** utm_source, utm_medium and utm_campaign from the link they opened. */
+    utmSource: text("utm_source").notNull().default(""),
+    utmMedium: text("utm_medium").notNull().default(""),
+    utmCampaign: text("utm_campaign").notNull().default(""),
+    /** The referral link they opened, if any. */
+    referralId: uuid("referral_id").references(() => referrals.id, { onDelete: "set null" }),
+    /** Where Cloudflare places their network. Empty on other hosts. The country is two letters. */
+    country: text("country").notNull().default(""),
+    region: text("region").notNull().default(""),
+    city: text("city").notNull().default(""),
+    device: text("device", { enum: ["desktop", "mobile", "tablet"] }).notNull().default("desktop"),
+    /** Shown inside another site, where the referrer is that site. */
+    embed: boolean("embed").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("form_views_form_idx").on(t.formId, t.createdAt)],
 );
 
 /** People outside Studio1 who asked for an account. */

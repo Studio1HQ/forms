@@ -98,7 +98,7 @@ body {
     color: var(--ink);
     font-size: 0.875rem;
     line-height: 1.375rem;
-    transition: border-color 120ms;
+    transition: border-color 180ms ease;
   }
   .control::placeholder {
     color: var(--muted);
@@ -187,7 +187,9 @@ body {
     font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
-    transition: background-color 120ms;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease;
   }
   .pill:hover:not(:disabled) {
     background: var(--raised-hover);

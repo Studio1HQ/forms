@@ -44,6 +44,13 @@ const SHAPES = {
       <path d="M2 10.250h4.100c.450 0 .850.270 1.020.680l.360.870c.170.410.570.680 1.020.680h3c.450 0 .850-.270 1.020-.680l.360-.870c.170-.410.570-.680 1.020-.680H18v4.250a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" />
     </>
   ),
+  insights: (
+    <>
+      <rect {...tone} x="2" y="10.500" width="4.500" height="7.500" rx="1.750" />
+      <rect {...tone} x="7.750" y="6.500" width="4.500" height="11.500" rx="1.750" />
+      <rect x="13.500" y="2" width="4.500" height="16" rx="1.750" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="10" cy="10" r="7.250" fill="none" stroke="var(--icon)" strokeWidth="2.700" strokeDasharray="3.200 2.494" strokeDashoffset="1.600" />

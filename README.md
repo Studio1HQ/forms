@@ -2,114 +2,230 @@
 
 # One Forms
 
-Describe a form in a prompt, edit it, share the link and collect validated responses in Postgres.
+One Forms turns a short description into a form you can share. Start from a template, edit it by hand or with AI, publish it, and collect validated responses in Postgres.
 
-## Run it
+**[Live site](https://forms.studio1hq.com)** · **[User docs](https://forms.studio1hq.com/docs)** · Built by [Studio1](https://www.studio1hq.com)
 
-Needs Node 22 or later.
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Scripts](#scripts)
+- [Project structure](#project-structure)
+- [How it works](#how-it-works)
+- [Accounts and access](#accounts-and-access)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
+
+## Features
+
+- **Templates:** more than 130, suggested as you describe the form.
+- **AI editing:** ask for a change in plain words.
+- **Sections and conditions:** multi-step forms that show only the relevant questions.
+- **GitHub star checks:** confirm that a respondent has starred your repository.
+- **Referral codes:** see which community or partner each registration came from.
+- **Responses:** charts, individual answers, a table and CSV export.
+- **Design and embedding:** themes, banners, and forms inside your own website.
+- **Insights:** how many people opened a form, when, and where they came from.
+- **Organizations:** share forms with your team.
+- **MCP server:** create and publish forms from a coding agent.
+
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| Framework | Next.js 16, React 19, TypeScript |
+| Styling | Tailwind CSS 4, CSS Modules |
+| Database | Postgres with Drizzle ORM; embedded PGlite for local development |
+| Accounts | [Better Auth](https://better-auth.com) |
+| AI | Claude, through the Anthropic SDK |
+| Hosting | Cloudflare Workers, through OpenNext |
+
+## Quick start
+
+You need Node.js 22 or later.
 
 ```bash
+git clone https://github.com/Studio1HQ/forms.git
+cd forms
 npm install
-cp .env.example .env.local   # then add ANTHROPIC_API_KEY
-npm run dev
+cp .env.example .env.local
+npm run dev:local
 ```
 
-With `DATABASE_URL` empty, the app runs an embedded Postgres saved in `.data/`. The hackathon form, blank forms and manual editing work without an API key.
+Open http://localhost:3000/dashboard. You are logged in as a test user, and data is saved in an embedded Postgres database in `.data/`. Log out to see the public pages.
 
-## GitHub star check
+| Command | Login | Database |
+| --- | --- | --- |
+| `npm run dev:local` | Automatic, as a test user | Always the embedded one |
+| `npm run dev` | Any password with an `@studio1hq.com` email | `DATABASE_URL`, or the embedded one if it is empty |
 
-Add a "GitHub star check" question and choose a repository. The server checks the respondent's public stars on submit and accepts one response per GitHub account.
+Templates, blank forms and manual editing work without an API key. AI editing needs `ANTHROPIC_API_KEY`.
 
-- By default people type a username, so they could type someone else's. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` to require GitHub sign-in instead.
-- Set `GITHUB_TOKEN` before a real event. Without it GitHub allows 60 checks an hour.
+## Configuration
+
+Settings go in `.env.local`, which must never be committed. [`.env.example`](.env.example) explains each one and links to where you get the keys.
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string. Leave empty locally to use the embedded database. |
+| `LOCAL_DATA_DIR` | Another folder for the embedded database. |
+| `APP_URL` | Public address of the site. Required in production. |
+| `APP_SECRET` | Signs login cookies. Required in production. Changing it logs everyone out. |
+| `ANTHROPIC_API_KEY` | AI editing. |
+| `ANTHROPIC_WORKSPACE_ID` | Only for an Anthropic key that isn't tied to one workspace. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub sign-in and verified star checks. |
+| `GITHUB_TOKEN` | Raises GitHub's limit from 60 to 5,000 star checks an hour. |
+| `TEAM_CODE` | Lets team members sign up with a password. |
+| `OPEN_SIGNUP` | Set to `true` to let anyone sign up. |
+| `PAY_…_INR`, `PAY_…_USD` | Payment links for the Plans page. |
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev:local` | Starts the app with a test user and the embedded database |
+| `npm run dev` | Starts the app with the settings in `.env.local` |
+| `npm run build` / `npm start` | Builds and runs the production app |
+| `npm test` | Tests validation, form rules and retries |
+| `npm run typecheck` / `npm run lint` | Static checks |
+| `npm run db:generate` | Writes a migration after a change to `src/db/schema.ts` |
+| `npm run db:migrate` | Applies migrations to `DATABASE_URL` |
+| `npm run cf:preview` | Runs the Cloudflare Worker locally |
+| `npm run cf:deploy` | Builds and deploys to Cloudflare |
+
+## Project structure
+
+```text
+src/app/          Pages and API routes
+src/components/   Interface components and their styles
+src/db/           Database schema and connection
+src/lib/          Form rules, templates, accounts, AI and MCP
+drizzle/          Database migrations
+public/embed.js   Script that puts forms on other websites
+scripts/          Cloudflare build script
+```
+
+## How it works
+
+### Forms
+
+- Edits save automatically, including on a live form.
+- A section starts a new step. If its condition isn't met, all its questions stay hidden.
+- **Design** sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres.
+
+### GitHub star checks
+
+The server checks the respondent's public stars on submit and accepts one response per GitHub account.
+
+- By default people type a username, so they could enter someone else's. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` to require GitHub sign-in instead.
+- Set `GITHUB_TOKEN`, or star checks fail in production. Without it GitHub allows 60 requests an hour for each address, and Cloudflare shares its addresses between sites, so the allowance is usually used up. A form with a star check then can't be published, and people see "GitHub isn't answering". `/api/health` shows whether the token is set.
 - A confirmed star is remembered for 10 minutes, so checking and then submitting asks GitHub once.
 - Only a person's 1,000 most recent stars are searched.
 
-## Sections and referrals
+### Referrals
 
-- A section starts a new step in the published form. If a section has a condition, all its questions are hidden until the condition is met.
-- Each form has a Referrals tab. Create a code per community, then share its link (`/f/<form>?ref=CODE`) or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting; past registrations keep their source.
-- Edits save automatically, including on a live form.
+Create a code for each community in a form's Referrals tab. Share its link (`/f/<form>?ref=CODE`), or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting, and past registrations keep their source.
 
-## Design, embedding and responses
+### Sharing and embedding
 
-- **Design** in the editor sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres. The typeface is the same on every form.
-- **Share** has the link and the code for other websites: a button that opens the form over the page, or the form inside the page. `public/embed.js` does the work. Only `/embed/<form>` may be framed by other sites; `next.config.ts` sets that.
-- **Responses** shows a summary with charts, a table and a CSV export. Days are counted in UTC.
-- Emailing everyone who registered ("Send a blast") is announced in the app but not built yet. Its limits per plan are in `src/lib/plans.ts`.
+The **Share** page has the form's link and the code for other websites: a button that opens the form over the page, or the form inside the page. Only `/embed/<form>` can be framed by other sites, as set in `next.config.ts`.
 
-## Go live
+### Responses
 
-1. Create a Postgres database and set `DATABASE_URL`, `APP_URL` and the keys in `.env.example`.
-2. Run `npm run db:migrate` with `DATABASE_URL` set.
-3. Run `npm run build` and `npm start`, or deploy to a Next.js host.
+Responses appear as charts, individual answers and a table, with CSV export. Days are counted in UTC.
+
+### Insights
+
+Every view of a live form is stored in `form_views` and shown on the form's Insights tab: views over time, the newest visits, and totals by source, city, referral link, UTM tag and device.
+
+- The form's page reports the view from the browser (`src/components/view-beacon.tsx`), once per tab every 30 minutes. So link previews and crawlers, which don't run scripts, aren't counted.
+- The source is the host of the referring page. `src/lib/sources.ts` gives hosts such as `t.co` their names.
+- City, region and country come from Cloudflare, so they are empty in local development and on other hosts.
+- No IP address is stored, and no cookie is set.
+- The chart is drawn in the viewer's own time zone.
+
+### Organizations
+
+Create an organization in Settings, then add people by email or invite link. Everyone in it can see responses, change its forms and publish them.
+
+### Coding agents (MCP)
+
+`/api/mcp` is an MCP server (streamable HTTP). Create a key at `/mcp`, which also shows the setup for each agent. Agents can create, read, change and publish forms, and create referral codes. They can't read responses. Set `APP_URL` in production so the links they return are correct.
+
+### Plans and credits
+
+Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. Each AI edit uses one, and a failed request gives it back. Starting a form is free. People in India see prices in rupees first, and anyone can switch to dollars.
+
+Payments don't update accounts yet, and monthly credits aren't added automatically. After someone pays, and again each month, run:
+
+```sql
+update users set plan = 'starter', credits = credits + 175 where email = 'person@example.com';
+```
+
+### Not built yet
+
+- Emailing everyone who registered ("Send a blast"), which the app already announces
+- Password reset by email, because no email service is connected
+
+## Accounts and access
+
+Only people with an `@studio1hq.com` email can sign up and log in. Everyone else sees "Register interest", and members read those requests under Settings. Set `OPEN_SIGNUP=true` to open the site to everyone.
+
+- **Google and GitHub** confirm that the email belongs to the person. On the live site, each button appears only once its keys are set.
+- **Passwords** can't confirm that, so signing up with one also needs the team's link: `/signup?invite=<TEAM_CODE>`.
+
+The setup is in `src/lib/auth.ts`. Its tables are `users`, `sessions`, `accounts` and `verifications`.
+
+## Deployment
+
+### Any Next.js host
+
+1. Create a Postgres database, then set `DATABASE_URL`, `APP_URL`, `APP_SECRET` and the other keys you need.
+2. Run `npm run db:migrate`.
+3. Run `npm run build` and `npm start`.
 
 Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that sets it. On Cloudflare they use `cf-connecting-ip`.
 
-## Deploy to Cloudflare
+### Cloudflare
 
-The site runs as a Worker called `one-forms` on the Studio1 Cloudflare account, at https://forms.studio1hq.com. Every push to `main` builds and deploys it (Workers Builds: `npm run cf:build`, then `npx wrangler deploy`).
-
-To deploy from this computer instead:
+The live site is a Worker called `one-forms` on the Studio1 account. Every push to `main` builds and deploys it with Workers Builds. To deploy from your computer instead:
 
 ```bash
 npx wrangler login   # choose the Studio1 account
 npm run cf:deploy
 ```
 
-- The Worker reaches Postgres through Hyperdrive (`one-forms-db`, named in `wrangler.json`), so it needs no `DATABASE_URL`. Query caching is off there. Keep it off, or people see old data.
-- Keys are secrets, added one at a time: `npx wrangler secret put GOOGLE_CLIENT_ID`. `APP_SECRET`, `TEAM_CODE` and the Google and GitHub keys are already set. `npx wrangler secret list` shows which.
-- AI form writing needs `ANTHROPIC_API_KEY`. If that key isn't tied to one workspace, Claude refuses it until `ANTHROPIC_WORKSPACE_ID` (the `wrkspc_...` ID from the Claude Console) is set as well.
-- When AI writing fails, the reason is in the Worker's logs: search for "Form generation failed" under Observability in the Cloudflare dashboard.
-- The GitHub keys belong to the OAuth app "One Forms" on the Studio1HQ GitHub account. It lists two redirect URIs: `/api/github/callback` and `/api/github/callback/login`.
-- The Google keys belong to the client "One Forms web" in the Google Cloud project "One Forms" (Studio1's Google account). Its redirect URI is `/api/auth/callback/google`, and the app is published, so any Google account can reach the sign-in screen. One Forms itself still only lets Studio1 emails in.
+**Database**
+
+- The Worker reaches Postgres through Hyperdrive (`one-forms-db`), so it needs no `DATABASE_URL`.
+- Keep Hyperdrive query caching off, or people see old data.
+- Each request opens its own connection, because a Worker can't reuse one from an earlier request.
+
+**Settings and secrets**
+
 - `APP_URL` and the domain are in `wrangler.json`.
-- `.env.local` is never uploaded. `scripts/cf-build.mjs` sets it aside during the build, because the adapter would copy it into the Worker.
-- `npm run cf:preview` runs the Worker on this computer. Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to a Postgres address first, and put `APP_URL=http://localhost:8787` and `APP_SECRET` in `.dev.vars`.
-- Each request opens its own database connection (`src/db/index.ts`): a Worker can't reuse one from an earlier request.
+- Add secrets one at a time with `npx wrangler secret put <NAME>`, and list them with `npx wrangler secret list`.
+- `.env.local` is never uploaded. `scripts/cf-build.mjs` sets it aside during the build.
 
-## Commands
+**Sign-in apps**
 
-| Command | What it does |
+| Provider | App | Redirect URIs |
+| --- | --- | --- |
+| Google | "One Forms web", in the Google Cloud project "One Forms" | `/api/auth/callback/google` |
+| GitHub | "One Forms", on the Studio1HQ account | `/api/github/callback` and `/api/github/callback/login` |
+
+**Local preview**
+
+Before `npm run cf:preview`, set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to a Postgres address. Then put `APP_URL=http://localhost:8787` and `APP_SECRET` in `.dev.vars`.
+
+## Troubleshooting
+
+| Problem | What to check |
 | --- | --- |
-| `npm test` | Tests validation and form rules |
-| `npm run typecheck` / `npm run lint` | Static checks |
-| `npm run db:generate` | Writes a migration after changing `src/db/schema.ts` |
-
-## Coding agents (MCP)
-
-`/api/mcp` is an MCP server (streamable HTTP). People create a key at `/mcp`, which also shows the setup for each agent. Agents can create, read, change and publish forms and create referral codes. They can't read responses. Set `APP_URL` in production so the links they return are correct.
-
-## Who can get in
-
-Only people with an `@studio1hq.com` email can sign up and log in. Everyone else sees "Register interest", and members read those requests under Settings.
-
-Google and GitHub check that the email is really theirs. A password can't show that, so signing up with one also needs the team's link, `/signup?invite=<TEAM_CODE>`. Set `OPEN_SIGNUP=true` to open the site to everyone.
-
-While developing, any password gets in with an `@studio1hq.com` email.
-
-## Accounts
-
-[Better Auth](https://better-auth.com) handles accounts, on the same Drizzle connection and Postgres database as everything else. The setup is in `src/lib/auth.ts`, and its tables are `users`, `sessions`, `accounts` and `verifications`. Set `APP_SECRET` in production: it signs the login cookies, and changing it logs everyone out.
-
-There is no password reset by email yet, because no email service is connected.
-
-## Google and GitHub sign-in
-
-Create an app at each provider and put its keys in `.env.local`. `.env.example` has the links and callback addresses. A button only appears on the live site once its keys are set.
-
-## If something doesn't load
-
-Open `/api/health`. It says whether the database can be reached and whether it needs `npm run db:migrate`.
-
-## Plans and credits
-
-Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. Each AI request uses one, and a failed request gives it back.
-
-Prices are in rupees and dollars. People in India see rupees first, and anyone can switch.
-
-Put your payment links in the `PAY_…_INR` and `PAY_…_USD` variables. Payments don't change accounts by themselves yet, and monthly credits aren't added automatically. After someone pays, and again each month:
-
-```sql
-update users set plan = 'starter', credits = credits + 175 where email = 'person@example.com';
-```
+| A page doesn't load | Open `/api/health`. It shows whether the database can be reached and whether it needs `npm run db:migrate`. |
+| AI editing fails on the live site | In the Cloudflare dashboard, search for "Form edit failed" under Observability. |
+| Claude refuses the API key | If the key isn't tied to one workspace, set `ANTHROPIC_WORKSPACE_ID` to the `wrkspc_...` ID from the Claude Console. |

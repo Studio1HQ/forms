@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "LOCAL_TEST_USER=1 DATABASE_URL= APP_URL= next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts",
+    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts src/lib/sources.test.ts",
     "cf:build": "node scripts/cf-build.mjs",
     "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
     "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy"

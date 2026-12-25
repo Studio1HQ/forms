@@ -35,13 +35,13 @@ type Props = {
   plan: string;
 };
 
-const ADDERS: { type: FieldType | "import"; name: string; icon: IconName }[] = [
-  { type: "short_text", name: "Add question", icon: "add" },
-  { type: "import", name: "Import questions", icon: "import" },
-  { type: "text", name: "Add title and description", icon: "text" },
-  { type: "image", name: "Add image", icon: "image" },
-  { type: "video", name: "Add video", icon: "video" },
-  { type: "section", name: "Add section", icon: "section" },
+const ADDERS: { type: FieldType | "import"; name: string; icon: IconName; tone: string }[] = [
+  { type: "short_text", name: "Add question", icon: "add", tone: "#6741d9" },
+  { type: "import", name: "Import questions", icon: "import", tone: "#1c7ed6" },
+  { type: "text", name: "Add title and description", icon: "text", tone: "#e8590c" },
+  { type: "image", name: "Add image", icon: "image", tone: "#099268" },
+  { type: "video", name: "Add video", icon: "video", tone: "#e03131" },
+  { type: "section", name: "Add section", icon: "section", tone: "#ae3ec9" },
 ];
 
 /** True when only words changed, not which questions there are. */
@@ -233,8 +233,8 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
 
   const adders = (
     <AddBar>
-      {ADDERS.map(({ type, name, icon }) => (
-        <IconButton key={type} icon={icon} name={name} side="left" disabled={asking} onClick={() => (type === "import" ? setImporting(true) : insert([newField(type, newId(type))]))} />
+      {ADDERS.map(({ type, name, icon, tone }) => (
+        <IconButton key={type} icon={icon} name={name} tone={tone} side="left" disabled={asking} onClick={() => (type === "import" ? setImporting(true) : insert([newField(type, newId(type))]))} />
       ))}
     </AddBar>
   );

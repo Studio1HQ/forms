@@ -16,7 +16,7 @@ export function TabLoading() {
   const view = useSearchParams().get("view");
   if (!info) return null;
   const page = path.split("/")[3];
-  const tab = page === "responses" ? page : page ? "share" : view === "design" || view === "settings" ? view : "questions";
+  const tab = page === "responses" || page === "insights" ? page : page ? "share" : view === "design" || view === "settings" ? view : "questions";
   return (
     <>
       <FormBar id={info.id} slug={info.slug} title={info.title} status={info.status} canEdit={info.canEdit} tab={tab} />

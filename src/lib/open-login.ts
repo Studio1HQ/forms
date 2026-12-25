@@ -7,6 +7,9 @@ import { NOT_A_MEMBER, mayEnter } from "./access";
 
 export const OPEN_LOGIN_PATH = "/open-login";
 
+/** "npm run dev:local": pages that need an account log in a test user. Only with the embedded database, so never in real data. */
+export const LOCAL_TEST_USER = process.env.NODE_ENV === "development" && process.env.LOCAL_TEST_USER === "1" && !process.env.DATABASE_URL;
+
 /** While developing, any password gets in with an email that may enter. lib/auth.ts leaves this out of production builds. */
 export const openLogin = {
   id: "open-login",

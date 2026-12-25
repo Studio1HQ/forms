@@ -44,9 +44,15 @@ export async function getEditableForm(id: string, userId: string) {
   return found?.canEdit ? found.form : null;
 }
 
-/** Matches the forms this person can change. */
+/**
+ * Matches the forms this person can change. Written so that Postgres finds them through the indexes on owner_id and
+ * org_id, instead of reading every form on the site. For other people's forms in no organization it is null, not
+ * false, so the opposite is notEditableBy.
+ */
 export const editableBy = (userId: string) =>
-  sql`(forms.owner_id = ${userId} or exists (select 1 from org_members m where m.org_id = forms.org_id and m.user_id = ${userId}))`;
+  sql`(forms.owner_id = ${userId} or forms.org_id = any (array(select m.org_id from org_members m where m.user_id = ${userId})))`;
+
+export const notEditableBy = (userId: string) => sql`(${editableBy(userId)} is not true)`;
 
 export const getFormBySlug = cache(async (slug: string) => {
   const db = await getDb();

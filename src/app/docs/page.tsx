@@ -112,6 +112,17 @@ export default function Docs() {
             body: <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
           },
           {
+            id: "insights",
+            title: "Insights",
+            body: (
+              <>
+                <p>The Insights page shows how many people opened a published form, hour by hour or day by day, with the newest visits listed as they arrive. It also shows where they came from: the site that linked to the form, their city, the referral link they used, and whether they were on a phone or a computer. Choose the past 24 hours, 7, 30 or 90 days.</p>
+                <p>To tell your own posts apart, add <code>?utm_source=newsletter</code> to the form&apos;s link, with any name you like. <code>utm_medium</code> and <code>utm_campaign</code> are kept too. A page that shows the form inside it passes its own tags on.</p>
+                <p>A visit counts once per browser tab in half an hour, so reloading doesn&apos;t add to it, and link previews and search engines aren&apos;t counted. Visits to a draft or closed form aren&apos;t counted, and your own visits to the live form are. No cookie is set and no IP address is kept. Only people who can change the form see this page.</p>
+              </>
+            ),
+          },
+          {
             id: "mcp",
             title: "Connect a coding agent (MCP)",
             body: (

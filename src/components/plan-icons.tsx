@@ -86,23 +86,10 @@ export const PLAN_SHAPES = {
 
 export type PlanIconName = keyof typeof PLAN_SHAPES;
 
-/** The silver every plan icon is filled with. Put it on the page once. */
-export function SilverFill() {
-  return (
-    <svg width="0" height="0" className="absolute" aria-hidden="true">
-      <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="4" y1="1" x2="15" y2="19">
-        <stop offset="0" stopColor="#c6cad0" />
-        <stop offset="0.45" stopColor="#8b9099" />
-        <stop offset="0.6" stopColor="#a9aeb6" />
-        <stop offset="1" stopColor="#6d727b" />
-      </linearGradient>
-    </svg>
-  );
-}
-
+/** Drawn in the colour of its plan. */
 export function PlanIcon({ name }: { name: PlanIconName }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="url(#silver)" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="var(--tone)" aria-hidden="true">
       {PLAN_SHAPES[name]}
     </svg>
   );

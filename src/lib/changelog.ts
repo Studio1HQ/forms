@@ -1,5 +1,6 @@
 /** What changed for people who make forms, newest first. The help menu shows the first three. */
 export const CHANGES = [
+  { date: "2026-12-25", title: "Insights", text: "A new tab on every form shows how many people opened it, when, and where they came from: the site that linked to it, their city, your referral links and the utm_source in the link." },
   { date: "2026-12-25", title: "Organizations", text: "Create one in Settings, add people by email or link, and put forms in it. Everyone in it can see responses, change the forms and publish them." },
   { date: "2026-12-25", title: "New Responses page", text: "The arrow beside Responses shows how many people responded and who came last. The page shows who responded, a pie chart for each choice, everyone's answer to one question, or one person's answers. Charts can be copied as pictures." },
   { date: "2026-12-25", title: "Adjustable banners", text: "In Design, drag the banner picture to choose what shows, and pull its lower edge to make it taller or shorter." },
