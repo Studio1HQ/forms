@@ -108,6 +108,8 @@ export const formDocSchema = z.object({
   design: designSchema.optional(),
   /** The button after someone submits. Shown only when the owner's plan has it. */
   doneLink: z.object({ label: z.string().max(60), url: z.string().max(500) }).optional(),
+  /** What is emailed when a response arrives. Missing until someone changes it. Read it with emailsOf. */
+  emails: z.object({ confirm: z.boolean(), notify: z.boolean() }).optional(),
 });
 
 export type Field = z.infer<typeof fieldSchema>;
@@ -115,6 +117,11 @@ export type FormDoc = z.infer<typeof formDocSchema>;
 export type AnswerValue = string | string[] | boolean;
 export type Answers = Record<string, AnswerValue>;
 export type StoredAnswer = { id: string; label: string; type: FieldType; value: AnswerValue };
+
+/** "confirm" goes to the person who answered, "notify" to the person who made the form. */
+export const emailsOf = (doc: Pick<FormDoc, "emails">) => doc.emails ?? { confirm: true, notify: false };
+/** The most "notify" emails for one form in a day. */
+export const MOST_NOTICES = 20;
 
 /** A web address, with https:// added if it's missing. Returns "" for anything else, such as "javascript:". */
 export function webUrl(input: string): string {
@@ -202,13 +209,14 @@ function extras(field: Field): Partial<Field> {
   };
 }
 
-/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button and GitHub sign-in on a star check. */
+/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails and GitHub sign-in on a star check. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
-  const { doneLink } = current;
+  const { doneLink, emails } = current;
   // A banner keeps its height and position until it is swapped for another.
   const design = next.design && next.design.banner !== current.design?.banner ? next.design : { ...current.design, ...next.design };
   return {
     ...(doneLink && { doneLink }),
+    ...(emails && { emails }),
     ...next,
     ...("theme" in design && { design: design as Design }),
     fields: next.fields.map((field) => {
@@ -270,6 +278,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     fields,
     ...(doc.design && { design: designOf(doc) }),
     ...(link && { doneLink: { label: doc.doneLink!.label.trim() || "Continue", url: link } }),
+    ...(doc.emails && { emails: doc.emails }),
   };
 }
 

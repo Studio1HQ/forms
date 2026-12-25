@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ConfirmEmail } from "@/components/confirm-email";
 import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { NameForm } from "@/components/settings-forms";
 import { requireUser } from "@/lib/auth";
+import { offersEmail } from "@/lib/email";
 import { PLANS } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Profile" };
 
-export default async function Profile() {
+/** Where the link in the email that confirms an address leads, too. */
+export default async function Profile({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
+  const { confirmed, error } = await searchParams;
   const plan = PLANS.find((p) => p.id === user.plan) ?? PLANS[0];
   return (
     <DashboardFrame user={user} flush>
@@ -22,7 +26,9 @@ export default async function Profile() {
             <span>
               Email
               <small>{user.email}</small>
+              {confirmed && <small role="status">{user.emailVerified ? "Your email is confirmed." : error ? "That link has expired. Get a new one." : ""}</small>}
             </span>
+            {!user.emailVerified && offersEmail() && <ConfirmEmail email={user.email} />}
           </div>
         </div>
         <h2>Plan and credits</h2>

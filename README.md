@@ -30,6 +30,7 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Design and embedding:** themes, banners, and forms inside your own website.
 - **Insights:** how many people opened a form, when, and where they came from.
 - **Organizations:** share forms with your team.
+- **Emails:** confirmations, new responses, invites and password resets.
 - **MCP server:** create and publish forms from a coding agent.
 
 ## Tech stack
@@ -41,6 +42,7 @@ One Forms turns a short description into a form you can share. Start from a temp
 | Database | Postgres with Drizzle ORM; embedded PGlite for local development |
 | Accounts | [Better Auth](https://better-auth.com) |
 | AI | Claude, through the Anthropic SDK |
+| Email | [Resend](https://resend.com) |
 | Hosting | Cloudflare Workers, through OpenNext |
 
 ## Quick start
@@ -81,6 +83,8 @@ Settings go in `.env.local`, which must never be committed. [`.env.example`](.en
 | `GITHUB_TOKEN` | Raises GitHub's limit from 60 to 5,000 star checks an hour. |
 | `TEAM_CODE` | Lets team members sign up with a password. |
 | `OPEN_SIGNUP` | Set to `true` to let anyone sign up. |
+| `RESEND_API_KEY` | Sends the emails, through [Resend](https://resend.com). Without it none are sent; `npm run dev` prints them in the terminal. |
+| `EMAIL_FROM` | The sender, if not `One Forms <forms@studio1hq.com>`. Its domain must be verified in Resend. |
 | `PAY_…_INR`, `PAY_…_USD` | Payment links for the Plans page. |
 
 ## Scripts
@@ -90,7 +94,7 @@ Settings go in `.env.local`, which must never be committed. [`.env.example`](.en
 | `npm run dev:local` | Starts the app with a test user and the embedded database |
 | `npm run dev` | Starts the app with the settings in `.env.local` |
 | `npm run build` / `npm start` | Builds and runs the production app |
-| `npm test` | Tests validation, form rules and retries |
+| `npm test` | Tests validation, form rules, emails and retries |
 | `npm run typecheck` / `npm run lint` | Static checks |
 | `npm run db:generate` | Writes a migration after a change to `src/db/schema.ts` |
 | `npm run db:migrate` | Applies migrations to `DATABASE_URL` |
@@ -164,6 +168,26 @@ Create an organization in Settings, then add people by email or invite link. Eac
 
 A form's **viewers** (the Share page) are separate: people outside the organization who can only see that one form's responses. The code and the database still call them admins.
 
+### Emails
+
+`src/lib/email-templates.ts` has the words, `src/lib/email.ts` sends them, and `src/lib/resend.ts` talks to Resend and tries again when it is busy.
+
+| Who gets it | When |
+| --- | --- |
+| Whoever answers a form | Their response arrives, if the form has an email question. On unless turned off in the form's Settings. |
+| Whoever made the form | A response arrives. Off unless turned on in the form's Settings, and at most 20 a day for each form. |
+| Team members and viewers | They are invited to an organization, added to one, or made a form's viewer. |
+| Account holders | They sign up, reset or change their password, or Studio1 answers their request. |
+| Someone who registers interest | Their request arrives. |
+| Studio1 (`contact@studio1hq.com`) | Someone registers interest or sends a request. |
+
+- Emails look like the site: its glow with the logo on top, in one of its four colourings. A confirmation takes the theme and banner of its form instead, and emails to the team about a form take its banner.
+- The pictures are in `public/email`, made from `assets/email/headers.html`. Inboxes load them from `APP_URL`, so new ones show only once they are deployed.
+- A confirmation never repeats the answers. Anyone can type any address into a form, and must not be able to choose what we send there. Each address gets at most 5 an hour.
+- Emails go out after the page has its answer and aren't queued, so one that fails three times is lost. Look for "Email not sent" in the logs, or at Emails in Resend.
+- Invites are sent while the person waits, so the page can say if one failed.
+- Invites don't contain the invite link: people join when they log in with the invited address.
+
 ### Coding agents (MCP)
 
 `/api/mcp` is an MCP server (streamable HTTP). Create a key at `/mcp`, which also shows the setup for each agent. Agents can create, read, change and publish forms, and create referral codes. They can't read responses. Set `APP_URL` in production so the links they return are correct.
@@ -183,7 +207,6 @@ update users set plan = 'starter', credits = credits + 175 where email = 'person
 ### Not built yet
 
 - Emailing everyone who registered ("Send a blast"), which the app already announces
-- Password reset by email, because no email service is connected
 
 ## Accounts and access
 
@@ -241,5 +264,6 @@ Before `npm run cf:preview`, set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_
 | Problem | What to check |
 | --- | --- |
 | A page doesn't load | Open `/api/health`. It shows whether the database can be reached and whether it needs `npm run db:migrate`. |
+| Emails don't arrive | `/api/health` shows whether the key is set. Then search the logs for "Email not sent", and check the domain and quota in Resend. |
 | AI editing fails on the live site | In the Cloudflare dashboard, search for "Form edit failed" under Observability. |
 | Claude refuses the API key | If the key isn't tied to one workspace, set `ANTHROPIC_WORKSPACE_ID` to the `wrkspc_...` ID from the Claude Console. |

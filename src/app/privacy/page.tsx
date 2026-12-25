@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
-// Keep this in step with src/db/schema.ts, src/lib/ai.ts, src/lib/auth.ts and src/lib/views.ts: it describes what they store and send.
+// Keep this in step with src/db/schema.ts, src/lib/ai.ts, src/lib/auth.ts, src/lib/email-templates.ts and src/lib/views.ts: it describes what they store and send.
 export default function Privacy() {
   return (
     <DocPage
       title="Privacy Policy"
-      updated="December 25, 2026"
+      updated="December 26, 2026"
       intro="This policy explains what personal data One Forms handles, why, and what you can do about it. One Forms is a product of Studio1 (“Studio1”, “we”, “us”)."
       highlights={[
         { title: "We don’t sell your data", text: "No ads, and no advertising trackers." },
@@ -79,7 +79,11 @@ export default function Privacy() {
                 </tr>
                 <tr>
                   <th scope="row">You answer a form</th>
-                  <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
+                  <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. If the form asks for your email address, we may send a confirmation there. Form owners don&apos;t see your IP address.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Someone invites you</th>
+                  <td>The email address they enter, which we use to send you the invite.</td>
                 </tr>
                 <tr>
                   <th scope="row">You ask Studio1 for something</th>
@@ -99,7 +103,7 @@ export default function Privacy() {
           body: (
             <>
               <ul>
-                <li><b>To provide the service you asked for:</b> run your account, build and publish forms, store responses, and show the people who make forms how often they are opened and from where. This is needed for our contract with you.</li>
+                <li><b>To provide the service you asked for:</b> run your account, build and publish forms, store responses, send confirmations, invites and account emails, and show the people who make forms how often they are opened and from where. This is needed for our contract with you.</li>
                 <li><b>To keep it secure:</b> verify logins, limit repeated attempts and investigate misuse. This is in our legitimate interest, and yours.</li>
                 <li><b>To answer you:</b> review access requests and reply to messages. This is in our legitimate interest, or is a step you asked for before joining.</li>
                 <li><b>To meet legal duties</b> that apply to us.</li>
@@ -144,6 +148,10 @@ export default function Privacy() {
                   <tr>
                     <th scope="row">Anthropic</th>
                     <td>Changes forms when you ask the AI to, as described above.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Resend</th>
+                    <td>Delivers our emails. It receives the address and the content of each one.</td>
                   </tr>
                   <tr>
                     <th scope="row">Google and GitHub</th>

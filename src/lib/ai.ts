@@ -36,7 +36,7 @@ The form may be empty; then build what the request describes. Otherwise keep eve
 Suggestions
 Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
 
-const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true }), suggestions: z.array(z.string().max(120)).max(5) });
+const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true, emails: true }), suggestions: z.array(z.string().max(120)).max(5) });
 
 export class AiError extends Error {}
 
@@ -55,7 +55,7 @@ function read({ stop_reason, content }: Anthropic.Beta.BetaMessage) {
  * The plan of the person asking and the size of the change decide which model does it: see ai-models.ts.
  */
 export async function editForm(request: string, current: FormDoc, plan: string): Promise<{ doc: FormDoc; suggestions: string[] }> {
-  const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined })}\n</form>\n\nChange requested:\n${request}`;
+  const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined, emails: undefined })}\n</form>\n\nChange requested:\n${request}`;
   const stakes = stakesOf(request, current);
   const first = tierFor(plan, stakes);
 

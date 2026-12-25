@@ -3,8 +3,11 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { addAdmin, listAdmins, removeAdmin, renewAdminLink } from "@/lib/admins";
 import { getUser } from "@/lib/auth";
+import { emailLater } from "@/lib/email";
+import { viewerAdded } from "@/lib/email-templates";
 import { getEditableForm } from "@/lib/forms";
 import { allow, fail, isSameOrigin, readJson } from "@/lib/http";
+import { siteOrigin } from "@/lib/origin";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -32,7 +35,12 @@ export async function POST(request: Request, context: Context) {
   if (!found) return fail(404, "No account uses this email yet. Send them the viewer link instead.");
   if (await getEditableForm(form.id, found.id)) return fail(400, "This person can open the form already.");
   const problem = await addAdmin(form.id, found.id);
-  return problem ? fail(422, problem) : Response.json({ admins: await listAdmins(form.id) });
+  if (problem) return fail(422, problem);
+  // Someone could be added and removed over and over.
+  if (await allow("viewer-email", `${form.id}|${email}`, 3, 86_400)) {
+    emailLater(email, viewerAdded({ form: form.doc.title, design: form.doc.design, by: user.name, url: `${await siteOrigin()}/forms/${form.id}/responses` }), { replyTo: user.email });
+  }
+  return Response.json({ admins: await listAdmins(form.id) });
 }
 
 /** Makes a new link. */

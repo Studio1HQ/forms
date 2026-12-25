@@ -5,6 +5,7 @@ import { validateAnswers } from "@/lib/form";
 import { findReferral, getFormBySlug } from "@/lib/forms";
 import { checkStar, githubSignInEnabled, provenGithubLogin, starMessage } from "@/lib/github";
 import { allow, clientIp, fail, readJson } from "@/lib/http";
+import { emailAboutResponse } from "@/lib/response-emails";
 
 const body = z.object({ answers: z.record(z.string(), z.unknown()), website: z.string().optional(), ref: z.string().max(60).optional(), githubProof: z.string().max(300).optional() });
 
@@ -75,5 +76,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     .onConflictDoNothing()
     .returning({ id: schema.submissions.id });
   if (!saved.length) return alreadySubmitted();
+  await emailAboutResponse(form, stored);
   return Response.json({ ok: true });
 }

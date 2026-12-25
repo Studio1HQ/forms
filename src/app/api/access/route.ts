@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { BAD_EMAIL, COMPANY_SIZES, EMPTY, FOCUS_AREAS } from "@/lib/access-options";
+import { emailLater } from "@/lib/email";
+import { accessAsked, accessReceived } from "@/lib/email-templates";
 import { allow, clientIp, fail, isSameOrigin, readJson } from "@/lib/http";
+import { siteOrigin } from "@/lib/origin";
+import { CONTACT } from "@/lib/site";
 
 const body = z.object({
   firstName: z.string().trim().min(1, EMPTY).max(60),
@@ -26,6 +30,12 @@ export async function POST(request: Request) {
   if (!(await allow("access", clientIp(request), 10, 3600))) return fail(429, "Too many requests. Try again in an hour.");
   const { firstName, lastName, ...rest } = parsed.data;
   // Asking twice looks the same as asking once, so nobody can test which emails have asked.
-  await (await getDb()).insert(schema.accessRequests).values({ ...rest, name: `${firstName} ${lastName}` }).onConflictDoNothing();
+  const name = `${firstName} ${lastName}`;
+  const added = await (await getDb()).insert(schema.accessRequests).values({ ...rest, name }).onConflictDoNothing().returning({ id: schema.accessRequests.id });
+  if (added.length) {
+    const { email, company, companySize, focus, jobTitle, purpose } = rest;
+    emailLater(email, accessReceived());
+    emailLater(CONTACT, accessAsked({ facts: [["Name", name], ["Email", email], ["Company", company], ["Size", `${companySize} people`], ["Focus", focus], ["Job title", jobTitle]], purpose, url: `${await siteOrigin()}/settings/requests` }), { replyTo: email });
+  }
   return Response.json({ ok: true });
 }

@@ -7,6 +7,10 @@ const MESSAGES: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match an account.",
   INVALID_EMAIL: "Enter your email and password.",
   PROVIDER_NOT_FOUND: "This way to log in isn't set up yet. Use another one.",
+  INVALID_TOKEN: "This link has expired or was already used. Get a new one.",
+  PASSWORD_TOO_SHORT: "Use at least 10 characters.",
+  PASSWORD_TOO_LONG: "Use at most 200 characters.",
+  EMAIL_ALREADY_VERIFIED: "This email is confirmed already. Reload the page.",
 };
 const TAKEN = "This email already has an account. Log in instead.";
 

@@ -12,6 +12,7 @@ import { Banner } from "./art";
 import { DeleteDialog } from "./delete-dialog";
 import { DesignPanel } from "./design-panel";
 import { DonePanel } from "./done-panel";
+import { EmailPanel } from "./email-panel";
 import styles from "./editor.module.css";
 import { FieldCard } from "./field-card";
 import { FormBar, type EditorTab, type FormStatus } from "./form-bar";
@@ -216,7 +217,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
     router.refresh();
   }
 
-  const text = (key: Exclude<keyof FormDoc, "fields" | "design" | "doneLink">, maxLength: number) => ({
+  const text = (key: Exclude<keyof FormDoc, "fields" | "design" | "doneLink" | "emails">, maxLength: number) => ({
     value: doc[key],
     maxLength,
     onChange: (e: { target: { value: string } }) => setDoc({ ...doc, [key]: e.target.value }),
@@ -422,6 +423,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             <textarea rows={3} className="control" {...text("successMessage", 1000)} />
           </label>
           <DonePanel link={doc.doneLink} included={planOf(plan).doneLink} onChange={(doneLink) => setDoc((now) => ({ ...now, doneLink }))} />
+          <EmailPanel doc={doc} onChange={(emails) => setDoc((now) => ({ ...now, emails }))} />
           <p role="alert" className="text-bad empty:hidden">
             {error}
           </p>

@@ -10,6 +10,8 @@ import { and, eq, lt, notExists } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { NOT_A_MEMBER, mayEnter, teamCodeWorks } from "./access";
+import { emailLater } from "./email";
+import { confirmEmail, passwordChanged, resetPassword, welcome } from "./email-templates";
 import { allow, clearCounters, clientIp, isSameOrigin } from "./http";
 import { claimInvites } from "./orgs";
 import { LOCAL_TEST_USER, OPEN_LOGIN_PATH, openLogin } from "./open-login";
@@ -65,6 +67,16 @@ const before = createAuthMiddleware(async (ctx) => {
     if (email) checkEmail(email);
     return { context: { body: { ...ctx.body, email } } };
   }
+  // Anyone can ask for these two, so nobody's inbox can be filled. The same answer comes back whether or not there is an account.
+  if (ctx.path === "/request-password-reset" || ctx.path === "/send-verification-email") {
+    const parsed = signup.shape.email.safeParse(ctx.body?.email);
+    if (!parsed.success) throw new APIError("BAD_REQUEST", { message: parsed.error.issues[0].message, fields: { email: parsed.error.issues[0].message } });
+    checkEmail(parsed.data);
+    await limit("account-email", ip, 20, 3600);
+    await limit(ctx.path, parsed.data, 5, 3600);
+    return { context: { body: { ...ctx.body, email: parsed.data } } };
+  }
+  if (ctx.path === "/reset-password") await limit("reset", ip, 20, 900);
   if (ctx.path === "/sign-in/social") await limit("social", ip, 60, 900);
   if (ctx.path === "/sign-up/email") {
     const parsed = signup.safeParse(ctx.body);
@@ -110,6 +122,25 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
       minPasswordLength: 10,
       maxPasswordLength: 200,
       password: { hash: hashPassword, verify: verifyPassword },
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => emailLater(user.email, resetPassword({ url: `${origin}/reset-password?token=${encodeURIComponent(token)}` })),
+      onPasswordReset: async ({ user }) => {
+        if (!user.emailVerified) {
+          // The link in the email proved who owns the address. Someone else may have signed up with it, so their keys go,
+          // like in the account hook below. Their password and sessions are gone already.
+          await db.delete(schema.apiKeys).where(eq(schema.apiKeys.userId, user.id));
+          await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.id, user.id));
+          await claimInvites(user.id);
+        }
+        emailLater(user.email, passwordChanged({ url: `${origin}/forgot-password` }));
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      expiresIn: DAY,
+      sendVerificationEmail: async ({ user, token }) => emailLater(user.email, confirmEmail({ name: user.name, url: `${origin}/api/auth/verify-email?token=${encodeURIComponent(token)}&callbackURL=${encodeURIComponent("/settings?confirmed=1")}` })),
+      // Invites wait until the email is proven.
+      afterEmailVerification: async (user) => claimInvites(user.id),
     },
     socialProviders: {
       ...(isReady("google") && { google: { ...keysOf("google"), prompt: "select_account" as const } }),
@@ -132,6 +163,10 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
             if (!user.emailVerified) throw new APIError("FORBIDDEN", { code: "unverified" });
             if (!mayEnter(user.email)) throw new APIError("FORBIDDEN", { code: "invite" });
             return { data: { ...user, image: null, name: user.name.trim().slice(0, 100) || user.email.split("@")[0] } };
+          },
+          // People who sign up with a password get the email that confirms their address instead.
+          after: async (user) => {
+            if (user.emailVerified) emailLater(user.email, welcome({ name: user.name, url: `${origin}/dashboard` }));
           },
         },
       },
@@ -171,7 +206,7 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
     hooks: { before },
     // Limits are counted above, in the table the rest of the site uses.
     rateLimit: { enabled: false },
-    disabledPaths: ["/update-user", "/change-email", "/delete-user", "/link-social", "/unlink-account", "/request-password-reset", "/send-verification-email"],
+    disabledPaths: ["/update-user", "/change-email", "/delete-user", "/link-social", "/unlink-account"],
     onAPIError: { errorURL: `${origin}/login` },
     advanced: { cookiePrefix: "one-forms", database: { generateId: "uuid" } },
     telemetry: { enabled: false },
@@ -201,8 +236,8 @@ export const getUser = cache(async () => {
   if (!requestHeaders.get("cookie")?.includes("one-forms")) return null;
   const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
   if (!session || !mayEnter(session.user.email)) return null;
-  const { id, name, email, credits, plan } = session.user;
-  return { id, name, email, credits, plan };
+  const { id, name, email, emailVerified, credits, plan } = session.user;
+  return { id, name, email, emailVerified, credits, plan };
 });
 
 export async function requireUser() {

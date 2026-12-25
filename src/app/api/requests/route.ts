@@ -2,9 +2,13 @@ import { and, count, eq, gte, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
+import { emailLater } from "@/lib/email";
+import { requestAsked } from "@/lib/email-templates";
 import { allow, fail, isSameOrigin, readJson } from "@/lib/http";
+import { siteOrigin } from "@/lib/origin";
 import { planOf } from "@/lib/plans";
-import { FIRST_WITH_SETUP, KIND_IDS, SETUP_IDS, monthStart } from "@/lib/requests";
+import { FIRST_WITH_SETUP, KIND_IDS, SETUP_IDS, kindLabel, monthStart } from "@/lib/requests";
+import { CONTACT } from "@/lib/site";
 
 const body = z.object({
   kind: z.enum(KIND_IDS, "Choose what you need."),
@@ -34,5 +38,7 @@ export async function POST(request: Request) {
   }
   if (!(await allow("requests", user.id, 20, 3600))) return fail(429, "Too many requests. Try again in an hour.");
   const [row] = await db.insert(t).values({ userId: user.id, kind, details }).returning({ id: t.id });
+  const facts: [string, string][] = [["Name", user.name], ["Email", user.email], ["Plan", planOf(user.plan).name]];
+  emailLater(CONTACT, requestAsked({ kind: kindLabel(kind), details, facts, url: `${await siteOrigin()}/settings/requests` }), { replyTo: user.email });
   return Response.json(row);
 }

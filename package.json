@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts src/lib/sources.test.ts",
+    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts src/lib/sources.test.ts src/lib/email.test.ts",
     "cf:build": "node scripts/cf-build.mjs",
     "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
     "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy"

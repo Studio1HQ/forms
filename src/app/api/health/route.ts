@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { emailReady } from "@/lib/email";
 import { isReady } from "@/lib/providers";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function GET() {
     database = code === "42P01" || code === "42703" ? "needs npm run db:migrate" : "unreachable";
   }
   return Response.json(
-    { database, google: isReady("google") ? "on" : "needs keys", github: isReady("github") ? "on" : "needs keys", starChecks: process.env.GITHUB_TOKEN ? "on" : "need GITHUB_TOKEN" },
+    { database, google: isReady("google") ? "on" : "needs keys", github: isReady("github") ? "on" : "needs keys", starChecks: process.env.GITHUB_TOKEN ? "on" : "need GITHUB_TOKEN", email: emailReady() ? "on" : "needs RESEND_API_KEY" },
     { status: database === "ok" ? 200 : 503, headers: { "cache-control": "no-store" } },
   );
 }

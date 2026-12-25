@@ -115,11 +115,11 @@ function Rename({ url, initial }: { url: string; initial: string }) {
   );
 }
 
-type PeopleProps = { url: string; org: string; me: string; role: Role; people: Person[]; invites: Invite[]; link?: string; linkRole: LinkRole };
+type PeopleProps = { url: string; org: string; me: string; role: Role; people: Person[]; invites: Invite[]; link?: string; linkRole: LinkRole; /** Whether the site can send email. */ mailer: boolean };
 
 const RoleOptions = ({ roles }: { roles: readonly Role[] }) => roles.map((role) => <option key={role} value={role}>{ROLE_NAMES[role]}</option>);
 
-function People({ url, org, me, role, people, invites, link = "", linkRole }: PeopleProps) {
+function People({ url, org, me, role, people, invites, link = "", linkRole, mailer }: PeopleProps) {
   const manage = can(role, "managePeople");
   // The roles this person can give. Only an owner can give, or change, the owner role.
   const give = grantable(role);
@@ -134,10 +134,11 @@ function People({ url, org, me, role, people, invites, link = "", linkRole }: Pe
   async function add(event: FormEvent) {
     event.preventDefault();
     setNote("");
-    const done = await send<{ added: boolean }>(members, "POST", { email, role: as });
+    const done = await send<{ added: boolean; emailed: boolean }>(members, "POST", { email, role: as });
     if (!done) return;
     const what = ROLE_NAMES[as].toLowerCase();
-    setNote(done.added ? `${email.trim()} was added as ${what}.` : `${email.trim()} joins as ${what} with their first login. Send them the invite.`);
+    const told = done.emailed ? "We emailed them." : done.added ? "" : "Send them the invite.";
+    setNote(`${done.added ? `${email.trim()} was added as ${what}.` : `${email.trim()} joins as ${what} with their first login.`} ${told}`.trim());
     setEmail("");
   }
 
@@ -205,12 +206,29 @@ function People({ url, org, me, role, people, invites, link = "", linkRole }: Pe
             </p>
             {manage && (
               <div>
-                <a className="pill" href={mail(to)}>
-                  Email invite
-                </a>
-                <button type="button" className="pill" aria-label={`Remove ${to}`} disabled={busy} onClick={() => send(members, "DELETE", { email: to })}>
-                  Remove
-                </button>
+                {mailer ? (
+                  <button
+                    type="button"
+                    className="pill"
+                    aria-label={`Send the invite to ${to} again`}
+                    disabled={busy}
+                    onClick={async () => {
+                      setNote("");
+                      if (await send(members, "PUT", { email: to })) setNote(`We emailed ${to} again.`);
+                    }}
+                  >
+                    Send again
+                  </button>
+                ) : (
+                  <a className="pill" href={mail(to)}>
+                    Email invite
+                  </a>
+                )}
+                {give.includes(invited) && (
+                  <button type="button" className="pill" aria-label={`Remove ${to}`} disabled={busy} onClick={() => send(members, "DELETE", { email: to })}>
+                    Remove
+                  </button>
+                )}
               </div>
             )}
           </li>
@@ -328,7 +346,7 @@ function OrgForms({ url, me, manage, forms, mine }: { url: string; me: string; m
 
 type Props = Omit<PeopleProps, "url" | "org" | "role"> & { org: { id: string; name: string; role: Role }; forms: OrgForm[]; mine: { id: string; title: string }[] };
 
-export function OrgSettings({ org, me, people, invites, link, linkRole, forms, mine }: Props) {
+export function OrgSettings({ org, me, people, invites, link, linkRole, mailer, forms, mine }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState<"leave" | "delete" | null>(null);
   const url = `/api/orgs/${org.id}`;
@@ -344,7 +362,7 @@ export function OrgSettings({ org, me, people, invites, link, linkRole, forms, m
       <Heading icon="people" tone="#6741d9">
         People
       </Heading>
-      <People url={url} org={org.name} me={me} role={org.role} people={people} invites={invites} link={link} linkRole={linkRole} />
+      <People url={url} org={org.name} me={me} role={org.role} people={people} invites={invites} link={link} linkRole={linkRole} mailer={mailer} />
       <OrgForms url={url} me={me} manage={can(org.role, "manageForms")} forms={forms} mine={mine} />
       <div className="mt-10 flex flex-wrap gap-2 border-t border-hair pt-5">
         {(people.length > 1 || !manage) && (

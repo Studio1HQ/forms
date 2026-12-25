@@ -4,6 +4,7 @@ import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { CreateOrg, OrgSettings } from "@/components/org-settings";
 import { requireUser } from "@/lib/auth";
+import { emailReady } from "@/lib/email";
 import { findOrg, formsToAdd, listInvites, listMembers, listOrgForms, listOrgs } from "@/lib/orgs";
 import { siteOrigin } from "@/lib/origin";
 import { can } from "@/lib/roles";
@@ -26,6 +27,7 @@ async function Details({ id, me }: { id: string; me: string }) {
       mine={can(org.role, "editForms") ? mine : []}
       link={can(org.role, "managePeople") ? `${origin}/join/${inviteToken}` : undefined}
       linkRole={inviteRole}
+      mailer={emailReady()}
     />
   );
 }

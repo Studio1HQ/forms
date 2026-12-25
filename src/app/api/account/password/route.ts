@@ -2,7 +2,10 @@ import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
 import { getAuth, getUser, hasPassword } from "@/lib/auth";
+import { emailLater } from "@/lib/email";
+import { passwordChanged } from "@/lib/email-templates";
 import { allow, fail, isSameOrigin, readJson } from "@/lib/http";
+import { siteOrigin } from "@/lib/origin";
 
 const body = z.object({ current: z.string().max(200).default(""), next: z.string().min(10).max(200) });
 
@@ -30,5 +33,6 @@ export async function POST(request: Request) {
     if (!(error instanceof APIError) || error.body?.code !== "INVALID_PASSWORD") throw error;
     return fail(422, "Check the highlighted fields.", { fields: { current: "That isn't your current password." } });
   }
+  emailLater(user.email, passwordChanged({ url: `${await siteOrigin()}/forgot-password` }));
   return Response.json({ ok: true });
 }

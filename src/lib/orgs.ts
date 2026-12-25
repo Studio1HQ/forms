@@ -4,15 +4,14 @@ import { getDb, schema } from "@/db";
 import { MEMBERS_ONLY, mayEnter } from "./access";
 import { isUuid } from "./forms";
 import { MEMBER_DOMAIN } from "./members";
-import type { LinkRole, Role } from "./roles";
+import { can, type LinkRole, type Role } from "./roles";
 
 const { forms, orgs, orgInvites, orgMembers, users } = schema;
 const MOST_PEOPLE = 200;
 const MOST_ORGS = 20;
 
-
 /** Someone can sign up with an email that isn't theirs, unless only the team can sign up. */
-const provenEmail = (user: { emailVerified: boolean }) => MEMBERS_ONLY || user.emailVerified;
+export const provenEmail = (user: { emailVerified: boolean }) => MEMBERS_ONLY || user.emailVerified;
 
 export async function listOrgs(userId: string) {
   return (await getDb())
@@ -53,6 +52,12 @@ export async function listMembers(orgId: string) {
 
 export async function listInvites(orgId: string) {
   return (await getDb()).select({ email: orgInvites.email, role: orgInvites.role }).from(orgInvites).where(eq(orgInvites.orgId, orgId)).orderBy(asc(orgInvites.createdAt));
+}
+
+/** The role an invited email was given, or null if it isn't invited. */
+export async function invitedRole(orgId: string, email: string) {
+  const [row] = await (await getDb()).select({ role: orgInvites.role }).from(orgInvites).where(and(eq(orgInvites.orgId, orgId), eq(orgInvites.email, email)));
+  return row?.role ?? null;
 }
 
 export async function listOrgForms(orgId: string) {
@@ -142,31 +147,41 @@ export async function setInviteRole(orgId: string, role: LinkRole) {
   await (await getDb()).update(orgs).set({ inviteRole: role }).where(eq(orgs.id, orgId));
 }
 
-export async function removeInvite(orgId: string, email: string) {
-  await (await getDb()).delete(orgInvites).where(and(eq(orgInvites.orgId, orgId), eq(orgInvites.email, email)));
+/** An admin can't take back an invite to be an owner: "byOwner" is false for them. Returns a problem, or nothing. */
+export async function removeInvite(orgId: string, email: string, byOwner: boolean) {
+  const db = await getDb();
+  const theirs = and(eq(orgInvites.orgId, orgId), eq(orgInvites.email, email));
+  const gone = await db.delete(orgInvites).where(and(theirs, byOwner ? undefined : ne(orgInvites.role, "owner"))).returning({ email: orgInvites.email });
+  if (!gone.length) return (await db.select({ email: orgInvites.email }).from(orgInvites).where(theirs)).length ? NOT_THEIRS : undefined;
   // Whoever has the link could still come in with it.
   await renewInviteLink(orgId);
 }
+
+const NOT_THEIRS = "Only an owner can change an owner.";
 
 /** An organization always keeps an owner. */
 const leavesAnOwner = (orgId: string, userId: string) =>
   sql`exists (select 1 from org_members o where o.org_id = ${orgId} and o.role = 'owner' and o.user_id <> ${userId})`;
 const LAST_OWNER = "Make someone else an owner first.";
 
-const NOT_THEIRS = "Only an owner can change an owner.";
-
 /** An admin can't touch an owner: "byOwner" is false for them. Returns a problem, or nothing once it is done. */
 export async function setRole(orgId: string, userId: string, role: Role, byOwner: boolean) {
   const db = await getDb();
-  const [now] = await db.select({ role: orgMembers.role }).from(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
-  if (!now) return "This person isn't in the organization.";
-  if (now.role === "owner" && !byOwner) return NOT_THEIRS;
+  const them = and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId));
+  const [before] = await db.select({ role: orgMembers.role }).from(orgMembers).where(them);
+  if (!before) return "This person isn't in the organization.";
+  // The update checks both rules itself, so a role that changes in between can't slip past them.
   const changed = await db
     .update(orgMembers)
     .set({ role })
-    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId), role === "owner" ? undefined : leavesAnOwner(orgId, userId)))
+    .where(and(them, role === "owner" ? undefined : leavesAnOwner(orgId, userId), byOwner ? undefined : ne(orgMembers.role, "owner")))
     .returning({ id: orgMembers.userId });
-  return changed.length ? undefined : LAST_OWNER;
+  if (!changed.length) {
+    const [still] = await db.select({ role: orgMembers.role }).from(orgMembers).where(them);
+    return still?.role === "owner" && !byOwner ? NOT_THEIRS : LAST_OWNER;
+  }
+  // Someone who managed people has seen the invite link. Once they no longer do, it stops working.
+  if (can(before.role, "managePeople") && !can(role, "managePeople")) await renewInviteLink(orgId);
 }
 
 /** People take the forms they made with them. "byOwner" is also true for someone who is leaving. */

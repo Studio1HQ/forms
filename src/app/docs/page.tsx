@@ -112,6 +112,16 @@ export default function Docs() {
             body: <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
           },
           {
+            id: "emails",
+            title: "Emails",
+            body: (
+              <>
+                <p>If your form has an Email question, people get a confirmation at the address they enter. It has your form&apos;s theme and banner, and shows the heading and message you set for after submitting, but not their answers. If you don&apos;t want it, open the form&apos;s Settings in the editor and turn off &ldquo;Email people a confirmation&rdquo;.</p>
+                <p>Turn on &ldquo;Email me new responses&rdquo; in the same place to hear about each response. A form sends at most 20 of these a day, to the person who made it.</p>
+              </>
+            ),
+          },
+          {
             id: "insights",
             title: "Insights",
             body: (
