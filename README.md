@@ -58,7 +58,8 @@ npm run cf:deploy
 ```
 
 - The Worker reaches Postgres through Hyperdrive (`one-forms-db`, named in `wrangler.json`), so it needs no `DATABASE_URL`. Query caching is off there. Keep it off, or people see old data.
-- Keys are secrets, added one at a time: `npx wrangler secret put GOOGLE_CLIENT_ID`. `APP_SECRET` is already set.
+- Keys are secrets, added one at a time: `npx wrangler secret put GOOGLE_CLIENT_ID`. `APP_SECRET`, `TEAM_CODE` and the GitHub keys are already set. `npx wrangler secret list` shows which.
+- The GitHub keys belong to the OAuth app "One Forms" on the Studio1HQ GitHub account. It lists two redirect URIs: `/api/github/callback` and `/api/github/callback/login`.
 - `APP_URL` and the domain are in `wrangler.json`.
 - `.env.local` is never uploaded. `scripts/cf-build.mjs` sets it aside during the build, because the adapter would copy it into the Worker.
 - `npm run cf:preview` runs the Worker on this computer. Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to a Postgres address first, and put `APP_URL=http://localhost:8787` and `APP_SECRET` in `.dev.vars`.
