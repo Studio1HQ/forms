@@ -183,7 +183,8 @@ A form's **viewers** (the Share page) are separate: people outside the organizat
 
 - Emails look like the site: its glow with the logo on top, in one of its four colourings. A confirmation takes the theme and banner of its form instead, and emails to the team about a form take its banner.
 - The pictures are in `public/email`, made from `assets/email/headers.html`. Inboxes load them from `APP_URL`, so new ones show only once they are deployed.
-- A confirmation never repeats the answers. Anyone can type any address into a form, and must not be able to choose what we send there. Each address gets at most 5 an hour.
+- A confirmation never repeats the answers. Anyone can type any address into a form, and must not be able to choose what we send there. Each address gets at most 5 an hour, each form 1,000 a day and all the forms of one person 2,000 a day (`MOST_CONFIRMATIONS` in `src/lib/form.ts`).
+- The link that confirms an address only counts in a browser that is logged in to that account. Anyone can sign up with someone else's address, so a click by its owner must not confirm a stranger's password. An owner who can't log in resets the password instead.
 - Emails go out after the page has its answer and aren't queued, so one that fails three times is lost. Look for "Email not sent" in the logs, or at Emails in Resend.
 - Invites are sent while the person waits, so the page can say if one failed.
 - Invites don't contain the invite link: people join when they log in with the invited address.

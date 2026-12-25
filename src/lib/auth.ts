@@ -139,6 +139,13 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
       sendOnSignUp: true,
       expiresIn: DAY,
       sendVerificationEmail: async ({ user, token }) => emailLater(user.email, confirmEmail({ name: user.name, url: `${origin}/api/auth/verify-email?token=${encodeURIComponent(token)}&callbackURL=${encodeURIComponent("/settings?confirmed=1")}` })),
+      // Anyone can sign up with someone else's address, and its owner may open the link all the same. So the link only
+      // counts in a browser that is logged in to the account. An owner who can't log in resets the password, which
+      // removes the stranger's and confirms the address too.
+      beforeEmailVerification: async (user, request) => {
+        const session = request && (await (await getAuth()).api.getSession({ headers: request.headers }));
+        if (session?.user.id !== user.id) throw new APIError("FOUND", undefined, { location: "/login?error=confirm" });
+      },
       // Invites wait until the email is proven.
       afterEmailVerification: async (user) => claimInvites(user.id),
     },

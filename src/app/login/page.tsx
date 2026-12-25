@@ -15,6 +15,7 @@ const PROBLEMS: Record<string, string> = {
   internal_server_error: "We couldn't log you in just now. Nothing was lost. Try again in a moment.",
   invite: "One Forms is open to Studio1 members for now. Use an account with your @studio1hq.com email.",
   unverified: "Verify your email with Google or GitHub first, then try again.",
+  confirm: "Log in, then open the link in the email again. If you didn't choose this account's password, use \"Forgot password\": that confirms your email too.",
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[]; error?: string | string[] }> }) {

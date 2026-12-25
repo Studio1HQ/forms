@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { sendEmail } from "./email";
 import { confirmation, newResponse } from "./email-templates";
-import { emailsOf, MOST_NOTICES, type StoredAnswer } from "./form";
+import { emailsOf, MOST_CONFIRMATIONS, MOST_NOTICES, type StoredAnswer } from "./form";
 import { ownerPlan } from "./forms";
 import { allow } from "./http";
 import { provenEmail } from "./orgs";
@@ -14,10 +14,14 @@ import { personOf } from "./responses";
 
 type Form = typeof schema.forms.$inferSelect;
 
-/** To the person who answered. Anyone can type someone else's address, so each address gets only a few an hour. */
-async function confirm({ doc, ownerId }: Form, email: string) {
+/**
+ * To the person who answered. Anyone can type someone else's address, so each address gets only a few an hour.
+ * A form, and the person who made it, get only so many a day: they choose the words, and could answer their own form.
+ */
+async function confirm({ id, doc, ownerId }: Form, email: string) {
   if (!emailsOf(doc).confirm || !z.email().safeParse(email).success) return;
   if (!(await allow("confirm-email", email.toLowerCase(), 5, 3600))) return;
+  if (!(await allow("confirm-form", id, MOST_CONFIRMATIONS.form, 86_400)) || !(await allow("confirm-owner", ownerId, MOST_CONFIRMATIONS.owner, 86_400))) return;
   const { unbranded, doneLink } = await ownerPlan(ownerId);
   const letter = confirmation({ form: doc.title, title: doc.successTitle, message: doc.successMessage, link: doneLink ? doc.doneLink : undefined, design: doc.design, branded: !unbranded });
   await sendEmail(email, letter, { sender: unbranded ? doc.title : undefined });

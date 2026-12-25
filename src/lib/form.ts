@@ -122,6 +122,8 @@ export type StoredAnswer = { id: string; label: string; type: FieldType; value: 
 export const emailsOf = (doc: Pick<FormDoc, "emails">) => doc.emails ?? { confirm: true, notify: false };
 /** The most "notify" emails for one form in a day. */
 export const MOST_NOTICES = 20;
+/** The most "confirm" emails in a day, for one form and for all the forms of one person. Whoever made a form chooses their words. */
+export const MOST_CONFIRMATIONS = { form: 1000, owner: 2000 };
 
 /** A web address, with https:// added if it's missing. Returns "" for anything else, such as "javascript:". */
 export function webUrl(input: string): string {
