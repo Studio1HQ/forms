@@ -15,15 +15,15 @@ const agents = new Intl.ListFormat("en").format(AGENTS.map((agent) => agent.name
 export const FAQ = [
   {
     q: "What is One Forms?",
-    a: "One Forms is an AI form maker by Studio1. You describe the form you need in plain words, and it writes the questions, checks people's answers and stores the responses. It is built for hackathon registration, event sign-ups, surveys and applications.",
+    a: "One Forms is an AI form maker by Studio1. You describe the form you need, start from the template that fits, and change it by hand or with AI. It checks people's answers and stores the responses. It is built for hackathon registration, event sign-ups, surveys and applications.",
   },
   {
     q: "How do I make a form with AI?",
-    a: "Log in, describe the form in one or two sentences and press Enter. One Forms writes the title, sections and questions. Edit anything you want to change, then publish the form and share its link.",
+    a: "Log in, describe the form and choose a template that fits, or start with a blank form. Then tell the AI what to add or change. It updates the questions, and you can undo it. Publish the form and share its link.",
   },
   {
     q: "Can I make a hackathon registration form?",
-    a: "Yes. Describe your hackathon, or start from the ready-made hackathon registration. You can split the form into sections such as about you, your team and your project, and add a GitHub star check and a referral code question.",
+    a: "Yes. Start from the hackathon registration template. You can split the form into sections such as about you, your team and your project, and add a GitHub star check and a referral code question.",
   },
   {
     q: "How does the GitHub star check work?",

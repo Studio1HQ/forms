@@ -8,11 +8,11 @@ import { REQUEST_KINDS } from "@/lib/requests";
 import { useSubmitType } from "@/lib/use-ready";
 import styles from "./dashboard.module.css";
 
-/** "left" is how many setup requests remain this month, out of "included". */
-export function SetupRequest({ left, included, startsOn }: { left: number; included: number; startsOn: string }) {
+/** "left" is how many setup requests remain this month, out of "included". "initialKind" is chosen already. */
+export function SetupRequest({ left, included, startsOn, initialKind = "" }: { left: number; included: number; startsOn: string; initialKind?: string }) {
   const router = useRouter();
   const submitType = useSubmitType();
-  const [kind, setKind] = useState("");
+  const [kind, setKind] = useState(initialKind);
   const [details, setDetails] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");

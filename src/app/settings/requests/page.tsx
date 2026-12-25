@@ -10,7 +10,7 @@ import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { isMember } from "@/lib/members";
 import { planOf } from "@/lib/plans";
-import { FIRST_WITH_SETUP, SETUP_IDS, STATUSES, byUrgency, kindLabel, monthStart, type RequestKind } from "@/lib/requests";
+import { FIRST_WITH_SETUP, REQUEST_KINDS, SETUP_IDS, STATUSES, byUrgency, kindLabel, monthStart, type RequestKind } from "@/lib/requests";
 
 export const metadata: Metadata = { title: "Requests" };
 
@@ -18,13 +18,13 @@ const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC"
 const { requests, users, accessRequests } = schema;
 
 /** What this person asked for, and the form to ask for more. */
-async function Mine({ user }: { user: { id: string; plan: string } }) {
+async function Mine({ user, kind }: { user: { id: string; plan: string }; kind?: string }) {
   const rows = await (await getDb()).select().from(requests).where(eq(requests.userId, user.id)).orderBy(desc(requests.createdAt)).limit(200);
   const { setups } = planOf(user.plan);
   const used = rows.filter((row) => SETUP_IDS.includes(row.kind as RequestKind) && row.createdAt >= monthStart()).length;
   return (
     <>
-      <SetupRequest left={Math.max(0, setups - used)} included={setups} startsOn={FIRST_WITH_SETUP.name} />
+      <SetupRequest key={kind} initialKind={kind} left={Math.max(0, setups - used)} included={setups} startsOn={FIRST_WITH_SETUP.name} />
       {rows.length > 0 && (
         <>
           <h2>Your requests</h2>
@@ -79,7 +79,7 @@ const VIEWS = { mine: "Mine", customers: "Customers", access: "Access" } as cons
 export default async function Requests({ searchParams }: PageProps<"/settings/requests">) {
   const user = await requireUser();
   const member = isMember(user.email);
-  const { view: wanted } = await searchParams;
+  const { view: wanted, kind } = await searchParams;
   const view = member && (wanted === "customers" || wanted === "access") ? wanted : "mine";
   return (
     <DashboardFrame user={user} flush>
@@ -94,7 +94,7 @@ export default async function Requests({ searchParams }: PageProps<"/settings/re
             ))}
           </nav>
         )}
-        {view === "customers" ? <Customers /> : view === "access" ? <Access /> : <Mine user={user} />}
+        {view === "customers" ? <Customers /> : view === "access" ? <Access /> : <Mine user={user} kind={REQUEST_KINDS.find((k) => !k.setup && k.id === kind)?.id} />}
       </div>
     </DashboardFrame>
   );

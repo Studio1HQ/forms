@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { AGENTS } from "@/lib/agents";
+import { AGENTS, lightLogo } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { CopyButton } from "./copy-button";
-import styles from "./dashboard.module.css";
+import styles from "./agent-setup.module.css";
 
 type Key = { id: string; hint: string; used: string };
 
@@ -40,7 +40,7 @@ export function AgentSetup({ url, initialKeys }: { url: string; initialKeys: Key
       <div className={styles.agents} role="group" aria-label="Your coding agent">
         {AGENTS.map((a) => (
           <button key={a.id} type="button" aria-pressed={a.id === agent.id} onClick={() => setAgent(a)}>
-            <Image src={`/agents/${a.id}.svg`} alt="" width={20} height={20} data-mono={a.mono} unoptimized />
+            <Image src={lightLogo(a)} alt="" width={20} height={20} data-mono={(a.mono && !a.color) || undefined} unoptimized />
             {a.name}
           </button>
         ))}

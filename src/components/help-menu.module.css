@@ -1,0 +1,128 @@
+.menu {
+  position: fixed;
+  inset: auto;
+  width: min(18.5rem, 100vw - 1.25rem);
+  margin: 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  background: var(--surface);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.22);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  scrollbar-width: none;
+}
+.menu > :is(a, button, div) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.625rem;
+  text-align: left;
+}
+.menu svg {
+  flex: none;
+  color: #5b616b;
+}
+.menu :is(a, button):hover,
+.menu :is(a, button):focus-visible {
+  outline: none;
+  background: var(--raised);
+}
+.menu .away,
+.menu .keys {
+  margin-left: auto;
+}
+.menu [data-status="up"] svg {
+  fill: #17814a;
+  color: #fff;
+}
+.menu [data-status="down"] svg {
+  fill: var(--bad);
+  color: #fff;
+}
+.menu [data-status="checking"] svg {
+  animation: turn 900ms linear infinite;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu [data-status="checking"] svg {
+    animation: none;
+  }
+}
+.menu hr {
+  margin: 0.375rem 0.625rem;
+  border: 0;
+  border-top: 1px solid var(--hair);
+}
+.menu h2 {
+  padding: 0.375rem 0.625rem 0.25rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+/* A dotted line joins the changes. */
+.menu li {
+  position: relative;
+}
+.menu li a {
+  display: block;
+  padding: 0.375rem 0.625rem 0.375rem 2.5rem;
+  border-radius: 0.625rem;
+}
+.menu li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 1.0625rem;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: #8b9099;
+  translate: 0 -50%;
+}
+.menu li + li::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(-50% + 0.3125rem);
+  left: 1.25rem;
+  height: calc(100% - 0.625rem);
+  border-left: 1px dashed #c3c7cd;
+}
+.keys {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.keys kbd {
+  min-width: 1.375rem;
+  padding: 0 0.3125rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--dim);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.shortcuts {
+  margin-top: 1rem;
+}
+.shortcuts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+}
+.shortcuts li + li {
+  border-top: 1px solid var(--hair);
+}

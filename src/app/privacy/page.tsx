@@ -109,7 +109,7 @@ export default function Privacy() {
           title: "How AI is used",
           body: (
             <>
-              <p>When you ask One Forms to write or change a form, we send your request to Anthropic, which runs the Claude AI models. If you are changing a form, we also send its current questions and text. The result is a draft for you to check.</p>
+              <p>When you ask the AI to change a form, we send your request and the form&apos;s current questions and text to Anthropic, which runs the Claude AI models. New forms start from templates, without AI. The result is a draft for you to check.</p>
               <p>We never send the responses people give to your forms to the AI. Please don&apos;t put personal data in your requests. Anthropic may keep requests for up to 30 days under its own terms.</p>
               <p>If you connect your own coding agent, whatever it reads from your account is handled under that agent&apos;s terms. Agents can read and change your forms, but can&apos;t read responses.</p>
             </>
@@ -139,7 +139,7 @@ export default function Privacy() {
                   </tr>
                   <tr>
                     <th scope="row">Anthropic</th>
-                    <td>Writes and changes forms, as described above.</td>
+                    <td>Changes forms when you ask the AI to, as described above.</td>
                   </tr>
                   <tr>
                     <th scope="row">Google and GitHub</th>

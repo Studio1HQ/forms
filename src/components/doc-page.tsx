@@ -21,7 +21,7 @@ export function DocFrame({ title, updated, intro, children }: Pick<Props, "title
       </main>
       <footer className={styles.footer}>
         <SocialLinks className={styles.social} />
-        <MakerLogo dark />
+        <MakerLogo />
         <LanguagePicker />
       </footer>
     </>

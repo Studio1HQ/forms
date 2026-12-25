@@ -1,0 +1,153 @@
+/* The pictures on the start cards. Pieces sit at "--at" and spread a little when the card is pointed at. */
+.art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+  height: 8rem;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: #f5f5f6;
+}
+.art > span {
+  flex: none;
+  transform: var(--at);
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.passes > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 3.875rem;
+  height: 4.5rem;
+  margin: 0 -0.4375rem;
+  padding: 0.5625rem 0.5rem;
+  border-radius: 0.625rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 8px 18px rgb(20 24 32 / 0.18);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.passes > span:nth-child(1) {
+  --at: rotate(-10deg) translateY(0.25rem);
+  background: linear-gradient(150deg, #3d8bff, #1550d1);
+}
+.passes > span:nth-child(2) {
+  --at: rotate(-3deg) translateY(-0.375rem);
+  background: linear-gradient(150deg, #9a7bff, #5a34d6);
+}
+.passes > span:nth-child(3) {
+  --at: rotate(3deg) translateY(-0.375rem);
+  background: linear-gradient(150deg, #34373d, #0d0e10);
+}
+.passes > span:nth-child(4) {
+  --at: rotate(10deg) translateY(0.25rem);
+  background: linear-gradient(150deg, #ff7d6b, #e0364f);
+}
+
+.art.blank {
+  align-items: flex-end;
+}
+.sheet {
+  display: grid;
+  gap: 0.3125rem;
+  align-content: start;
+  width: 58%;
+  height: 7.25rem;
+  padding: 0.5rem;
+  border: 1px solid #e3e3e5;
+  border-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: #fff;
+  box-shadow: 0 8px 22px rgb(20 24 32 / 0.08);
+  font-size: 0.625rem;
+  line-height: 1rem;
+}
+.sheet b {
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.banner {
+  height: 0.75rem;
+  border-radius: 0.375rem;
+  background: linear-gradient(100deg, #ff8a80, #f7c6ee 38%, #f8ec9a 64%, #8fdfe6);
+}
+.question {
+  display: flex;
+  align-items: center;
+  gap: 0.4375rem;
+  height: 1.1875rem;
+  padding: 0 0.375rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, currentColor 10%, #fff);
+}
+.question span {
+  color: #3a3d42;
+}
+.art > .add {
+  --at: rotate(5deg);
+  position: absolute;
+  right: 7%;
+  bottom: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.5625rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, #2f7bff, #1c5fe0);
+  box-shadow: 0 8px 18px rgb(28 95 224 / 0.32);
+  color: #fff;
+  font-size: 0.625rem;
+  font-weight: 500;
+}
+
+.agents > span {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 -0.1875rem;
+  border: 1px solid #e6e6e9;
+  border-radius: 0.8125rem;
+  background: #fff;
+  box-shadow: 0 8px 18px rgb(20 24 32 / 0.1);
+}
+.agents > [data-agent="claude-code"] {
+  --at: rotate(-9deg) translateY(0.375rem);
+}
+.agents > [data-agent="codex"] {
+  --at: rotate(5deg) translateY(-0.75rem);
+}
+.agents > [data-agent="cursor"] {
+  --at: translateY(0.5rem) scale(1.14);
+  z-index: 1;
+  border-color: #17171a;
+  background: linear-gradient(150deg, #3a3c42, #0f1012);
+}
+.agents > [data-agent="copilot"] {
+  --at: rotate(-5deg) translateY(-0.75rem);
+}
+.agents > [data-agent="gemini-cli"] {
+  --at: rotate(9deg) translateY(0.375rem);
+}
+
+@container (max-width: 14.5rem) {
+  .passes > span,
+  .agents > span,
+  .blank > .add {
+    zoom: 0.85;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button:hover > .art > span {
+    transform: var(--at) scale(1.05);
+  }
+  button:hover > .blank > .sheet {
+    transform: translateY(-0.25rem);
+  }
+}

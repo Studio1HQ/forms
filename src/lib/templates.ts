@@ -1,101 +1,539 @@
-import { newField, type Field, type FormDoc } from "./form";
+import { BUSINESS } from "./templates-business";
+import type { TemplateId } from "./template-list";
+import { email, f, half, make, names, optional, phone, type Template } from "./template-parts";
 
-const f = (type: Field["type"], id: string, label: string, extra: Partial<Field> = {}): Field => ({
-  ...newField(type, id),
-  label,
-  ...extra,
-});
+const section = (id: string, label: string) => f("section", id, label);
+const choice = (id: string, label: string, options: string[], extra = {}) => f(options.length > 4 ? "select" : "radio", id, label, { options, ...extra });
+const many = (id: string, label: string, options: string[], extra = {}) => f("checkboxes", id, label, { options, ...extra });
+const DIET = ["None", "Vegetarian", "Vegan", "Gluten-free", "Other"];
 
-export const hackathonTemplate: FormDoc = {
-  title: "Register for the hackathon",
-  intro:
+export const TEMPLATES: Record<TemplateId, Template> = {
+  ...BUSINESS,
+
+  hackathon: make(
+    "Register for the hackathon",
     "Build something over one weekend with a team of up to four. Tell us who you are and what you want to work on.\n\nTo register, star our repository on GitHub first. We check it when you submit.",
-  note: "Registering doesn't guarantee a place. We confirm by email.",
-  submitLabel: "Register",
-  successTitle: "You're registered",
-  successMessage: "We'll email you to confirm your place.",
-  fields: [
-    f("section", "about", "About you"),
-    f("short_text", "first_name", "First name", { half: true }),
-    f("short_text", "last_name", "Last name", { half: true }),
-    f("email", "email", "Email"),
-    f("short_text", "organisation", "College or company", { half: true }),
-    f("select", "experience", "Experience level", {
-      half: true,
-      options: ["First hackathon", "One to three hackathons", "More than three hackathons"],
-    }),
-    f("github_star", "github", "GitHub username", { help: "Star the repository, then check your username here." }),
-    f("section", "team_section", "Your team"),
-    f("radio", "team", "Are you joining with a team?", { options: ["Yes", "No, find me one"] }),
-    f("short_text", "team_name", "Team name", { showIfField: "team", showIfValue: "Yes" }),
-    f("long_text", "teammates", "Teammates' names and emails", {
-      required: false,
-      showIfField: "team",
-      showIfValue: "Yes",
-    }),
-    f("section", "finish", "Your project"),
-    f("long_text", "idea", "What do you want to build?", { required: false }),
-    f("referral_code", "referral", "Referral code", { help: "If a community sent you, enter its code." }),
-    f("consent", "conduct", "I agree to follow the code of conduct"),
-  ],
+    "Register",
+    ["You're registered", "We'll email you to confirm your place."],
+    ["Add a T-shirt size question", "Ask for dietary requirements", "Ask for a portfolio link"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      f("short_text", "organisation", "College or company", half),
+      f("select", "experience", "Experience level", { ...half, options: ["First hackathon", "One to three hackathons", "More than three hackathons"] }),
+      f("github_star", "github", "GitHub username", { help: "Star the repository, then check your username here." }),
+      section("team_section", "Your team"),
+      choice("team", "Are you joining with a team?", ["Yes", "No, find me one"]),
+      f("short_text", "team_name", "Team name", { showIfField: "team", showIfValue: "Yes" }),
+      f("long_text", "teammates", "Teammates' names and emails", { ...optional, showIfField: "team", showIfValue: "Yes" }),
+      section("finish", "Your project"),
+      f("long_text", "idea", "What do you want to build?", optional),
+      f("referral_code", "referral", "Referral code", { help: "If a community sent you, enter its code." }),
+      f("consent", "conduct", "I agree to follow the code of conduct"),
+    ],
+    { note: "Registering doesn't guarantee a place. We confirm by email." },
+  ),
+
+  event: make(
+    "Sign up for the event",
+    "Tell us who you are so we can save your place.",
+    "Sign up",
+    ["You're signed up", "We'll email you the details before the event."],
+    ["Add a T-shirt size question", "Ask how they heard about it", "Let them bring a guest"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      f("short_text", "company", "Company or college", { ...half, ...optional }),
+      f("short_text", "role", "Role", { ...half, ...optional }),
+      section("visit", "Your visit"),
+      choice("attendance", "How will you attend?", ["In person", "Online"]),
+      choice("diet", "Dietary requirements", DIET, { showIfField: "attendance", showIfValue: "In person" }),
+      f("long_text", "access", "Is there anything you need to take part comfortably?", optional),
+      f("consent", "conduct", "I agree to follow the code of conduct"),
+    ],
+  ),
+
+  meetup: make(
+    "Save your place at our meetup",
+    "Join us for talks, questions and time to meet each other.",
+    "Save my place",
+    ["You're on the list", "We'll email you the address before the meetup."],
+    ["Ask how they heard about it", "Let them bring a guest", "Ask if they want to speak"],
+    [
+      ...names(),
+      email(),
+      choice("role", "What do you do?", ["Developer", "Designer", "Founder", "Student", "Something else"]),
+      many("topics", "What would you like to hear about?", ["AI tools", "Open source", "Design", "Careers"], optional),
+      f("long_text", "questions", "Questions for the organisers", optional),
+      f("consent", "conduct", "I agree to follow the code of conduct"),
+    ],
+    { design: { theme: "dark", banner: "glow" } },
+  ),
+
+  workshop: make(
+    "Register for the workshop",
+    "A few answers help us pitch the session at the right level.",
+    "Register",
+    ["You're registered", "We'll email you what to prepare."],
+    ["Ask which date suits them", "Ask for their company", "Add a referral code question"],
+    [
+      ...names(),
+      email(),
+      choice("level", "How much experience do you have with the topic?", ["None yet", "Some", "I use it regularly"]),
+      f("long_text", "goal", "What do you want to be able to do afterwards?"),
+      choice("laptop", "Will you bring a laptop?", ["Yes", "No, I need one"]),
+      f("long_text", "access", "Is there anything you need to take part comfortably?", optional),
+    ],
+  ),
+
+  webinar: make(
+    "Register for the webinar",
+    "We'll send the link to your email address.",
+    "Register",
+    ["You're registered", "We'll email you the link before we start."],
+    ["Ask for their company size", "Ask for their time zone", "Ask how they heard about it"],
+    [
+      ...names(),
+      email(),
+      f("short_text", "company", "Company", { ...half, ...optional }),
+      f("short_text", "role", "Role", { ...half, ...optional }),
+      f("long_text", "question", "What would you like the speaker to cover?", optional),
+      choice("recording", "Do you want the recording?", ["Yes", "No"]),
+    ],
+  ),
+
+  rsvp: make(
+    "Will you join us?",
+    "Please reply so we can plan for everyone.",
+    "Send reply",
+    ["Thanks for your reply", ""],
+    ["Ask for a song request", "Ask for guests' names", "Ask if they need parking"],
+    [
+      ...names(),
+      email(),
+      choice("coming", "Will you be there?", ["Yes", "No"]),
+      f("number", "guests", "How many people are coming, including you?", { showIfField: "coming", showIfValue: "Yes" }),
+      choice("diet", "Dietary requirements", DIET, { showIfField: "coming", showIfValue: "Yes" }),
+      f("long_text", "message", "Leave a message", optional),
+    ],
+  ),
+
+  checkin: make(
+    "Sign in",
+    "Welcome. Sign in so we know you're here.",
+    "Sign in",
+    ["You're signed in", "Enjoy the day."],
+    ["Ask who they are visiting", "Ask for their team name", "Add an emergency contact"],
+    [
+      ...names(),
+      email(),
+      f("short_text", "organisation", "Company or college", optional),
+      choice("kind", "You are here as a", ["Participant", "Speaker", "Volunteer", "Guest"]),
+      f("consent", "conduct", "I agree to follow the code of conduct"),
+    ],
+  ),
+
+  volunteer: make(
+    "Volunteer with us",
+    "Tell us how you would like to help and when you are free.",
+    "Sign up",
+    ["Thanks for offering to help", "We'll email you about roles and times."],
+    ["Add a T-shirt size question", "Ask which languages they speak", "Ask for an emergency contact"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      phone(),
+      section("help", "How you can help"),
+      many("roles", "Which roles interest you?", ["Welcome desk", "Set-up and clean-up", "Speaker support", "Photos and social media", "Technical help"]),
+      many("times", "When are you free?", ["Before the event", "Morning", "Afternoon", "Evening"]),
+      f("long_text", "experience", "Have you volunteered before? Tell us about it", optional),
+    ],
+  ),
+
+  speaker: make(
+    "Propose a talk",
+    "Share an idea you would like to speak about. First-time speakers are welcome.",
+    "Send proposal",
+    ["We have your proposal", "We'll email you once we have reviewed it."],
+    ["Ask if they need travel support", "Ask for a video of a past talk", "Let them add a co-speaker"],
+    [
+      section("talk", "Your talk"),
+      f("short_text", "title", "Talk title"),
+      f("long_text", "summary", "What is it about, and what will people learn?"),
+      choice("format", "Format", ["Short talk", "Full talk", "Workshop", "Panel"]),
+      choice("level", "Who is it for?", ["Beginners", "People with some experience", "Experts", "Everyone"]),
+      section("about", "About you"),
+      ...names(),
+      email(),
+      f("short_text", "organisation", "Company or community", optional),
+      f("url", "profile", "Website or profile link", optional),
+      f("long_text", "bio", "Short biography"),
+    ],
+  ),
+
+  sponsor: make(
+    "Sponsor our event",
+    "Tell us about your company and what you would like to get out of it.",
+    "Send enquiry",
+    ["Thanks for your interest", "We'll email you about the options."],
+    ["Ask when they want a call", "Ask if they want a booth", "Ask who approves the budget"],
+    [
+      ...names(),
+      f("email", "email", "Work email"),
+      f("short_text", "company", "Company", half),
+      f("short_text", "role", "Role", half),
+      f("url", "website", "Company website", optional),
+      many("goals", "What are you looking for?", ["Brand awareness", "Hiring", "Product feedback", "Community support"]),
+      choice("budget", "Budget", ["Not decided yet", "Under ₹50,000", "₹50,000 to ₹2,00,000", "Over ₹2,00,000"]),
+      f("long_text", "message", "Anything else we should know?", optional),
+    ],
+  ),
+
+  mentor: make(
+    "Apply to mentor or judge",
+    "Help teams move faster, or help us choose the winners.",
+    "Apply",
+    ["Thanks for applying", "We'll email you about the next steps."],
+    ["Ask for a short biography", "Ask for a photo link", "Ask for their time zone"],
+    [
+      ...names(),
+      email(),
+      f("short_text", "company", "Company", half),
+      f("short_text", "role", "Role", half),
+      many("part", "What would you like to do?", ["Mentor teams", "Judge projects"]),
+      many("skills", "Where can you help most?", ["Engineering", "Design", "Product", "Business", "Pitching"]),
+      f("url", "profile", "LinkedIn or website"),
+      f("long_text", "availability", "When are you available?"),
+    ],
+  ),
+
+  interest: make(
+    "Register your interest",
+    "Leave your details and we'll tell you when we open.",
+    "Register interest",
+    ["You're on the list", "We'll email you when there is news."],
+    ["Ask for their company size", "Add a referral code question", "Ask how soon they need it"],
+    [
+      ...names(),
+      email(),
+      f("short_text", "organisation", "Company or college", optional),
+      choice("source", "How did you hear about us?", ["A friend or colleague", "Social media", "Search", "An event", "Somewhere else"]),
+      f("long_text", "reason", "What interests you most?", optional),
+    ],
+  ),
+
+  newsletter: make(
+    "Get our newsletter",
+    "",
+    "Subscribe",
+    ["You're subscribed", ""],
+    ["Ask for their job role", "Ask how they found us", "Ask for their country"],
+    [
+      f("short_text", "name", "Name", optional),
+      email(),
+      many("topics", "What would you like to read about?", ["Product news", "Events", "Guides", "Community stories"], optional),
+      choice("frequency", "How often?", ["Weekly", "Monthly"]),
+      f("consent", "agree", "I agree to receive these emails"),
+    ],
+  ),
+
+  ambassador: make(
+    "Become an ambassador",
+    "Represent us in your college or community.",
+    "Apply",
+    ["Thanks for applying", "We'll email you about the next steps."],
+    ["Ask for past event experience", "Ask how many hours a week", "Ask for their city"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      phone(),
+      f("short_text", "college", "College or community", half),
+      f("short_text", "year", "Year of study", { ...half, ...optional }),
+      section("why", "Your community"),
+      f("long_text", "reason", "Why do you want to be an ambassador?"),
+      f("long_text", "plan", "What would you organise first?"),
+      f("url", "profile", "Social or LinkedIn profile", optional),
+    ],
+  ),
+
+  feedback: make(
+    "How was the event?",
+    "Your answers help us make the next one better.",
+    "Send feedback",
+    ["Thanks for your feedback", ""],
+    ["Ask which session was best", "Ask if we may quote them", "Ask about the venue"],
+    [
+      f("rating", "overall", "How was it overall?"),
+      f("grid_radio", "parts", "How were these parts?", { rows: ["Talks", "Venue", "Food", "Organisation"], options: ["Poor", "Fair", "Good", "Great"] }),
+      f("long_text", "best", "What did you like most?", optional),
+      f("long_text", "improve", "What should we change?", optional),
+      f("scale", "again", "How likely are you to come again?", { min: 1, max: 5, minLabel: "Not likely", maxLabel: "Very likely" }),
+      f("email", "email", "Email, if you want a reply", optional),
+    ],
+  ),
+
+  satisfaction: make(
+    "How did we do?",
+    "",
+    "Send",
+    ["Thanks for telling us", ""],
+    ["Ask which product they use", "Ask if we may quote them", "Ask how long they've been a customer"],
+    [
+      f("scale", "recommend", "How likely are you to recommend us to a friend or colleague?", { min: 0, max: 10, minLabel: "Not likely", maxLabel: "Very likely" }),
+      f("long_text", "reason", "What is the main reason for your score?"),
+      f("grid_radio", "parts", "How satisfied are you with these?", { rows: ["Quality", "Value for money", "Support"], options: ["Not satisfied", "Neutral", "Satisfied"] }),
+      f("long_text", "improve", "What could we do better?", optional),
+      choice("follow_up", "May we contact you about your answers?", ["Yes", "No"]),
+      f("email", "email", "Email", { showIfField: "follow_up", showIfValue: "Yes" }),
+    ],
+  ),
+
+  feature: make(
+    "Request a feature",
+    "Tell us what would make the product work better for you.",
+    "Send request",
+    ["Thanks for the idea", ""],
+    ["Ask which plan they are on", "Ask how often they'd use it", "Ask for a screenshot link"],
+    [
+      f("short_text", "idea", "What should we add or change?"),
+      f("long_text", "problem", "What problem would it solve?"),
+      f("long_text", "today", "How do you handle this today?", optional),
+      choice("importance", "How important is it to you?", ["Nice to have", "Important", "I can't work without it"]),
+      f("email", "email", "Email, if you want an update", optional),
+    ],
+  ),
+
+  bug: make(
+    "Report a bug",
+    "The more detail you give, the faster we can fix it.",
+    "Send report",
+    ["We have your report", ""],
+    ["Ask for a screenshot link", "Ask for the app version", "Ask when it started"],
+    [
+      f("short_text", "summary", "What went wrong?"),
+      f("long_text", "steps", "What did you do just before it happened?"),
+      f("long_text", "expected", "What did you expect to happen?"),
+      choice("severity", "How much does it affect you?", ["It's a small annoyance", "I can work around it", "I can't continue"]),
+      f("short_text", "device", "Device and browser", optional),
+      f("email", "email", "Email, in case we have questions", optional),
+    ],
+  ),
+
+  team: make(
+    "How is work going?",
+    "We'll use your answers to decide what to improve.",
+    "Send answers",
+    ["Thanks for your answers", ""],
+    ["Ask which department they are in", "Ask about remote work", "Ask about training needs"],
+    [
+      f("scale", "overall", "How happy are you at work?", { min: 1, max: 5, minLabel: "Not happy", maxLabel: "Very happy" }),
+      f("grid_radio", "statements", "How much do you agree?", {
+        rows: ["My workload is manageable", "I know what is expected of me", "I get the support I need", "My work is recognised"],
+        options: ["Disagree", "Neutral", "Agree"],
+      }),
+      f("long_text", "good", "What is going well?", optional),
+      f("long_text", "change", "What one thing should we change?", optional),
+    ],
+  ),
+
+  poll: make(
+    "Which option do you prefer?",
+    "",
+    "Vote",
+    ["Thanks for voting", ""],
+    ["Let people choose several options", "Ask for their name", "Add an Other option"],
+    [choice("vote", "Choose one", ["Option 1", "Option 2", "Option 3"]), f("long_text", "comment", "Why did you choose it?", optional)],
+  ),
+
+  job: make(
+    "Apply for this job",
+    "Tell us about your experience and the work you are proud of.",
+    "Send application",
+    ["We have your application", "We'll email you about the next steps."],
+    ["Ask for salary expectations", "Ask for a cover letter", "Ask for two references"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      phone({}),
+      f("short_text", "location", "City and country"),
+      section("work", "Your experience"),
+      f("short_text", "current_role", "Current or last role", optional),
+      choice("years", "Years of experience", ["Less than 1", "1 to 3", "4 to 7", "8 or more"]),
+      f("url", "resume", "Link to your resume"),
+      f("url", "portfolio", "Portfolio, GitHub or LinkedIn", optional),
+      f("long_text", "proud", "Describe a piece of work you are proud of"),
+      section("finish", "Availability"),
+      choice("notice", "When could you start?", ["Now", "In 2 weeks", "In 1 month", "In 2 months or more"]),
+      f("long_text", "questions", "Questions for us", optional),
+      f("consent", "accurate", "Everything I have written is accurate"),
+    ],
+  ),
+
+  internship: make(
+    "Apply for an internship",
+    "Tell us what you are studying and what you want to learn.",
+    "Send application",
+    ["We have your application", "We'll email you about the next steps."],
+    ["Ask for their grades", "Ask for a GitHub link", "Ask if they can work on site"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      phone({}),
+      section("study", "Your studies"),
+      f("short_text", "college", "College", half),
+      f("short_text", "degree", "Degree and year", half),
+      f("long_text", "skills", "Which skills or tools do you already use?"),
+      f("url", "resume", "Link to your resume"),
+      f("url", "portfolio", "Portfolio or project link", optional),
+      section("internship", "The internship"),
+      f("date", "start", "Earliest start date", half),
+      f("select", "length", "How long?", { ...half, options: ["1 to 2 months", "3 to 5 months", "6 months or more"] }),
+      f("long_text", "reason", "Why do you want to intern with us?"),
+    ],
+  ),
+
+  scholarship: make(
+    "Apply for funding",
+    "Tell us about yourself and what the money would make possible.",
+    "Send application",
+    ["We have your application", "We'll email you once we have reviewed it."],
+    ["Ask for a referee", "Ask about other funding", "Ask for a budget link"],
+    [
+      section("about", "About you"),
+      ...names(),
+      email(),
+      f("short_text", "organisation", "School, college or organisation"),
+      section("request", "Your request"),
+      f("number", "amount", "How much are you asking for?"),
+      f("long_text", "use", "What will you use it for?"),
+      f("long_text", "impact", "What difference will it make?"),
+      f("url", "link", "Link to supporting documents", optional),
+      f("consent", "accurate", "Everything I have written is accurate"),
+    ],
+  ),
+
+  contact: make(
+    "Contact us",
+    "Send us a message and we'll get back to you.",
+    "Send message",
+    ["We have your message", "We'll reply by email."],
+    ["Ask for a phone number", "Ask what it is about", "Ask for their company"],
+    [f("short_text", "name", "Name"), email(), f("long_text", "message", "Message")],
+  ),
+
+  quote: make(
+    "Request a quote",
+    "Describe what you need and we'll send you a price.",
+    "Request quote",
+    ["We have your request", "We'll email you a quote."],
+    ["Ask when they want a call", "Ask for the project location", "Ask for reference links"],
+    [
+      ...names(),
+      email(),
+      phone(),
+      f("short_text", "company", "Company", optional),
+      f("long_text", "need", "What do you need?"),
+      choice("budget", "Budget", ["Not decided yet", "Under ₹50,000", "₹50,000 to ₹2,00,000", "Over ₹2,00,000"]),
+      f("date", "deadline", "When do you need it by?", optional),
+    ],
+  ),
+
+  booking: make(
+    "Book an appointment",
+    "Choose a time that suits you.",
+    "Request appointment",
+    ["We have your request", "We'll email you to confirm the time."],
+    ["Ask if it's online or in person", "Ask if they've visited before", "Ask for a second choice of time"],
+    [
+      ...names(),
+      email(),
+      phone(),
+      f("date", "date", "Preferred date", half),
+      f("time", "time", "Preferred time", half),
+      f("long_text", "reason", "What is it about?"),
+    ],
+    { note: "Your appointment is booked once we confirm it by email." },
+  ),
+
+  order: make(
+    "Place an order",
+    "",
+    "Place order",
+    ["We have your order", "We'll email you about payment and delivery."],
+    ["Add a colour question", "Add a second item", "Ask for a discount code"],
+    [
+      section("items", "Your order"),
+      choice("item", "Item", ["T-shirt", "Hoodie", "Mug"]),
+      f("select", "size", "Size", { ...half, options: ["Not needed", "S", "M", "L", "XL"] }),
+      f("number", "quantity", "Quantity", half),
+      section("delivery", "Delivery"),
+      ...names(),
+      email(),
+      phone({}),
+      f("long_text", "address", "Delivery address"),
+      f("long_text", "notes", "Notes for the courier", optional),
+    ],
+  ),
+
+  support: make(
+    "Get help",
+    "Tell us what happened and we'll look into it.",
+    "Send request",
+    ["We have your request", "We'll reply by email."],
+    ["Ask for a screenshot link", "Ask for an order number", "Ask for a phone number"],
+    [
+      f("short_text", "name", "Name"),
+      f("email", "email", "Email on your account"),
+      choice("topic", "What is it about?", ["Account", "Payment", "A technical problem", "Something else"]),
+      choice("urgency", "How urgent is it?", ["It can wait", "This week", "I'm blocked"]),
+      f("long_text", "details", "What happened?"),
+    ],
+  ),
+
+  course: make(
+    "Register for a course",
+    "",
+    "Register",
+    ["You're registered", "We'll email you the schedule."],
+    ["Ask for a parent's contact", "Ask for their previous courses", "Add a referral code question"],
+    [
+      ...names(),
+      email(),
+      phone(),
+      choice("course", "Course", ["Course 1", "Course 2", "Course 3"]),
+      choice("level", "Your level", ["Beginner", "Intermediate", "Advanced"]),
+      many("schedule", "Which times suit you?", ["Weekday mornings", "Weekday evenings", "Weekends"]),
+      f("long_text", "goal", "What do you want to learn?", optional),
+    ],
+  ),
+
+  quiz: make(
+    "Quiz",
+    "Answer every question, then send your answers.",
+    "Send answers",
+    ["We have your answers", ""],
+    ["Add three more questions", "Ask for a student number", "Split the quiz into two sections"],
+    [
+      f("short_text", "name", "Name"),
+      email(),
+      choice("question_1", "Question 1", ["Answer A", "Answer B", "Answer C", "Answer D"]),
+      many("question_2", "Question 2: choose all that apply", ["Answer A", "Answer B", "Answer C", "Answer D"]),
+      f("short_text", "question_3", "Question 3"),
+    ],
+  ),
+
+  blank: make(
+    "Untitled form",
+    "",
+    "Submit",
+    ["Thanks, we have your response", ""],
+    ["Turn this into an event registration", "Turn this into a feedback form", "Turn this into a job application"],
+    [],
+  ),
 };
-
-export const blankTemplate: FormDoc = {
-  title: "Untitled form",
-  intro: "",
-  note: "",
-  submitLabel: "Submit",
-  successTitle: "Thanks, we have your response",
-  successMessage: "",
-  fields: [f("short_text", "name", "Name"), f("email", "email", "Email")],
-};
-
-/** Shown under "Your forms" until someone has a form of their own. It can be published as it is. */
-export const exampleTemplate: FormDoc = {
-  title: "One Forms",
-  intro: "Save your place at our next community meetup.",
-  note: "",
-  submitLabel: "Save my place",
-  successTitle: "You're on the list",
-  successMessage: "We'll email you the address a day before.",
-  fields: [
-    f("section", "about", "About you"),
-    f("short_text", "first_name", "First name", { half: true }),
-    f("short_text", "last_name", "Last name", { half: true }),
-    f("email", "email", "Email"),
-    f("select", "role", "What do you do?", { options: ["Developer", "Designer", "Founder", "Student", "Something else"] }),
-    f("section", "visit", "Your visit"),
-    f("radio", "attendance", "How will you attend?", { options: ["In person", "Online"] }),
-    f("radio", "diet", "Dietary requirements", {
-      options: ["None", "Vegetarian", "Vegan", "Other"],
-      showIfField: "attendance",
-      showIfValue: "In person",
-    }),
-    f("checkboxes", "topics", "What would you like to hear about?", {
-      required: false,
-      options: ["AI tools", "Open source", "Design", "Careers"],
-    }),
-    f("long_text", "questions", "Questions for the organisers", { required: false }),
-    f("consent", "conduct", "I agree to follow the code of conduct"),
-  ],
-  design: { theme: "dark", banner: "glow" },
-};
-
-type Template = { doc: FormDoc; suggestions: string[] };
-
-export const TEMPLATES = {
-  hackathon: {
-    doc: hackathonTemplate,
-    suggestions: ["Add a T-shirt size question", "Ask for dietary requirements", "Ask for a portfolio link"],
-  },
-  example: {
-    doc: exampleTemplate,
-    suggestions: ["Add a T-shirt size question", "Ask how they heard about it", "Let them bring a guest"],
-  },
-  blank: {
-    doc: blankTemplate,
-    suggestions: ["Turn this into an event registration", "Turn this into a feedback form", "Turn this into a job application"],
-  },
-} satisfies Record<string, Template>;
-
-export type TemplateId = keyof typeof TEMPLATES;

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { JOIN } from "@/lib/access";
 import { AGENTS } from "@/lib/agents";
+import { CHANGES } from "@/lib/changelog";
 import { FAQ, jsonLd, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
 // Read APP_URL when the site runs, not when it is built.
 export const dynamic = "force-dynamic";
 
+const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
 export default function Docs() {
   const claude = AGENTS.find((agent) => agent.id === "claude-code")!;
   return (
@@ -22,7 +25,7 @@ export default function Docs() {
         title="Docs"
         intro="Everything One Forms can do, from your first form to connecting a coding agent."
         highlights={[
-        { title: "Describe it", text: "Write what you need, and AI drafts the form." },
+        { title: "Describe it", text: "Write what you need, and choose the template that fits." },
         { title: "Check it", text: "Change any text, or tell the AI what to change." },
         { title: "Share it", text: "Send the link, or put the form on your own website." },
         { title: "Read the answers", text: "See charts, or export everything as CSV." },
@@ -35,8 +38,8 @@ export default function Docs() {
               <>
                 <ol>
                   <li>Log in. If you don&apos;t have an account, choose <Link href={JOIN.path}>{JOIN.label}</Link>.</li>
-                  <li>On the dashboard, describe the form in one or two sentences and press Enter. You can also start from the hackathon registration or a blank form.</li>
-                  <li>Check the draft. Click any text to change it, or tell the AI what to change.</li>
+                  <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form.</li>
+                  <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
                   <li>To let someone else see the responses, send them the admin link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
                 </ol>
@@ -130,6 +133,18 @@ export default function Docs() {
                 Download the One Forms logo as PNG files from <Link href="/assets">Assets</Link>.
               </p>
             ),
+          },
+          {
+            id: "whats-new",
+            title: "What’s new",
+            body: CHANGES.map(({ date, title, text }) => (
+              <div key={title}>
+                <p>
+                  <b>{title}</b> · {day.format(new Date(date))}
+                </p>
+                <p style={{ marginTop: "0.25rem" }}>{text}</p>
+              </div>
+            )),
           },
           {
             id: "questions-answers",

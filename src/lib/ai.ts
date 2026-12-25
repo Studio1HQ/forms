@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { formDocSchema, keepExtras, normalizeDoc, type FormDoc } from "./form";
 
-const SYSTEM = `You design forms for One Forms. You turn a request into one complete form.
+const SYSTEM = `You edit forms for One Forms. You get an existing form and a change to make, and return the whole form with that change applied.
 
 Ask for what the request needs and leave out questions that nobody would act on. Order questions from easy to demanding, and split forms with more than about six questions into sections.
 
@@ -30,7 +30,7 @@ Fields
 - repo: "" unless type is github_star.
 - showIfField and showIfValue: show this field only when an earlier select, radio or checkboxes field has exactly that option. Otherwise both "".
 
-When you are given an existing form, return the whole form with the requested change applied. Keep every id and everything the request doesn't mention exactly as it was.
+The form may be empty; then build what the request describes. Otherwise keep every id and everything the request doesn't mention exactly as it was.
 
 Suggestions
 Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
@@ -39,16 +39,25 @@ const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLin
 
 export class AiError extends Error {}
 
-export async function writeForm(request: string, current?: FormDoc): Promise<{ doc: FormDoc; suggestions: string[] }> {
-  const content = current
-    ? `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined })}\n</form>\n\nChange requested:\n${request}`
-    : request;
+/** The form in a finished answer. Cut off or declined answers can hold half a form, so they give null. */
+function read({ stop_reason, content }: Anthropic.Beta.BetaMessage) {
+  if (stop_reason !== "end_turn") return null;
+  try {
+    return outputSchema.parse(JSON.parse(content.map((block) => (block.type === "text" ? block.text : "")).join("")));
+  } catch {
+    return null;
+  }
+}
+
+/** Changes a form as asked. New forms come from templates.ts, without AI. */
+export async function editForm(request: string, current: FormDoc): Promise<{ doc: FormDoc; suggestions: string[] }> {
+  const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined })}\n</form>\n\nChange requested:\n${request}`;
 
   try {
     // A key that isn't tied to one workspace is refused unless the request names the workspace to use.
     const workspace = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
     const client = new Anthropic({ timeout: 110_000, maxRetries: 1, ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}) });
-    const response = await client.beta.messages.parse({
+    const ask = () => client.beta.messages.create({
       model: "claude-opus-5-6",
       max_tokens: 16_000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -57,22 +66,29 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
       messages: [{ role: "user", content }],
       output_config: { effort: "medium", format: betaZodOutputFormat(outputSchema) },
     });
+    let response = await ask();
+    let written = read(response);
+    // Rarely, an answer doesn't have the shape that was asked for. Asking again usually works.
+    if (!written && (response.stop_reason === "end_turn" || response.stop_reason === "schema_enforcement_failed")) {
+      response = await ask();
+      written = read(response);
+    }
     if (response.stop_reason === "refusal") {
-      throw new AiError("The AI declined this request. Try describing the form differently.");
+      throw new AiError("The AI declined this request. Try describing the change differently.");
     }
     if (response.stop_reason === "max_tokens") {
-      throw new AiError("That form is too long to write in one go. Ask for fewer questions, then add more.");
+      throw new AiError("That change is too long to make in one go. Ask for part of it, then the rest.");
     }
-    if (response.stop_reason !== "end_turn" || !response.parsed_output) {
+    if (response.stop_reason !== "end_turn" || !written) {
       throw new AiError("The AI returned an incomplete form. Try again.");
     }
-    const { form, suggestions } = response.parsed_output;
-    return { doc: normalizeDoc(current ? keepExtras(form, current) : form), suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
+    const { form, suggestions } = written;
+    return { doc: normalizeDoc(keepExtras(form, current)), suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
   } catch (error) {
     if (error instanceof AiError) throw error;
     // Cloudflare's logs keep an error's stack but drop its message, so the status and message are logged as text.
     const reason = error instanceof Anthropic.APIError ? `${error.status} ${error.type ?? ""} ${error.message}` : error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    console.error(`Form generation failed: ${reason}`, error);
+    console.error(`Form edit failed: ${reason}`, error);
     if (error instanceof Anthropic.AuthenticationError) {
       throw new AiError("The Claude API key was rejected. Check ANTHROPIC_API_KEY on the server.");
     }
@@ -89,6 +105,6 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
     if (!(error instanceof Anthropic.APIError) && error instanceof Error && /authentication|api ?key|credential/i.test(error.message)) {
       throw new AiError("AI isn't set up yet. Add ANTHROPIC_API_KEY on the server, then restart or redeploy.");
     }
-    throw new AiError("The AI couldn't write this form. Try again.");
+    throw new AiError("The AI couldn't change this form. Try again.");
   }
 }

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { AiError, writeForm } from "@/lib/ai";
+import { AiError, editForm } from "@/lib/ai";
 import { getUser } from "@/lib/auth";
 import { NO_CREDITS, withCredit } from "@/lib/credits";
 import { formDocSchema } from "@/lib/form";
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!(await allow("ai", user.id, 40, 3600))) return fail(429, "You've reached the hourly AI limit. Try again later.");
   try {
     const { instruction, doc } = parsed.data;
-    const result = await withCredit(user.id, () => writeForm(instruction, doc));
+    const result = await withCredit(user.id, () => editForm(instruction, doc));
     if (!result) return fail(402, NO_CREDITS);
     const db = await getDb();
     await db.update(schema.forms).set({ suggestions: result.suggestions }).where(eq(schema.forms.id, form.id));

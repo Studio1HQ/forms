@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styles from "./glow.module.css";
+import { Studio1Logo } from "./studio1-logo";
 
 const LINKS = [
   ["/privacy", "Privacy"],
@@ -7,15 +8,11 @@ const LINKS = [
   ["/docs", "Docs"],
 ];
 
-/** "dark" keeps the light logo on pages that are black at every size. */
-export function MakerLogo({ dark = false }: { dark?: boolean }) {
+export function MakerLogo() {
   return (
-    <a href="https://www.studio1hq.com" className={styles.maker} data-dark={dark}>
+    <a href="https://www.studio1hq.com" className={styles.maker}>
       A product by
-      <picture>
-        {!dark && <source srcSet="/studio1-orange.svg" media="(max-aspect-ratio: 1/1)" />}
-        <img src="/studio1-orange-on-dark.svg" alt="Studio1" width={92} height={22} />
-      </picture>
+      <Studio1Logo />
     </a>
   );
 }

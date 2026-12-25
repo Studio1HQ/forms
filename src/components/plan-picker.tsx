@@ -117,7 +117,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
           </li>
         ))}
       </ul>
-      <p>Each time AI writes or changes a form, it uses one credit. The hackathon registration, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon. With a setup request, Studio1 builds or designs a form, adds it to your website or connects another tool for you.</p>
+      <p>Each time AI changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon. With a setup request, Studio1 builds or designs a form, adds it to your website or connects another tool for you.</p>
     </div>
   );
 }

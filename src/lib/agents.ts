@@ -3,6 +3,8 @@ export type Agent = {
   name: string;
   /** The logo is a single colour, stored in white for dark backgrounds. */
   mono?: boolean;
+  /** There is a colour version too, for light backgrounds, in "<id>-color.svg". */
+  color?: boolean;
   where: string;
   setup: (url: string, key: string) => string;
 };
@@ -22,6 +24,7 @@ export const AGENTS: Agent[] = [
     id: "codex",
     name: "Codex",
     mono: true,
+    color: true,
     where: "Add this to ~/.codex/config.toml, then restart Codex.",
     setup: (url, key) => `[mcp_servers.one-forms]\nurl = "${url}"\nhttp_headers = { "Authorization" = "Bearer ${key}" }`,
   },
@@ -36,6 +39,7 @@ export const AGENTS: Agent[] = [
     id: "copilot",
     name: "GitHub Copilot",
     mono: true,
+    color: true,
     where: "In VS Code, run “MCP: Open User Configuration” and add this.",
     setup: (url, key) => json({ servers: { "one-forms": { type: "http", url, headers: bearer(key) } } }),
   },
@@ -46,3 +50,6 @@ export const AGENTS: Agent[] = [
     setup: (url, key) => `gemini mcp add --transport http --header "Authorization: Bearer ${key}" one-forms ${url}`,
   },
 ];
+
+/** The logo for a light background. Cursor's has one colour, so it stays white and needs a dark tile. */
+export const lightLogo = ({ id, color }: Agent) => `/agents/${id}${color ? "-color" : ""}.svg`;

@@ -1,0 +1,95 @@
+/* Connecting a coding agent. */
+.setup {
+  width: 100%;
+  max-width: 44rem;
+}
+.box {
+  border: 1px solid #e6e6e6;
+  border-radius: 1.375rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.boxFoot button {
+  min-height: 2.25rem;
+  background: #171717;
+  color: #fff;
+}
+.boxFoot button:hover:not(:disabled) {
+  background: #3a3a3a;
+}
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.agents button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: #525252;
+  font-size: 0.8125rem;
+}
+.agents button:hover {
+  background: #f5f5f5;
+}
+.agents button[aria-pressed="true"] {
+  border-color: #e0e0e0;
+  background: #f5f5f5;
+  color: #171717;
+}
+/* The logos in their own colours. One-colour ones are stored in white, so they turn black here. */
+.agents img[data-mono] {
+  filter: brightness(0);
+}
+.box pre {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 1rem 1.125rem;
+  font-family: inherit;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: none;
+}
+.boxFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.625rem 0.625rem 1.125rem;
+}
+.boxFoot p {
+  color: #606060;
+  font-size: 0.8125rem;
+}
+.keys {
+  max-height: 9rem;
+  overflow-y: auto;
+  margin-top: 0.75rem;
+  padding: 0 1.125rem;
+  font-size: 0.8125rem;
+  scrollbar-width: none;
+}
+.keys li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+}
+.keys .meta {
+  color: #606060;
+}
+.keys button {
+  min-height: 2rem;
+  margin-left: auto;
+  color: #606060;
+}
+.keys button:hover {
+  color: #171717;
+}

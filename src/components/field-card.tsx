@@ -7,7 +7,7 @@ import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
 import { IconButton } from "./icon-button";
 import { PictureButton } from "./picture-button";
-import { SilverIcon } from "./silver";
+import { SilverIcon, type IconName } from "./silver";
 
 type Props = {
   formId: string;
@@ -29,6 +29,31 @@ type Props = {
 const QUESTION_TYPES = FIELD_TYPES.filter(isQuestion);
 const UNTITLED: Partial<Record<FieldType, string>> = { section: "Untitled section", text: "Untitled title", image: "", video: "" };
 const TITLES: Partial<Record<FieldType, string>> = { section: "Section title", text: "Title", image: "Image title", video: "Video title" };
+
+const TYPE_ICONS: Record<FieldType, IconName> = {
+  short_text: "shortAnswer",
+  long_text: "paragraph",
+  radio: "oneChoice",
+  checkboxes: "manyChoices",
+  select: "dropdown",
+  scale: "scale",
+  rating: "star",
+  grid_radio: "dotGrid",
+  grid_checkbox: "boxGrid",
+  date: "date",
+  time: "time",
+  email: "email",
+  phone: "phone",
+  url: "link",
+  number: "number",
+  consent: "agreement",
+  github_star: "github",
+  referral_code: "ticket",
+  section: "section",
+  text: "text",
+  image: "image",
+  video: "video",
+};
 
 /** One question, section, text, picture or video. Click to edit it in place. */
 export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders }: Props) {
@@ -69,13 +94,18 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
           />
         )}
         {question && (
-          <select className="control" aria-label="Type" value={type} onChange={(e) => changeType(e.target.value as FieldType)}>
-            {QUESTION_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {FIELD_LABELS[t]}
-              </option>
-            ))}
-          </select>
+          <div className={styles.types}>
+            <SilverIcon name={TYPE_ICONS[type]} />
+            {/* Browsers that draw their own list show the names without the icons. */}
+            <select className="control" aria-label="Type" value={type} onChange={(e) => changeType(e.target.value as FieldType)}>
+              {QUESTION_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  <SilverIcon name={TYPE_ICONS[t]} />
+                  {FIELD_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 

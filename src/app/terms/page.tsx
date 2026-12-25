@@ -19,7 +19,7 @@ export default function Terms() {
       highlights={[
         { title: "Your content is yours", text: "We use it only to run the service for you." },
         { title: "You decide what to ask", text: "You are responsible for the data you collect." },
-        { title: "Check what AI writes", text: "Review every draft before you publish it." },
+        { title: "Check what AI writes", text: "Review every change before you publish the form." },
         { title: "Leave whenever you want", text: "Export first, then ask us to close your account." },
       ]}
       sections={[
@@ -79,7 +79,7 @@ export default function Terms() {
         {
           id: "ai",
           title: "AI features",
-          body: <p>AI writes drafts, and they can be wrong or incomplete. Check every form before you publish it. You are responsible for what you publish. Each AI request uses one credit, and a request that fails gives it back.</p>,
+          body: <p>What AI writes can be wrong or incomplete. Check every form before you publish it. You are responsible for what you publish. Starting from a template or a blank form is free. Each AI request uses one credit, and a request that fails gives it back.</p>,
         },
         {
           id: "payment",

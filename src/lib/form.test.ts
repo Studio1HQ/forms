@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bannerPrompt } from "./design";
 import { keepExtras, newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
-import { hackathonTemplate } from "./templates";
+import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
+import { askedIn, fillIn } from "./questions";
+import { TEMPLATES } from "./templates";
 import { videoPlayer } from "./video";
 
+const hackathonTemplate = TEMPLATES.hackathon.doc;
 const complete = {
   first_name: "Asha",
   last_name: "Rao",
@@ -137,4 +140,93 @@ test("the banner prompt says the size, and skips an empty idea", () => {
   assert.match(prompt, /1600 × 400/);
   assert.match(prompt, /What it shows: Pixel trophies\.\n/);
   assert.doesNotMatch(bannerPrompt("Buildathon", "  ", "light"), /What it shows/);
+});
+
+test("every template is saved exactly as it is written and can be published", () => {
+  for (const { id } of TEMPLATE_LIST) {
+    const { doc, suggestions } = TEMPLATES[id];
+    assert.deepEqual(normalizeDoc(doc), { ...normalizeDoc(doc), ...doc }, id);
+    assert.equal(suggestions.length, 3, id);
+    const problems = publishProblems(doc).filter((problem) => !problem.startsWith("Choose the repository"));
+    assert.deepEqual(problems, id === "blank" ? ["Add at least one question."] : [], id);
+    assert.ok(toSteps(visibleFields(doc, {})).length > 0, id);
+  }
+  assert.equal(TEMPLATES.blank.doc.fields.length, 0);
+});
+
+test("a description finds the right template", () => {
+  const cases: Record<string, string> = {
+    hackathon: "Registration for a weekend hackathon with teams and a GitHub star check",
+    event: "Sign-up for a one-day event. Collect name, email, company and dietary requirements",
+    checkin: "sign in for our event",
+    feedback: "A short feedback survey for people who attended our hackathon",
+    job: "A job application for a software engineer. Collect contact details, experience and a portfolio link",
+    interest: "interest form",
+    volunteer: "volunteers for the hackathon",
+    internship: "summer interns",
+    bug: "Bug reports",
+    newsletter: "newsletter sign up",
+    meetup: "a meetup, ask for a resume and portfolio",
+    leave: "leave application",
+    admission: "school admission",
+    order: "buy t-shirts",
+    expense: "travel expenses claim",
+    ithelp: "IT helpdesk",
+    demo: "book a product demo",
+    vendor: "vendor onboarding",
+    patient: "patient intake",
+    project: "hackathon project submission",
+    hosting: "host an event",
+    paper: "paper submissions",
+  };
+  for (const [id, text] of Object.entries(cases)) assert.equal(matchTemplates(text)[0]?.id, id, text);
+});
+
+test("matching works while typing and with spelling mistakes", () => {
+  for (const text of ["ha", "hack", "hackathn", "hackahton regstration", "HACKATHON"]) assert.equal(matchTemplates(text)[0]?.id, "hackathon", text);
+  for (const [text, id] of [["feedbak", "feedback"], ["jo", "job"], ["int", "interest"], ["college fest registration", "event"]]) assert.equal(matchTemplates(text)[0]?.id, id, text);
+  for (const text of ["", "  ", "a form for my", "zzzz", "😀", "गूगल"]) assert.deepEqual(matchTemplates(text), [], text);
+  assert.ok(matchTemplates("registration for an event").length <= 5);
+});
+
+test("every template can be found by its own name", () => {
+  for (const { id, name } of TEMPLATE_LIST) assert.equal(matchTemplates(name)[0]?.id, id, name);
+});
+
+test("the box can finish a template's name", () => {
+  const [best] = matchTemplates("hacka");
+  assert.equal(completion("hacka", best), "thon registration");
+  assert.equal(completion("my hacka", best), "");
+  assert.equal(completion("hacka", undefined), "");
+  assert.equal(BLANK.id, "blank");
+});
+
+test("questions someone mentions are written into the form, without repeating any", () => {
+  const ids = (id: "blank" | "meetup" | "hackathon", text: string) => {
+    const doc = fillIn(TEMPLATES[id].doc, text, newField);
+    assert.deepEqual(normalizeDoc(doc).fields, doc.fields, text);
+    return doc.fields.map((f) => f.id);
+  };
+  const names = (text: string) => askedIn(text).map((q) => q.name);
+  assert.deepEqual(names("collect name, email, phone number and t-shirt size"), ["name", "email", "phone number", "T-shirt size"]);
+  assert.deepEqual(names("feedback about our website and company"), []);
+  assert.deepEqual(names("event with email but no phone number, without a resume"), ["email"]);
+  assert.deepEqual(names("ask for team name and college name"), ["team name", "college"]);
+  assert.deepEqual(names("collect their GitHub stars"), ["GitHub star check"]);
+  assert.deepEqual(ids("blank", "name, email, city"), ["name", "email", "city"]);
+  const meetup = ids("meetup", "meetup with email, phone and t shirt size");
+  assert.equal(meetup.filter((id) => id === "email").length, 1);
+  assert.equal(meetup.indexOf("phone"), meetup.indexOf("email") + 1);
+  assert.equal(meetup.at(-1), "conduct");
+  assert.equal(meetup.at(-2), "t_shirt_size");
+  assert.deepEqual(ids("hackathon", "hackathon with github stars, referral codes and team name"), TEMPLATES.hackathon.doc.fields.map((f) => f.id));
+});
+
+test("a form takes the name it is given", () => {
+  const title = (id: "blank" | "hackathon", text: string) => fillIn(TEMPLATES[id].doc, text, newField).title;
+  assert.equal(title("hackathon", 'hackathon called "Code Sprint 2026" with phone number'), "Code Sprint 2026");
+  assert.equal(title("hackathon", "hackathon named code sprint with teams"), "Code sprint");
+  assert.equal(title("hackathon", "hackathon"), TEMPLATES.hackathon.doc.title);
+  assert.equal(title("blank", "gym locker keys"), "Gym locker keys");
+  for (const text of ["", "blank form", "untitled form", "collect name, email"]) assert.equal(title("blank", text), "Untitled form", text);
 });
