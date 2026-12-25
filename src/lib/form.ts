@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { designOf, designSchema, isImageId } from "./design";
+import { designOf, designSchema, isImageId, type Design } from "./design";
 import { videoPlayer } from "./video";
 
 export const FIELD_TYPES = [
@@ -191,11 +191,13 @@ function extras(field: Field): Partial<Field> {
 
 /** Carries over what the AI and coding agents don't handle: pictures, the design and the last button. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
-  const { design, doneLink } = current;
+  const { doneLink } = current;
+  // A banner keeps its height and position until it is swapped for another.
+  const design = next.design && next.design.banner !== current.design?.banner ? next.design : { ...current.design, ...next.design };
   return {
-    ...(design && { design }),
     ...(doneLink && { doneLink }),
     ...next,
+    ...("theme" in design && { design: design as Design }),
     fields: next.fields.map((field) => {
       const media = field.media || current.fields.find((f) => f.id === field.id && f.type === field.type)?.media;
       return media ? { ...field, media } : field;

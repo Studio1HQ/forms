@@ -42,6 +42,7 @@ export default function Docs() {
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
                   <li>To let someone else see the responses, send them the admin link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
+                  <li>To work on forms with your team, create an <Link href="/settings/organization">organization</Link> in Settings and add people by email or with its invite link. Then add a form there or on its Share page. Everyone in the organization can see its responses, change it and publish it.</li>
                 </ol>
                 <p>Edits save by themselves, also while a form is live. Each AI request uses one credit. Editing by hand is free.</p>
               </>
@@ -77,7 +78,7 @@ export default function Docs() {
           {
             id: "design",
             title: "Design",
-            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size.</p>,
+            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height.</p>,
           },
           {
             id: "stars",
@@ -108,7 +109,7 @@ export default function Docs() {
           {
             id: "responses",
             title: "Responses",
-            body: <p>The Responses page shows a summary with charts, a table of every response and a CSV export with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
+            body: <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
           },
           {
             id: "mcp",

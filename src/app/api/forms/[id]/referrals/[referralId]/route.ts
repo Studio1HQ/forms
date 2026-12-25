@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
-import { getOwnedForm, isUuid } from "@/lib/forms";
+import { getEditableForm, isUuid } from "@/lib/forms";
 import { fail, isSameOrigin, readJson } from "@/lib/http";
 
 type Context = { params: Promise<{ id: string; referralId: string }> };
@@ -12,7 +12,7 @@ async function owned(request: Request, { params }: Context) {
   const user = await getUser();
   if (!user) return fail(401, "Your session has ended. Log in again.");
   const { id, referralId } = await params;
-  const form = await getOwnedForm(id, user.id);
+  const form = await getEditableForm(id, user.id);
   if (!form || !isUuid(referralId)) return fail(404, "This code doesn't exist.");
   return and(eq(schema.referrals.id, referralId), eq(schema.referrals.formId, form.id))!;
 }

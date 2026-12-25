@@ -11,6 +11,7 @@ import { tellHost } from "./embed-bridge";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
 import { GithubStar, type GithubAccess } from "./github-star";
+import { Linked } from "./linked";
 import { ReferralCode } from "./referral-code";
 
 type Props = {
@@ -159,7 +160,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
           <h1 ref={doneRef} tabIndex={-1} className={styles.title}>
             {doc.successTitle}
           </h1>
-          {doc.successMessage && <p>{doc.successMessage}</p>}
+          {doc.successMessage && <p><Linked text={doc.successMessage} /></p>}
           {doneLink && doc.doneLink && (
             <a href={doc.doneLink.url} target={embed ? "_blank" : undefined} rel="noreferrer" className={`pill mt-6 ${styles.primary}`}>
               {doc.doneLink.label}
@@ -180,7 +181,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
           <div className={styles.intro}>
             {doc.intro.split(/\n{2,}/).map((p, i) => (
               <p key={i} className="whitespace-pre-line">
-                {p}
+                <Linked text={p} />
               </p>
             ))}
           </div>
@@ -190,7 +191,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             <h2 data-step tabIndex={-1} className={styles.section}>
               {step.section.label}
             </h2>
-            {step.section.help && <p>{step.section.help}</p>}
+            {step.section.help && <p><Linked text={step.section.help} /></p>}
           </>
         )}
         <div className={styles.fields}>
@@ -214,7 +215,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             <input name="website" tabIndex={-1} autoComplete="off" />
           </label>
         </div>
-        {last && doc.note && <p className="mt-5 text-sm italic">{doc.note}</p>}
+        {last && doc.note && <p className="mt-5 text-sm italic"><Linked text={doc.note} /></p>}
         <p role="alert" className="mt-5 text-sm text-bad empty:hidden">
           {message}
         </p>
@@ -248,8 +249,8 @@ function Content({ field }: { field: Field }) {
   if (field.type === "video" && !player) return null;
   return (
     <div className={`${styles.wide} ${styles.content}`}>
-      {field.label && <h3>{field.label}</h3>}
-      {field.help && <p>{field.help}</p>}
+      {field.label && <h3><Linked text={field.label} /></h3>}
+      {field.help && <p><Linked text={field.help} /></p>}
       {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
       {field.type === "image" && <img src={`/api/banners/${field.media}`} alt={field.label} />}
       {player && <iframe src={player} title={field.label || "Video"} loading="lazy" allowFullScreen />}
@@ -278,7 +279,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
   const mark = field.required && <span aria-hidden="true"> *</span>;
   const help = field.help && (
     <p id={`${id}-help`} className="mb-2 text-sm text-dim">
-      {field.help}
+      <Linked text={field.help} />
     </p>
   );
   const problem = error && (
@@ -294,7 +295,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
     return (
       <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          {label}
+          <Linked text={label} />
           {mark}
         </legend>
         {help}
@@ -310,7 +311,9 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
                   onChange(many ? (e.target.checked ? [...chosen, option] : chosen.filter((o) => o !== option)) : option)
                 }
               />
-              {option}
+              <span>
+                <Linked text={option} />
+              </span>
             </label>
           ))}
         </div>
@@ -325,7 +328,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
     return (
       <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          {label}
+          <Linked text={label} />
           {mark}
         </legend>
         {help}
@@ -355,7 +358,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
     return (
       <fieldset data-field={field.id} className={`${span} min-w-0`} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          {label}
+          <Linked text={label} />
           {mark}
         </legend>
         {help}
@@ -409,13 +412,13 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
         <label className={styles.choice}>
           <input {...shared} type="checkbox" className="tick" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
           <span>
-            {label}
+            <Linked text={label} />
             {mark}
           </span>
         </label>
         {field.help && (
           <p id={`${id}-help`} className="mt-2 text-sm text-dim">
-            {field.help}
+            <Linked text={field.help} />
           </p>
         )}
         {problem}
@@ -460,7 +463,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
   return (
     <div data-field={field.id} className={`${span} flex flex-col`}>
       <label htmlFor={id} className="mb-2 text-sm font-medium">
-        {label}
+        <Linked text={label} />
         {mark}
       </label>
       {help}

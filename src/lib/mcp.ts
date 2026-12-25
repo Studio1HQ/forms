@@ -7,7 +7,7 @@ import { ARTS, designSchema } from "./design";
 import { embedCode } from "./embed-code";
 import { FIELD_TYPES, keepExtras, normalizeDoc } from "./form";
 import { createForm, createReferral, saveForm } from "./form-actions";
-import { getOwnedForm, listReferrals } from "./forms";
+import { editableBy, getEditableForm, listReferrals } from "./forms";
 
 const field = z.object({
   id: z.string().max(60).default("").describe("Short unique snake_case id. Needed if another field's condition refers to this one."),
@@ -53,7 +53,7 @@ const reply = (value: unknown) => ({ content: [{ type: "text" as const, text: JS
 const problem = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
 const NOT_FOUND = "There is no form with that id in this account. Use list_forms to see the ids.";
 
-/** One server per request, limited to what this person owns. */
+/** One server per request, limited to the forms this person can change. */
 export function createMcpServer(userId: string, origin: string) {
   const server = new McpServer(
     { name: "one-forms", version: "1.0.0" },
@@ -100,7 +100,7 @@ export function createMcpServer(userId: string, origin: string) {
     "list_forms",
     {
       title: "List forms",
-      description: "Lists this person's forms with their status and number of responses.",
+      description: "Lists this person's forms and those of their organizations, with their status and number of responses.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
@@ -110,7 +110,7 @@ export function createMcpServer(userId: string, origin: string) {
         .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: count(submissions.id) })
         .from(forms)
         .leftJoin(submissions, eq(submissions.formId, forms.id))
-        .where(eq(forms.ownerId, userId))
+        .where(editableBy(userId))
         .groupBy(forms.id)
         .orderBy(desc(forms.updatedAt))
         .limit(100);
@@ -127,7 +127,7 @@ export function createMcpServer(userId: string, origin: string) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async (input) => {
-      const form = await getOwnedForm(input.formId, userId);
+      const form = await getEditableForm(input.formId, userId);
       if (!form) return problem(NOT_FOUND);
       const referrals = await listReferrals(form.id);
       return reply({
@@ -158,10 +158,10 @@ export function createMcpServer(userId: string, origin: string) {
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ formId, ...change }) => {
-      const form = await getOwnedForm(formId, userId);
+      const form = await getEditableForm(formId, userId);
       if (!form) return problem(NOT_FOUND);
       const given = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
-      const result = await saveForm(form, { doc: keepExtras({ ...form.doc, ...given }, form.doc) });
+      const result = await saveForm(form, userId, { doc: keepExtras({ ...form.doc, ...given }, form.doc), version: form.version });
       return "problem" in result ? problem(result.problem) : reply(summary({ ...form, ...result }));
     },
   );
@@ -175,9 +175,9 @@ export function createMcpServer(userId: string, origin: string) {
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
     async (input) => {
-      const form = await getOwnedForm(input.formId, userId);
+      const form = await getEditableForm(input.formId, userId);
       if (!form) return problem(NOT_FOUND);
-      const result = await saveForm(form, { status: "live" });
+      const result = await saveForm(form, userId, { status: "live" });
       return "problem" in result ? problem(result.problem) : reply(summary({ ...form, ...result }));
     },
   );
@@ -195,7 +195,7 @@ export function createMcpServer(userId: string, origin: string) {
       annotations: { destructiveHint: false, openWorldHint: false },
     },
     async (input) => {
-      const form = await getOwnedForm(input.formId, userId);
+      const form = await getEditableForm(input.formId, userId);
       if (!form) return problem(NOT_FOUND);
       const result = await createReferral(form.id, input.community, input.code);
       if ("problem" in result) return problem(result.problem!);

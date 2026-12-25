@@ -21,9 +21,7 @@
 .banner {
   position: relative;
   isolation: isolate;
-  aspect-ratio: 4;
   width: 100%;
-  max-height: 14rem;
   overflow: hidden;
   border-radius: 1.75rem 1.75rem 0 0;
   background: #2b2827;
@@ -40,8 +38,6 @@ button > .banner,
 /* On a page the banner lines up with the fields. */
 .stage .sheet > .banner {
   width: auto;
-  height: clamp(4rem, 24cqw, 14vh);
-  aspect-ratio: auto;
   margin: 1.25rem 1.25rem 0;
   border-radius: 1rem;
 }

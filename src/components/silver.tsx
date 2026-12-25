@@ -422,9 +422,10 @@ export function SilverTones() {
   );
 }
 
-/** A two-tone silver icon, or a single colour if "color" is given. */
-export function SilverIcon({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) {
-  const tones = { "--icon": color ?? "url(#silver-deep)", "--icon-2": color ?? "url(#silver-soft)" } as CSSProperties;
+/** A two-tone silver icon. "color" makes all of it one colour, "tone" makes it that colour and a lighter one. */
+export function SilverIcon({ name, size = 20, color: flat, tone }: { name: IconName; size?: number; color?: string; tone?: string }) {
+  const color = flat ?? tone;
+  const tones = { "--icon": color ?? "url(#silver-deep)", "--icon-2": flat ?? (tone ? `color-mix(in srgb, ${tone} 52%, white)` : "url(#silver-soft)") } as CSSProperties;
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill={color ?? "url(#silver-deep)"} style={tones} className="flex-none" aria-hidden="true">
       {SHAPES[name]}

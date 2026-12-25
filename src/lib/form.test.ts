@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bannerPrompt } from "./design";
-import { keepExtras, newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { formDocSchema, keepExtras, newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
+import { linkParts } from "./links";
+import { personOf } from "./responses";
 import { askedIn, fillIn } from "./questions";
 import { TEMPLATES } from "./templates";
 import { videoPlayer } from "./video";
@@ -135,11 +137,40 @@ test("only YouTube and Vimeo links become players", () => {
   for (const bad of ["", "javascript:alert(1)", "https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ"]) assert.equal(videoPlayer(bad), "", bad);
 });
 
+test("web addresses in text become links, and nothing else does", () => {
+  const links = (text: string) => linkParts(text).filter((p) => p.href).map((p) => p.href);
+  assert.deepEqual(linkParts("It's free: https://luma.com/9xqa1ewd. Come!"), [{ text: "It's free: " }, { text: "https://luma.com/9xqa1ewd", href: "https://luma.com/9xqa1ewd" }, { text: ". Come!" }]);
+  assert.deepEqual(links("(see https://a.com/x_(y)) and www.b.com, http://c.com?q=1&r=2"), ["https://a.com/x_(y)", "https://www.b.com/", "http://c.com/?q=1&r=2"]);
+  for (const text of ["", "No links here", "javascript:alert(1)", "me@www.example.com", "https://", 'data:text/html,<a href="x">']) assert.deepEqual(links(text), [], text);
+  for (const text of ["a https://b.com c", "https://b.com", "x\n\ny www.z.com!"]) assert.equal(linkParts(text).map((p) => p.text).join(""), text);
+});
+
+test("a response is named after the person who sent it", () => {
+  const a = (label: string, value: string, type: "short_text" | "email" | "github_star" = "short_text") => ({ id: label, label, type, value });
+  assert.deepEqual(personOf([a("Company name", "Acme"), a("First name", "Mira"), a("Last name", "Sen"), a("Work email", "m@x.com", "email")]), { name: "Mira Sen", email: "m@x.com" });
+  assert.equal(personOf([a("Team name", "Rockets"), a("What is your full name?", "Leo Park")]).name, "Leo Park");
+  assert.deepEqual(personOf([a("Company name", "Acme"), a("GitHub", "octo", "github_star")]), { name: "octo", email: "" });
+  assert.deepEqual(personOf([]), { name: "", email: "" });
+});
+
 test("the banner prompt says the size, and skips an empty idea", () => {
   const prompt = bannerPrompt("Buildathon", " Pixel trophies. ", "dark");
   assert.match(prompt, /1600 × 400/);
   assert.match(prompt, /What it shows: Pixel trophies\.\n/);
   assert.doesNotMatch(bannerPrompt("Buildathon", "  ", "light"), /What it shows/);
+  assert.match(bannerPrompt("Buildathon", "", "dark", 40), /1600 × 640/);
+});
+
+test("a banner's height and position are saved, and kept until the banner is swapped", () => {
+  const doc = normalizeDoc(TEMPLATES.rsvp.doc);
+  const design = { theme: "dark" as const, banner: "glow", bannerHeight: 40, bannerX: 50, bannerY: 10 };
+  const saved = normalizeDoc({ ...doc, design });
+  assert.deepEqual(saved.design, design);
+  assert.deepEqual(keepExtras(doc, saved).design, design);
+  assert.deepEqual(keepExtras({ ...doc, design: { theme: "light", banner: "glow" } }, saved).design, { ...design, theme: "light" });
+  assert.deepEqual(keepExtras({ ...doc, design: { theme: "dark", banner: "tide" } }, saved).design, { theme: "dark", banner: "tide" });
+  assert.equal(keepExtras(doc, doc).design, undefined);
+  assert.equal(formDocSchema.safeParse({ ...doc, design: { ...design, bannerHeight: 500 } }).success, false);
 });
 
 test("every template is saved exactly as it is written and can be published", () => {

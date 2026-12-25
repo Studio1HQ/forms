@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
+import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { PlanBadge } from "./plan-badge";
 import { Wordmark } from "./wordmark";
 
 type FormLink = { id: string; title: string; status: FormStatus; responses: number };
+type Group = { id: string; name: string; forms: (FormLink & { canDelete: boolean })[] };
 
 const ICONS = {
   new: SquarePen,
@@ -21,6 +22,7 @@ const ICONS = {
   back: ChevronLeft,
   settings: Settings,
   profile: CircleUserRound,
+  org: Building2,
   password: KeyRound,
   plans: CreditCard,
   ask: MessageSquareText,
@@ -46,6 +48,7 @@ function McpLogo() {
 
 const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
   { href: "/settings", label: "Profile", icon: "profile" },
+  { href: "/settings/organization", label: "Organization", icon: "org" },
   { href: "/settings/password", label: "Password", icon: "password" },
   { href: "/settings/plans", label: "Plans", icon: "plans" },
   { href: "/settings/requests", label: "Requests", icon: "ask" },
@@ -56,14 +59,15 @@ const detail = (form: FormLink) => (form.status === "draft" ? "Draft" : form.sta
 
 export function DashboardShell({
   user,
-  forms,
+  groups,
   shared,
   upgradePrice,
   flush = false,
   children,
 }: {
   user: { name: string; email: string; credits: number; plan: string };
-  forms: FormLink[];
+  /** Their own forms, then those of each organization. */
+  groups: Group[];
   /** Other people's forms whose responses this person can see. */
   shared: FormLink[];
   /** The cheapest paid plan, such as "₹1,599". */
@@ -75,11 +79,18 @@ export function DashboardShell({
   const path = usePathname();
   // "auto" is open on wide screens and closed on phones.
   const [sidebar, setSidebar] = useState<"auto" | "open" | "closed">("auto");
+  // Changing tabs keeps the sidebar, so on phones it has to close itself.
+  const [lastPath, setLastPath] = useState(path);
+  if (path !== lastPath) {
+    setLastPath(path);
+    if (sidebar === "open") setSidebar("auto");
+  }
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<FormLink | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const matches = (form: FormLink) => form.title.toLowerCase().includes(query.trim().toLowerCase());
-  const shown = forms.filter(matches);
+  const total = shared.length + groups.reduce((sum, group) => sum + group.forms.length, 0);
+  const shown = groups.map((group) => ({ ...group, forms: group.forms.filter(matches) })).filter((group) => group.forms.length > 0);
   const shownShared = shared.filter(matches);
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
@@ -184,25 +195,31 @@ export function DashboardShell({
               <McpLogo /> MCP <NewMark />
             </Link>
           </nav>
-          <section className={styles.list} aria-label="Your forms">
-            <h2>Your forms</h2>
-            {forms.length > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
-            <ul>
-              {shown.map((form) => (
-                <li key={form.id} className={styles.item}>
-                  <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
-                    <span className={styles.name}>{form.title}</span>
-                    <span className={styles.meta}>{detail(form)}</span>
-                  </Link>
-                  <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => setDeleting(form)}>
-                    <Icon name="trash" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <section className={styles.list} aria-label="Forms">
+            {total > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
+            {(query.trim() ? shown : groups).map((group) => (
+              <div key={group.id} className={styles.group}>
+                <h2>{group.id ? <Link href={`/settings/organization?org=${group.id}`}>{group.name}</Link> : group.name}</h2>
+                <ul>
+                  {group.forms.map((form) => (
+                    <li key={form.id} className={form.canDelete ? styles.item : undefined}>
+                      <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
+                        <span className={styles.name}>{form.title}</span>
+                        <span className={styles.meta}>{detail(form)}</span>
+                      </Link>
+                      {form.canDelete && (
+                        <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => setDeleting(form)}>
+                          <Icon name="trash" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             {shownShared.length > 0 && (
-              <>
-                <h2 className={styles.shared}>Shared with you</h2>
+              <div className={styles.group}>
+                <h2>Shared with you</h2>
                 <ul>
                   {shownShared.map((form) => (
                     <li key={form.id}>
@@ -213,7 +230,7 @@ export function DashboardShell({
                     </li>
                   ))}
                 </ul>
-              </>
+              </div>
             )}
           </section>
           <div className={styles.account}>

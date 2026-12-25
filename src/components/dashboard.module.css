@@ -210,8 +210,17 @@
     visibility: visible !important;
   }
 }
-.list .shared {
+.group + .group {
   padding-top: 1rem;
+}
+.list h2 a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list h2 a:hover {
+  color: #fff;
 }
 .joinNote {
   margin-top: 1rem;
@@ -595,6 +604,13 @@
 .settings h2 + p {
   color: var(--dim);
 }
+.settings dialog h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+.settings nav + .panel {
+  margin-top: 1.5rem;
+}
 .panel {
   margin-top: 0.75rem;
   border: 1px solid var(--hair);
@@ -637,6 +653,45 @@
   color: var(--dim);
   font-size: 0.875rem;
   font-weight: 400;
+}
+/* Rows of people or forms, with what can be done to each on the right. */
+.entries {
+  margin-top: 1rem;
+  border-top: 1px solid var(--hair);
+}
+.entries li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--hair);
+}
+.entries li > p {
+  flex: 1 1 13rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.entries :is(b, a:not(:global(.pill))) {
+  font-weight: 500;
+}
+.entries a:not(:global(.pill)):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.entries span {
+  color: var(--dim);
+}
+.entries p span {
+  display: block;
+}
+.entries li > div {
+  display: flex;
+  gap: 0.5rem;
+}
+.entries :global(select.control) {
+  width: 7.5rem;
 }
 .fields + .line {
   border-top: 1px solid var(--hair);

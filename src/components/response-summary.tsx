@@ -1,5 +1,9 @@
+import Link from "next/link";
+import { percent } from "@/lib/chart-image";
 import type { Bar, Question, Summary } from "@/lib/summary";
+import { CopyChart, Pie } from "./chart";
 import styles from "./charts.module.css";
+import { Linked } from "./linked";
 
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -11,7 +15,7 @@ function Bars({ bars, of }: { bars: Bar[]; of: number }) {
   return (
     <ul className={styles.bars}>
       {bars.map((bar) => (
-        <li key={bar.label} data-tip={`${people(bar.count)}, ${of ? Math.round((bar.count / of) * 100) : 0}%`}>
+        <li key={bar.label} data-tip={`${people(bar.count)}, ${percent(bar.count, of)}`}>
           <span>{bar.label}</span>
           <div className={styles.track}>
             {bar.count > 0 && <i style={{ width: `${(bar.count / most) * 100}%` }} />}
@@ -29,10 +33,12 @@ function Days({ days }: { days: Summary["days"] }) {
   const power = 10 ** Math.floor(Math.log10(Math.max(most, 1)));
   const top = [2, 4, 6, 8, 10].map((n) => n * power).find((n) => n >= most)!;
   const name = (d: string) => day.format(new Date(d));
+  const note = `Last ${days.length} days, UTC`;
   return (
     <section className={styles.card}>
+      <CopyChart chart={{ title: "Responses per day", note, kind: "days", bars: days.map((d) => ({ label: name(d.day), count: d.count })), of: most }} />
       <h2>Responses per day</h2>
-      <p className={styles.note}>Last {days.length} days, UTC</p>
+      <p className={styles.note}>{note}</p>
       <div className={styles.plot}>
         {[top, top / 2, 0].map((value) => (
           <div key={value} className={styles.line} style={{ bottom: `${(value / top) * 100}%` }}>
@@ -56,15 +62,16 @@ function Days({ days }: { days: Summary["days"] }) {
   );
 }
 
-function QuestionCard({ question }: { question: Question }) {
+/** "more" opens the page with every answer. Without it, written answers are left out because that page lists them itself. */
+export function QuestionCard({ question, more }: { question: Question; more?: string }) {
+  const { label, answered } = question;
+  const written = question.kind === "latest";
+  const note = `${number.format(answered)} ${answered === 1 ? "answer" : "answers"}${question.kind === "bars" && question.several ? ". People could choose more than one" : ""}`;
   return (
     <section className={styles.card}>
-      <h2>{question.label}</h2>
-      <p className={styles.note}>
-        {question.kind === "latest" && question.answered > question.answers.length && `Latest ${question.answers.length} of `}
-        {question.answered} {question.answered === 1 ? "answer" : "answers"}
-        {question.kind === "bars" && question.several && ". People could choose more than one"}
-      </p>
+      {!written && answered > 0 && <CopyChart chart={{ title: label, note, kind: question.kind === "bars" && question.pie ? "pie" : "bars", bars: question.bars, of: answered }} />}
+      <h2>{label}</h2>
+      <p className={styles.note}>{note}</p>
       {question.kind === "numbers" && (
         <dl className={styles.numbers}>
           {(["average", "lowest", "highest"] as const).map((key) => (
@@ -75,60 +82,74 @@ function QuestionCard({ question }: { question: Question }) {
           ))}
         </dl>
       )}
-      {question.kind === "latest" ? (
-        <ul className={styles.answers}>
+      {question.kind === "bars" && question.pie ? <Pie bars={question.bars} of={answered} /> : !written && <Bars bars={question.bars} of={answered} />}
+      {written && more && answered > 0 && (
+        <ul className={styles.answers} tabIndex={0} aria-label={label}>
           {question.answers.map((answer, i) => (
-            <li key={i}>{answer}</li>
+            <li key={i}>
+              <Linked text={answer} />
+            </li>
           ))}
         </ul>
-      ) : (
-        <Bars bars={question.bars} of={question.answered} />
+      )}
+      {written && more && answered > question.answers.length && (
+        <Link href={more} className={`${styles.more} text-link`}>
+          See all {number.format(answered)}
+        </Link>
       )}
     </section>
   );
 }
 
+export type Person = { id: string; name: string; email: string; when: string; href: string };
+
+function People({ people: list, total, more }: { people: Person[]; total: number; more: string }) {
+  const emails = list.some((p) => p.email);
+  return (
+    <section className={styles.card}>
+      <h2>Who has responded</h2>
+      <ul className={`${styles.answers} ${styles.people}`} data-emails={emails || undefined} tabIndex={0} aria-label="Who has responded">
+        {list.map((p) => (
+          <li key={p.id}>
+            <Link href={p.href}>
+              <b>{p.name || p.email || "No name given"}</b>
+              {emails && <span>{p.name && p.email}</span>}
+              <time>{p.when}</time>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {total > list.length && (
+        <Link href={more} className={`${styles.more} text-link`}>
+          See all {number.format(total)}
+        </Link>
+      )}
+    </section>
+  );
+}
+
+type Props = { summary: Summary; people: Person[]; showSources: boolean; table: string; question: (id: string) => string };
+
 /** Every number here can also be read in the table view. */
-export function ResponseSummary({ summary, showSources }: { summary: Summary; showSources: boolean }) {
-  const { total, lastWeek, latest, days, sources, questions } = summary;
+export function ResponseSummary({ summary, people: list, showSources, table, question }: Props) {
+  const { total, days, sources, questions } = summary;
   const rest = sources.slice(SOURCES).reduce((sum, s) => sum + s.count, 0);
   const shown = [...sources.slice(0, SOURCES), ...(rest ? [{ label: "Everyone else", count: rest }] : [])];
-  const charts = questions.filter((q) => q.kind !== "latest");
-  const written = questions.filter((q) => q.kind === "latest");
   return (
     <div className={styles.root}>
-      <dl className={styles.stats}>
-        <div className={styles.card}>
-          <dt>Responses</dt>
-          <dd>{number.format(total)}</dd>
-        </div>
-        <div className={styles.card}>
-          <dt>Last 7 days</dt>
-          <dd>{number.format(lastWeek)}</dd>
-        </div>
-        <div className={styles.card}>
-          <dt>Latest response</dt>
-          <dd>{latest ? day.format(latest) : "None"}</dd>
-        </div>
-      </dl>
+      <People people={list} total={total} more={table} />
+      {questions.map((q) => (
+        <QuestionCard key={q.id} question={q} more={question(q.id)} />
+      ))}
       <Days days={days} />
-      <div className={styles.pair}>
-        {showSources && (
-          <section className={styles.card}>
-            <h2>Where people came from</h2>
-            <p className={styles.note}>Direct means no referral code</p>
-            <Bars bars={shown} of={total} />
-          </section>
-        )}
-        {charts.map((q) => (
-          <QuestionCard key={q.id} question={q} />
-        ))}
-      </div>
-      <div className={styles.pair}>
-        {written.map((q) => (
-          <QuestionCard key={q.id} question={q} />
-        ))}
-      </div>
+      {showSources && (
+        <section className={styles.card}>
+          <CopyChart chart={{ title: "Where people came from", note: "Direct means no referral code", kind: "bars", bars: shown, of: total }} />
+          <h2>Where people came from</h2>
+          <p className={styles.note}>Direct means no referral code</p>
+          <Bars bars={shown} of={total} />
+        </section>
+      )}
     </div>
   );
 }

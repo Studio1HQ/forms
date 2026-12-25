@@ -1,7 +1,7 @@
 import "server-only";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, not, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { isUuid } from "./forms";
+import { editableBy, isUuid } from "./forms";
 
 const { forms, formAdmins, submissions, users } = schema;
 const MOST = 50;
@@ -18,11 +18,11 @@ export async function listAdmins(formId: string) {
 /** Other people's forms this person can see the responses of. */
 export async function sharedForms(userId: string) {
   return (await getDb())
-    .select({ id: forms.id, doc: forms.doc, status: forms.status, responses: count(submissions.id) })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, responses: count(submissions.id) })
     .from(formAdmins)
     .innerJoin(forms, eq(forms.id, formAdmins.formId))
     .leftJoin(submissions, eq(submissions.formId, forms.id))
-    .where(eq(formAdmins.userId, userId))
+    .where(and(eq(formAdmins.userId, userId), not(editableBy(userId))))
     .groupBy(forms.id)
     .orderBy(desc(forms.updatedAt));
 }

@@ -1,30 +1,73 @@
-.root {
-  --series: #2f6bf2;
-  display: grid;
-  gap: 1rem;
+/* The Responses page: one column, except the table. */
+.page {
+  width: 100%;
+  max-width: 56rem;
+  flex: 1;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
 }
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: 1rem;
+.page[data-wide] {
+  max-width: none;
 }
-.card {
-  min-width: 0;
-  padding: 1.25rem;
+.page > section:last-child:not(:only-child) {
+  margin-top: 1rem;
+}
+.head {
+  margin-bottom: 1rem;
+  padding: 1.25rem 1.5rem 0;
   border: 1px solid var(--hair);
   border-radius: 1.25rem;
 }
-.stats dt,
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+}
+.top h1 {
+  font-size: 1.875rem;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.tabs a {
+  justify-self: center;
+  padding: 0.75rem 0.25rem;
+  border-bottom: 3px solid transparent;
+  color: var(--dim);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.tabs a:hover {
+  color: var(--ink);
+}
+.tabs a[aria-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.root {
+  --series: #257de0;
+  display: grid;
+  gap: 1rem;
+}
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 1px solid var(--hair);
+  border-radius: 1.25rem;
+}
 .note {
   color: var(--dim);
   font-size: 0.8125rem;
-}
-.stats dd {
-  margin-top: 0.375rem;
-  font-size: 1.625rem;
-  font-weight: 560;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
 }
 .card h2 {
   font-family: var(--font-headline);
@@ -33,32 +76,12 @@
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
+.copy + h2 {
+  padding-right: 2.5rem;
+}
 .note {
   margin-top: 0.25rem;
 }
-.pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-@media (max-width: 30rem) {
-  .stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-  }
-  .stats .card {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 0.875rem;
-  }
-  .stats dd {
-    font-size: 1.25rem;
-  }
-}
-
 /* Horizontal bars */
 .bars {
   display: grid;
@@ -95,7 +118,7 @@
 }
 .bars li:hover .track i,
 .column:hover i {
-  background: #1a4dc6;
+  background: #1a62b8;
 }
 
 /* Columns, one per day */
@@ -194,16 +217,200 @@
   margin-left: 0.375rem;
   font-weight: 500;
 }
+/* Written answers and people, one after another. The list scrolls inside its card. */
 .answers {
+  display: grid;
+  gap: 0.375rem;
+  max-height: 21rem;
+  margin-top: 1rem;
+  overflow-y: auto;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  scrollbar-width: none;
+}
+.answers li {
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--raised) 60%, var(--surface));
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.people li {
+  padding: 0;
+}
+.people a {
+  display: grid;
+  gap: 0 1rem;
+  align-items: center;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+}
+.people a:hover {
+  background: var(--raised);
+}
+.people b {
+  font-weight: 500;
+}
+.people span,
+.people time {
+  color: var(--dim);
+}
+.people time {
+  font-size: 0.8125rem;
+}
+@media (min-width: 40rem) {
+  .people a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .people time {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .people[data-emails] a {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 11rem;
+  }
+  .people[data-emails] time {
+    grid-column: 3;
+  }
+}
+.more {
+  display: inline-block;
   margin-top: 1rem;
   font-size: 0.875rem;
 }
-.answers li {
-  display: -webkit-box;
-  overflow: hidden;
-  padding: 0.625rem 0;
+
+.copy {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+.pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 2.5rem;
+  margin-top: 1.25rem;
+}
+.pie svg {
+  flex: none;
+  width: 11.5rem;
+  margin-inline: auto;
+}
+.pie path {
+  stroke: var(--surface);
+  stroke-linejoin: round;
+  stroke-width: 2;
+  transition: opacity 0.15s;
+}
+.pie path[data-dim] {
+  opacity: 0.35;
+}
+.pie ul {
+  flex: 1 1 16rem;
+  font-size: 0.875rem;
+}
+.pie li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 3rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.pie li[data-active] {
+  background: var(--raised);
+}
+.pie i {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 99px;
+}
+.pie b {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.pie em {
+  color: var(--dim);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Arrows between questions, people and pages. */
+.steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.steps > span:not(.step) {
+  white-space: nowrap;
+}
+.page > .steps,
+.card > .steps {
+  margin-top: 1.25rem;
+}
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 99px;
+}
+span.step {
+  opacity: 0.3;
+}
+a.step:hover {
+  background: var(--raised);
+}
+.given {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+.given li {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 0;
   border-top: 1px solid var(--hair);
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+}
+.given li > a {
+  color: var(--dim);
+}
+.given li > a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.given p {
+  white-space: pre-line;
+}
+@media (min-width: 40rem) {
+  .given li {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+}
+.card .who {
+  font-size: 1.5rem;
+}
+.single {
+  margin-top: 1.25rem;
+}
+.single > div {
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--hair);
+}
+.single dt {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.single dd {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }

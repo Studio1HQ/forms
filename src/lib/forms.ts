@@ -1,36 +1,52 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, isReferralCode } from "./form";
 import { planOf } from "./plans";
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
-/** The only way owner pages load a form: someone else's form looks the same as a missing one. */
-export async function getOwnedForm(id: string, ownerId: string) {
+type Row = { form: typeof schema.forms.$inferSelect; admins: string[]; org: string | null; members: { id: string; role: "owner" | "member" }[] };
+
+/** A form with everyone who may open it. Whoever calls this decides who may see it. */
+export const loadForm = cache(async (id: string): Promise<Row | null> => {
   if (!isUuid(id)) return null;
-  const db = await getDb();
-  const [form] = await db
-    .select()
-    .from(schema.forms)
-    .where(and(eq(schema.forms.id, id), eq(schema.forms.ownerId, ownerId)));
-  return form ?? null;
+  const { forms } = schema;
+  const [row] = await (await getDb())
+    .select({
+      form: forms,
+      admins: sql<Row["admins"]>`(select coalesce(json_agg(a.user_id), '[]'::json) from form_admins a where a.form_id = forms.id)`,
+      org: sql<Row["org"]>`(select o.name from orgs o where o.id = forms.org_id)`,
+      members: sql<Row["members"]>`(select coalesce(json_agg(json_build_object('id', m.user_id, 'role', m.role)), '[]'::json) from org_members m where m.org_id = forms.org_id)`,
+    })
+    .from(forms)
+    .where(eq(forms.id, id));
+  return row ?? null;
+});
+
+/** What this person may do with a form. Null means that for them it doesn't exist. */
+export function accessTo(row: Row | null, userId: string) {
+  if (!row) return null;
+  const own = row.form.ownerId === userId;
+  const role = row.members.find((member) => member.id === userId)?.role;
+  const canEdit = own || Boolean(role);
+  if (!canEdit && !row.admins.includes(userId)) return null;
+  return { form: row.form, org: row.org, own, canEdit, canDelete: own || role === "owner" };
 }
 
-/** For pages about responses, which a form's admins can see too. */
-export async function getReadableForm(id: string, userId: string) {
-  if (!isUuid(id)) return null;
-  const { forms, formAdmins } = schema;
-  const [row] = await (await getDb())
-    .select({ form: forms, admin: formAdmins.userId })
-    .from(forms)
-    .leftJoin(formAdmins, and(eq(formAdmins.formId, forms.id), eq(formAdmins.userId, userId)))
-    .where(eq(forms.id, id));
-  if (!row) return null;
-  const owner = row.form.ownerId === userId;
-  return owner || row.admin ? { form: row.form, owner } : null;
+/** For anything about responses, which a form's admins can see too. */
+export const getReadableForm = async (id: string, userId: string) => accessTo(await loadForm(id), userId);
+
+/** For changes: whoever made the form, and everyone in its organization. */
+export async function getEditableForm(id: string, userId: string) {
+  const found = await getReadableForm(id, userId);
+  return found?.canEdit ? found.form : null;
 }
+
+/** Matches the forms this person can change. */
+export const editableBy = (userId: string) =>
+  sql`(forms.owner_id = ${userId} or exists (select 1 from org_members m where m.org_id = forms.org_id and m.user_id = ${userId}))`;
 
 export const getFormBySlug = cache(async (slug: string) => {
   const db = await getDb();

@@ -2,7 +2,7 @@ import { and, desc, eq, notInArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
 import { isImageId } from "@/lib/design";
-import { getOwnedForm } from "@/lib/forms";
+import { getEditableForm } from "@/lib/forms";
 import { allow, fail, isSameOrigin } from "@/lib/http";
 
 const MAX_BYTES = 500_000;
@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isSameOrigin(request)) return fail(403, "Request blocked.");
   const user = await getUser();
   if (!user) return fail(401, "Your session has ended. Log in again.");
-  const form = await getOwnedForm((await params).id, user.id);
+  const form = await getEditableForm((await params).id, user.id);
   if (!form) return fail(404, "This form doesn't exist.");
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return fail(413, "This picture is too large.");
   if (!(await allow("banner", user.id, 60, 3600))) return fail(429, "Too many uploads. Try again later.");

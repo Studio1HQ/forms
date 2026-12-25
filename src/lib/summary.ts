@@ -5,7 +5,7 @@ import { gridKey, hasOptions, isGrid, isQuestion, scaleOf, type Field, type Form
 
 export type Bar = { label: string; count: number };
 export type Question = { id: string; label: string; answered: number } & (
-  | { kind: "bars"; bars: Bar[]; several: boolean }
+  | { kind: "bars"; bars: Bar[]; /** Someone chose more than one. */ several: boolean; /** Few enough parts, each person in one of them. */ pie: boolean }
   | { kind: "numbers"; bars: Bar[]; average: number; lowest: number; highest: number }
   | { kind: "latest"; answers: string[] }
 );
@@ -19,7 +19,8 @@ export type Summary = {
 };
 
 const DAY = 86_400_000;
-const LATEST = 5;
+const LATEST = 50;
+const PARTS = 6;
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** Each value once if there are few whole numbers, such as ratings. Otherwise equal ranges. */
@@ -110,13 +111,15 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
       const own = values.filter((v) => v.id === field.id);
       const countOf = (value: string) => own.find((v) => v.value === value)?.count ?? 0;
       if (field.type === "consent") {
-        return { ...base, kind: "bars", several: false, bars: [{ label: "Agreed", count: countOf("true") }, { label: "Didn't agree", count: countOf("false") }] };
+        return { ...base, kind: "bars", several: false, pie: base.answered > 0, bars: [{ label: "Agreed", count: countOf("true") }, { label: "Didn't agree", count: countOf("false") }] };
       }
       if (hasOptions(field.type) || isGrid(field.type)) {
         const options = isGrid(field.type) ? (field.rows ?? []).flatMap((row) => field.options.map((column) => gridKey(row, column))) : field.options;
         // Options that were renamed or removed still show if someone picked them.
         const old = own.map((v) => v.value).filter((v) => !options.includes(v));
-        return { ...base, kind: "bars", several: field.type === "checkboxes" || field.type === "grid_checkbox", bars: [...options, ...old].map((label) => ({ label, count: countOf(label) })) };
+        const bars = [...options, ...old].map((label) => ({ label, count: countOf(label) }));
+        const chosen = bars.reduce((sum, b) => sum + b.count, 0);
+        return { ...base, kind: "bars", several: field.type === "grid_checkbox" || (!isGrid(field.type) && chosen > base.answered), pie: !isGrid(field.type) && chosen > 0 && chosen === base.answered && bars.length <= PARTS, bars };
       }
       const scale = field.type === "scale" || field.type === "rating";
       const numbers = scale || field.type === "number" ? own.map((v) => ({ value: Number(v.value), count: v.count })).filter((v) => Number.isFinite(v.value)) : [];

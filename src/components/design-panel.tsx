@@ -1,17 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { ARTS, BANNER, bannerPrompt, isImageId, type Design } from "@/lib/design";
+import { ARTS, BANNER, bannerPixels, bannerPrompt, type Design } from "@/lib/design";
 import { Banner } from "./art";
+import { BannerFrame } from "./banner-frame";
 import { CopyButton } from "./copy-button";
 import { PictureButton } from "./picture-button";
+
+/** Pictures at most this tall, in percent of their width, are shown whole. */
+const WIDE = 50;
 
 type Props = { formId: string; title: string; design: Design; onChange: (change: Partial<Design>) => void };
 
 /** Black or white, and a banner. The typeface is the same on every form. */
 export function DesignPanel({ formId, title, design, onChange }: Props) {
   const [idea, setIdea] = useState("");
-  const prompt = bannerPrompt(title, idea, design.theme);
+  const prompt = bannerPrompt(title, idea, design.theme, design.bannerHeight);
+  const size = bannerPixels(design.bannerHeight);
+  const adjusted = design.bannerHeight !== undefined || design.bannerX !== undefined || design.bannerY !== undefined;
+  /** A new picture starts centred. The banner takes the shape of a wide one, so all of it shows. */
+  const choose = (banner: string, percent = 0) =>
+    onChange({ banner, bannerX: undefined, bannerY: undefined, ...(percent >= BANNER.min && percent <= WIDE && { bannerHeight: percent }) });
   const swatch = (chosen: boolean) =>
     `relative isolate block overflow-hidden rounded-lg outline-offset-2 ${chosen ? "outline-2 outline-ink" : "outline outline-line hover:outline-muted"}`;
 
@@ -34,26 +43,27 @@ export function DesignPanel({ formId, title, design, onChange }: Props) {
         <legend className="mb-3 font-medium">Banner</legend>
         <div className="grid grid-cols-2 gap-3">
           {ARTS.map((art) => (
-            <button key={art.id} type="button" aria-label={`${art.name} banner`} title={art.name} aria-pressed={design.banner === art.id} className={swatch(design.banner === art.id)} onClick={() => onChange({ banner: art.id })}>
-              <Banner id={art.id} />
+            <button key={art.id} type="button" aria-label={`${art.name} banner`} title={art.name} aria-pressed={design.banner === art.id} className={swatch(design.banner === art.id)} onClick={() => choose(art.id)}>
+              <Banner design={{ banner: art.id }} />
             </button>
           ))}
         </div>
-        {isImageId(design.banner) && (
-          <div className={`mt-3 ${swatch(true)}`}>
-            <Banner id={design.banner} />
-          </div>
-        )}
+        {design.banner && <BannerFrame design={design} onChange={onChange} />}
         <div className="mt-4 flex flex-wrap gap-2">
-          <PictureButton formId={formId} label="Upload a picture" name="Banner picture" shape={BANNER.width / BANNER.height} onUpload={(banner) => onChange({ banner })} />
+          <PictureButton formId={formId} label="Upload a picture" name="Banner picture" onUpload={choose} />
+          {adjusted && (
+            <button type="button" className="pill" onClick={() => onChange({ bannerHeight: undefined, bannerX: undefined, bannerY: undefined })}>
+              Reset
+            </button>
+          )}
           {design.banner && (
-            <button type="button" className="pill" onClick={() => onChange({ banner: "" })}>
+            <button type="button" className="pill" onClick={() => onChange({ banner: "", bannerHeight: undefined, bannerX: undefined, bannerY: undefined })}>
               Remove
             </button>
           )}
         </div>
         <p className="mt-3 text-dim">
-          {BANNER.width} × {BANNER.height} pixels
+          {size.width} × {size.height} pixels
         </p>
       </fieldset>
 
@@ -69,7 +79,7 @@ export function DesignPanel({ formId, title, design, onChange }: Props) {
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
           />
-          <p tabIndex={0} role="group" aria-label="Prompt" className="max-h-40 overflow-y-auto border-t border-hair bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-dim [scrollbar-width:thin]">
+          <p tabIndex={0} role="group" aria-label="Prompt" className="max-h-40 overflow-y-auto border-t border-hair bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-dim [scrollbar-width:none]">
             {prompt}
           </p>
           <div className="flex justify-end border-t border-hair p-2">

@@ -4,20 +4,20 @@ import { useRef, useState } from "react";
 import { uploadPicture } from "@/lib/picture";
 import { SilverIcon } from "./silver";
 
-type Props = { formId: string; label: string; name: string; shape?: number; onUpload: (id: string) => void };
+type Props = { formId: string; label: string; name: string; onUpload: (id: string, percent: number) => void };
 
 /** Chooses a picture and uploads it. */
-export function PictureButton({ formId, label, name, shape, onUpload }: Props) {
+export function PictureButton({ formId, label, name, onUpload }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
   async function upload(file: File) {
     setUploading(true);
-    const result = await uploadPicture(formId, file, shape);
+    const result = await uploadPicture(formId, file);
     setUploading(false);
     setError(result.error ?? "");
-    if (result.error === undefined) onUpload(result.id);
+    if (result.error === undefined) onUpload(result.id, result.percent);
   }
 
   return (

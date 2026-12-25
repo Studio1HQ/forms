@@ -8,7 +8,7 @@ import { MadeWith } from "./made-with";
 export function FormSheet({ design = DEFAULT_DESIGN, embed = false, branded = true, children }: { design?: Design; embed?: boolean; branded?: boolean; children: ReactNode }) {
   return (
     <div data-theme={design.theme} className={`${styles.sheet} ${embed ? styles.embed : ""}`}>
-      <Banner id={design.banner} />
+      <Banner design={design} />
       {children}
       {embed && branded && <MadeWith />}
     </div>

@@ -120,7 +120,7 @@ export default function Privacy() {
           title: "Who else handles data",
           body: (
             <>
-              <p>We share data only with the services that run One Forms, and only what each one needs. The owner of a form can also make other account holders its admins, who can then read and export its responses.</p>
+              <p>We share data only with the services that run One Forms, and only what each one needs. The owner of a form can also make other account holders its admins, who can then read and export its responses. Someone who puts a form in an organization gives everyone in that organization the same access, and lets them change the form. People in an organization see each other&apos;s name and email.</p>
               <table>
                 <thead>
                   <tr>
@@ -194,7 +194,7 @@ export default function Privacy() {
           title: "How we protect it",
           body: (
             <>
-              <p>Connections to the live site and its database are encrypted. Passwords and agent keys are stored only as hashes, login cookies are signed and can&apos;t be read by scripts, and each account can reach only its own forms and the responses of forms others have made it an admin of. Repeated login attempts are blocked for a while.</p>
+              <p>Connections to the live site and its database are encrypted. Passwords and agent keys are stored only as hashes, login cookies are signed and can&apos;t be read by scripts, and each account can reach only its own forms the forms of its organizations, and the responses of forms others have made it an admin of. Repeated login attempts are blocked for a while.</p>
               <p>No system is perfectly secure. If a breach puts your data at risk, we will tell you and the authorities as the law requires. To report a weakness, write to {mail}.</p>
             </>
           ),

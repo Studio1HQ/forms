@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { isQuestion, type Field } from "@/lib/form";
 import { BLANK, matchTemplates, TEMPLATE_LIST, type TemplateEntry } from "@/lib/template-list";
+import { toneOf } from "@/lib/template-tones";
 import { TEMPLATES } from "@/lib/templates";
 import { SilverIcon, type IconName } from "./silver";
 import styles from "./template-gallery.module.css";
@@ -50,7 +51,7 @@ function Answer({ field }: { field: Field }) {
       return (
         <span className={styles.row}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <SilverIcon key={n} name="star" size={11} color={n < 5 ? "#5b616b" : "#d3d6db"} />
+            <SilverIcon key={n} name="star" size={11} color={n < 5 ? "var(--tone)" : "#d3d6db"} />
           ))}
         </span>
       );
@@ -78,7 +79,7 @@ function Preview({ entry }: { entry: TemplateEntry }) {
     );
   }
   return (
-    <span className={styles.preview} aria-hidden="true">
+    <span className={styles.preview} style={{ "--tone": toneOf(entry.group) } as CSSProperties} aria-hidden="true">
       <span className={styles.sheet}>
         <span className={styles.band} />
         <b>{TEMPLATES[entry.id].doc.title}</b>
@@ -155,7 +156,7 @@ export default function TemplateGallery({ busy, error, onChoose, onClose }: { bu
                 setQuery("");
               }}
             >
-              <SilverIcon name={ICONS[name]} size={18} />
+              <SilverIcon name={ICONS[name]} size={18} tone={toneOf(name)} />
               {name}
             </button>
           ))}
@@ -166,7 +167,7 @@ export default function TemplateGallery({ busy, error, onChoose, onClose }: { bu
             <button key={entry.id} type="button" disabled={busy} title={entry.about} onClick={() => onChoose(entry)}>
               <Preview entry={entry} />
               <strong>
-                <SilverIcon name={entry.icon} size={16} />
+                <SilverIcon name={entry.icon} size={16} tone={toneOf(entry.group)} />
                 {entry.name}
               </strong>
             </button>

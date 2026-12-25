@@ -28,6 +28,8 @@ type Props = {
   initialTab: EditorTab;
   initialDoc: FormDoc;
   initialStatus: FormStatus;
+  initialVersion: number;
+  canDelete: boolean;
   initialSuggestions: string[];
   githubSignIn: boolean;
   plan: string;
@@ -51,7 +53,7 @@ const TITLE = "";
 const SAVE_DELAY = 900;
 const newId = (type: FieldType) => `${type}_${Math.random().toString(36).slice(2, 8)}`;
 
-export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initialSuggestions, githubSignIn, plan }: Props) {
+export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initialVersion, initialSuggestions, githubSignIn, plan, canDelete }: Props) {
   const router = useRouter();
   const url = `/api/forms/${id}`;
   const { now: doc, change: setDoc, undo, redo, canUndo, canRedo } = useHistory(initialDoc, sameFields);
@@ -71,25 +73,33 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   const [importing, setImporting] = useState(false);
   const [settings, setSettings] = useState(initialTab === "settings");
   const unsaved = useRef<FormDoc | null>(null);
+  /** The version on the server that these edits build on. */
+  const version = useRef(initialVersion);
+  const [conflict, setConflict] = useState(false);
+  const leaving = useRef(false);
   const dirty = doc !== savedDoc;
 
   async function save(sent: FormDoc, nextStatus?: FormStatus) {
     setSaving(true);
     setError("");
-    const res = await api<{ status: FormStatus }>(url, "PATCH", { doc: sent, status: nextStatus });
+    const res = await api<{ status: FormStatus; version: number }>(url, "PATCH", { doc: sent, status: nextStatus, version: version.current });
     setSaving(false);
     if (res.ok) {
+      version.current = res.data.version;
       setStatus(res.data.status);
       setSavedDoc(sent);
+      // The sidebar shows the name and whether the form is published.
+      if (nextStatus || sent.title !== savedDoc.title) router.refresh();
     } else {
       setRejectedDoc(sent);
       setError(res.error);
+      setConflict(res.status === 409);
     }
   }
 
   // Save shortly after typing stops. A rejected version waits for the next edit.
   useEffect(() => {
-    if (!dirty || saving || doc === rejectedDoc) return;
+    if (!dirty || saving || conflict || doc === rejectedDoc) return;
     const timer = setTimeout(() => save(doc), SAVE_DELAY);
     return () => clearTimeout(timer);
   });
@@ -106,14 +116,16 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
         method: "PATCH",
         keepalive: true,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ doc: unsaved.current }),
+        body: JSON.stringify({ doc: unsaved.current, version: version.current }),
       }).catch(() => {});
     };
   }, [url]);
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!leaving.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
@@ -236,7 +248,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
         status={status}
         tab={settings ? "settings" : view}
         editor={{
-          saved: saving ? "saving" : !dirty ? "saved" : doc === rejectedDoc ? "failed" : "pending",
+          saved: saving ? "saving" : !dirty ? "saved" : conflict || doc === rejectedDoc ? "failed" : "pending",
           busy: asking || saving,
           locked: asking,
           undo: canUndo && !asking ? undo : undefined,
@@ -249,6 +261,18 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
       />
       <p role="alert" className="border-b border-hair px-5 py-3 text-sm text-bad empty:hidden sm:px-8">
         {error}
+        {error && conflict && (
+          <button
+            type="button"
+            className="pill ml-3 text-ink"
+            onClick={() => {
+              leaving.current = true;
+              window.location.reload();
+            }}
+          >
+            Reload
+          </button>
+        )}
       </p>
 
       {view === "design" ? (
@@ -332,7 +356,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             <fieldset disabled={asking} className={styles.cards}>
               {design.banner && (
                 <div className="overflow-hidden rounded-xl">
-                  <Banner id={design.banner} />
+                  <Banner design={design} />
                 </div>
               )}
               <div className={styles.item} onFocus={() => setSelected(TITLE)}>
@@ -400,7 +424,8 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
           <p role="alert" className="text-bad empty:hidden">
             {error}
           </p>
-          <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
+          {canDelete && (
+            <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
             <button
               type="button"
               className="pill text-bad"
@@ -411,7 +436,8 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             >
               Delete form
             </button>
-          </div>
+            </div>
+          )}
         </Popup>
       )}
       {deleting && <DeleteDialog form={{ id, title: preview.title }} onClose={() => setDeleting(false)} onDeleted={afterDelete} />}

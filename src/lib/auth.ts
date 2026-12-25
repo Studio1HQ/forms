@@ -11,6 +11,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { NOT_A_MEMBER, mayEnter, teamCodeWorks } from "./access";
 import { allow, clearCounters, clientIp, isSameOrigin } from "./http";
+import { claimInvites } from "./orgs";
 import { OPEN_LOGIN_PATH, openLogin } from "./open-login";
 import { hashPassword, verifyPassword } from "./password-hash";
 import { isReady, keysOf } from "./providers";
@@ -136,8 +137,9 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
       },
       session: {
         create: {
-          // Every login clears out what has expired. The privacy policy promises this.
-          after: async () => {
+          after: async ({ userId }) => {
+            await claimInvites(userId).catch((error) => console.error("Joining organizations failed:", error));
+            // Every login clears out what has expired. The privacy policy promises this.
             const now = new Date();
             await Promise.all([
               db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, now)),

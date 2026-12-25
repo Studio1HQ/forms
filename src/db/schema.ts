@@ -86,11 +86,46 @@ export const apiKeys = pgTable(
   (t) => [index("api_keys_user_idx").on(t.userId)],
 );
 
+/** A team. Everyone in it can open, change and publish the forms its people put in it. */
+export const orgs = pgTable("orgs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** The secret in the link that adds people. Changing it stops the old link. */
+  inviteToken: uuid("invite_token").notNull().defaultRandom().unique(),
+  createdAt: createdAt(),
+});
+
+export const orgMembers = pgTable(
+  "org_members",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** Owners also manage the people and the organization itself. */
+    role: text("role", { enum: ["owner", "member"] }).notNull().default("member"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] }), index("org_members_user_idx").on(t.userId)],
+);
+
+/** Emails without an account yet. They join when they first log in. */
+export const orgInvites = pgTable(
+  "org_invites",
+  {
+    orgId: uuid("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.email] }), index("org_invites_email_idx").on(t.email)],
+);
+
 export const forms = pgTable(
   "forms",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    /** Who made it. Their plan applies to it. */
     ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** The organization it was put in, if any. */
+    orgId: uuid("org_id").references(() => orgs.id, { onDelete: "set null" }),
     slug: text("slug").notNull().unique(),
     status: text("status", { enum: ["draft", "live", "closed"] }).notNull().default("draft"),
     doc: jsonb("doc").$type<FormDoc>().notNull(),
@@ -98,10 +133,13 @@ export const forms = pgTable(
     suggestions: jsonb("suggestions").$type<string[]>().notNull().default([]),
     /** The secret in the link that adds admins. Changing it stops the old link. */
     adminToken: uuid("admin_token").notNull().defaultRandom().unique(),
+    /** Goes up with every edit, so two people can't overwrite each other without knowing. */
+    version: integer("version").notNull().default(0),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("forms_owner_idx").on(t.ownerId)],
+  (t) => [index("forms_owner_idx").on(t.ownerId), index("forms_org_idx").on(t.orgId)],
 );
 
 /** People the owner lets see a form's responses. */

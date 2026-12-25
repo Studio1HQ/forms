@@ -1,13 +1,15 @@
 import "server-only";
 import type { ReactNode } from "react";
-import { count, desc, eq } from "drizzle-orm";
+import { count, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { sharedForms } from "@/lib/admins";
 import { getCurrency } from "@/lib/currency";
+import { editableBy } from "@/lib/forms";
+import { listOrgs } from "@/lib/orgs";
 import { PLANS, money } from "@/lib/plans";
 import { DashboardShell } from "./dashboard-shell";
 
-/** The sidebar with this person's forms, around a page. */
+/** The sidebar with this person's forms and those of their organizations, around a page. */
 export async function DashboardFrame({
   user,
   flush,
@@ -20,22 +22,23 @@ export async function DashboardFrame({
 }) {
   const db = await getDb();
   const { forms, submissions } = schema;
-  const own = db
-    .select({ id: forms.id, doc: forms.doc, status: forms.status, responses: count(submissions.id) })
+  const editable = db
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, ownerId: forms.ownerId, orgId: forms.orgId, responses: count(submissions.id) })
     .from(forms)
     .leftJoin(submissions, eq(submissions.formId, forms.id))
-    .where(eq(forms.ownerId, user.id))
+    .where(editableBy(user.id))
     .groupBy(forms.id)
     .orderBy(desc(forms.updatedAt));
-  const [rows, shared, currency] = await Promise.all([own, sharedForms(user.id), getCurrency()]);
-  const link = ({ id, doc, status, responses }: (typeof rows)[number]) => ({ id, title: doc.title, status, responses });
+  const [rows, orgs, shared, currency] = await Promise.all([editable, listOrgs(user.id), sharedForms(user.id), getCurrency()]);
+  const list = (orgId: string | null, role?: string) =>
+    rows.filter((row) => row.orgId === orgId).map(({ id, title, status, responses, ownerId }) => ({ id, title, status, responses, canDelete: ownerId === user.id || role === "owner" }));
   return (
     <DashboardShell
       upgradePrice={money(PLANS[1].price[currency], currency)}
       flush={flush}
       user={{ name: user.name, email: user.email, credits: user.credits, plan: user.plan }}
-      forms={rows.map(link)}
-      shared={shared.map(link)}
+      groups={[{ id: "", name: "Your forms", forms: list(null) }, ...orgs.map(({ id, name, role }) => ({ id, name, forms: list(id, role) }))]}
+      shared={shared}
     >
       {children}
     </DashboardShell>

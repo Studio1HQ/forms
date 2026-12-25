@@ -5,7 +5,7 @@ import { AiError, editForm } from "@/lib/ai";
 import { getUser } from "@/lib/auth";
 import { NO_CREDITS, withCredit } from "@/lib/credits";
 import { formDocSchema } from "@/lib/form";
-import { getOwnedForm } from "@/lib/forms";
+import { getEditableForm } from "@/lib/forms";
 import { allow, fail, isSameOrigin, readJson } from "@/lib/http";
 
 export const maxDuration = 120;
@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isSameOrigin(request)) return fail(403, "Request blocked.");
   const user = await getUser();
   if (!user) return fail(401, "Your session has ended. Log in again.");
-  const form = await getOwnedForm((await params).id, user.id);
+  const form = await getEditableForm((await params).id, user.id);
   if (!form) return fail(404, "This form doesn't exist.");
   const parsed = body.safeParse(await readJson(request, 1_000_000));
   if (!parsed.success) return fail(400, "Describe the change in up to 4,000 characters.");

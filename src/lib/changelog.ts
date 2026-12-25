@@ -1,5 +1,8 @@
 /** What changed for people who make forms, newest first. The help menu shows the first three. */
 export const CHANGES = [
+  { date: "2026-12-25", title: "Organizations", text: "Create one in Settings, add people by email or link, and put forms in it. Everyone in it can see responses, change the forms and publish them." },
+  { date: "2026-12-25", title: "New Responses page", text: "The arrow beside Responses shows how many people responded and who came last. The page shows who responded, a pie chart for each choice, everyone's answer to one question, or one person's answers. Charts can be copied as pictures." },
+  { date: "2026-12-25", title: "Adjustable banners", text: "In Design, drag the banner picture to choose what shows, and pull its lower edge to make it taller or shorter." },
   { date: "2026-12-25", title: "Over 130 templates", text: "Describe a form on the dashboard, and templates that fit appear as you type. Questions you mention are added for you. Starting a form no longer uses credits." },
   { date: "2026-12-25", title: "Logo downloads", text: "The One Forms logo, icon and banner are on the Assets page as PNG files." },
   { date: "2026-12-25", title: "Rebuilt form editor", text: "Edit questions in place, import them from another form, and add scales, ratings, grids, pictures and videos." },

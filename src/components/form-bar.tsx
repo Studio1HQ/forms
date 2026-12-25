@@ -3,21 +3,23 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type MouseEvent } from "react";
+import { Fragment, use, useRef, useState, type MouseEvent } from "react";
 import { api } from "@/lib/client";
 import styles from "./form-bar.module.css";
+import { FormContext } from "./form-context";
 import icon from "./icon-button.module.css";
+import { ResponsesMenu } from "./responses-menu";
 import { SilverIcon, SilverTones, type IconName } from "./silver";
 
 export type FormStatus = "draft" | "live" | "closed";
 export type EditorTab = "questions" | "design" | "settings";
 type Tab = EditorTab | "responses";
 
-const TABS: { key: Tab; label: string; icon: IconName; path: string }[] = [
-  { key: "questions", label: "Questions", icon: "questions", path: "" },
-  { key: "design", label: "Design", icon: "design", path: "?view=design" },
-  { key: "responses", label: "Responses", icon: "responses", path: "/responses" },
-  { key: "settings", label: "Settings", icon: "settings", path: "?view=settings" },
+const TABS: { key: Tab; label: string; icon: IconName; tone: string; path: string }[] = [
+  { key: "questions", label: "Questions", icon: "questions", tone: "#6741d9", path: "" },
+  { key: "design", label: "Design", icon: "design", tone: "#e8590c", path: "?view=design" },
+  { key: "responses", label: "Responses", icon: "responses", tone: "#099268", path: "/responses" },
+  { key: "settings", label: "Settings", icon: "settings", tone: "#1c7ed6", path: "?view=settings" },
 ];
 
 /** What only the editor can do, because it holds edits that aren't saved yet. */
@@ -41,19 +43,22 @@ type Props = {
   status: FormStatus;
   tab: Tab | "share";
   /** False for admins, who only see responses. */
-  owner?: boolean;
+  canEdit?: boolean;
   editor?: EditorTools;
 };
 
+/** 1,240 becomes 1.2K. */
+const short = new Intl.NumberFormat("en", { notation: "compact" });
 const SAVED = { saving: "Saving…", saved: "Saved", failed: "Not saved", pending: "" };
 
 /** The top bar shared by every page about one form. */
-export function FormBar({ id, slug, title, status, tab, owner = true, editor }: Props) {
+export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }: Props) {
   const router = useRouter();
   const [copied, setCopied] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const menu = useRef<HTMLDivElement>(null);
+  const responses = use(FormContext)?.responses ?? 0;
   const waiting = busy || Boolean(editor?.busy);
 
   async function copyLink() {
@@ -88,9 +93,9 @@ export function FormBar({ id, slug, title, status, tab, owner = true, editor }: 
         </div>
 
         <nav aria-label="Form" className={styles.tabs}>
-          {TABS.filter((t) => owner || t.key === "responses").map(({ key, label, icon: name, path }) => (
+          {TABS.filter((t) => canEdit || t.key === "responses").map(({ key, label, icon: name, tone, path }) => (
+            <Fragment key={key}>
             <Link
-              key={key}
               href={`/forms/${id}${path}`}
               aria-current={key === tab ? "page" : undefined}
               onClick={(e) => {
@@ -99,13 +104,16 @@ export function FormBar({ id, slug, title, status, tab, owner = true, editor }: 
                 editor.onTab(key);
               }}
             >
-              <SilverIcon name={name} />
+              <SilverIcon name={name} tone={tone} />
               {label}
+              {key === "responses" && responses > 0 && <span className={styles.count}>{short.format(responses)}</span>}
             </Link>
+            {key === "responses" && <ResponsesMenu id={id} />}
+            </Fragment>
           ))}
         </nav>
 
-        {owner && (
+        {canEdit && (
           <div className={styles.tools}>
             {editor && (
               <>
@@ -157,7 +165,7 @@ export function FormBar({ id, slug, title, status, tab, owner = true, editor }: 
           </div>
         )}
       </div>
-      {status === "live" && owner && (
+      {status === "live" && canEdit && (
         <div ref={menu} id="form-status" popover="auto" className={styles.menu}>
           <a href={`/f/${slug}`} target="_blank" rel="noreferrer">
             <SilverIcon name="open" />

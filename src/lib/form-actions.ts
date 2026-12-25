@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, isReferralCode, normalizeDoc, publishProblems, type FormDoc } from "./form";
 import { findRepo } from "./github";
@@ -40,18 +40,29 @@ async function resolveRepos(doc: FormDoc): Promise<{ doc: FormDoc; problem?: str
   return { doc: { ...doc, fields } };
 }
 
-/** Saves edits and status changes. A live form is only saved if it can still be answered. */
+/** Says who got in first when two people edit the same form. */
+async function conflict(formId: string) {
+  const { forms, users } = schema;
+  const [row] = await (await getDb()).select({ name: users.name }).from(forms).leftJoin(users, eq(users.id, forms.updatedBy)).where(eq(forms.id, formId));
+  return { conflict: true, problem: `${row?.name ?? "Someone else"} changed this form while you had it open, so your last edit wasn't saved. Reload to continue from their version.` };
+}
+
+/**
+ * Saves edits and status changes. A live form is only saved if it can still be answered.
+ * "version" is the one the person was editing. Their own newer edits, such as from another tab, don't count as a conflict.
+ */
 export async function saveForm(
   form: Form,
-  change: { doc?: FormDoc; status?: Status },
-): Promise<{ doc: FormDoc; status: Status } | { problem: string }> {
+  userId: string,
+  change: { doc?: FormDoc; status?: Status; version?: number },
+): Promise<{ doc: FormDoc; status: Status; version: number } | { problem: string; conflict?: boolean }> {
   let doc = change.doc ? normalizeDoc(change.doc) : form.doc;
   const status = change.status ?? form.status;
+  const repos = (d: FormDoc) => d.fields.map((f) => f.repo).join();
 
   if (status === "live") {
     const problems = publishProblems(doc);
     if (problems.length) return { problem: problems.join(" ") };
-    const repos = (d: FormDoc) => d.fields.map((f) => f.repo).join();
     if (form.status !== "live" || repos(doc) !== repos(form.doc)) {
       const resolved = await resolveRepos(doc);
       if (resolved.problem) return { problem: resolved.problem };
@@ -60,8 +71,13 @@ export async function saveForm(
   }
 
   const db = await getDb();
-  await db.update(schema.forms).set({ doc, status, updatedAt: new Date() }).where(eq(schema.forms.id, form.id));
-  return { doc, status };
+  const t = schema.forms;
+  const [saved] = await db
+    .update(t)
+    .set({ status, updatedAt: new Date(), ...(change.doc ? { doc, updatedBy: userId, version: sql`${t.version} + 1` } : repos(doc) !== repos(form.doc) && { doc }) })
+    .where(and(eq(t.id, form.id), change.doc && or(eq(t.version, change.version ?? -1), isNull(t.updatedBy), eq(t.updatedBy, userId))))
+    .returning({ version: t.version });
+  return saved ? { doc, status, version: saved.version } : conflict(form.id);
 }
 
 // No 0/O or 1/I/L, which are easy to misread.

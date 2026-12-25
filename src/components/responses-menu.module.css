@@ -1,0 +1,101 @@
+.open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 1.5rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  color: var(--dim);
+}
+.open:hover,
+.open:has(+ .menu:popover-open) {
+  background: var(--raised);
+  color: var(--ink);
+}
+.menu {
+  position: fixed;
+  inset: auto;
+  max-height: calc(100dvh - 8rem);
+  margin: 0;
+  padding: 0.375rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.16);
+  color: var(--ink);
+  font-size: 0.875rem;
+  scrollbar-width: none;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0.625rem 0.75rem 0.875rem;
+}
+.counts dd {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.75rem;
+}
+.counts dt {
+  color: var(--dim);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.menu ul {
+  padding-block: 0.375rem;
+  border-block: 1px solid var(--hair);
+}
+.menu a {
+  color: var(--ink);
+}
+.person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.person:is(:hover, :focus-visible),
+.links a:is(:hover, :focus-visible) {
+  background: var(--raised);
+}
+.person span {
+  min-width: 0;
+}
+.person :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person b {
+  font-weight: 500;
+}
+.person :is(small, time) {
+  color: var(--dim);
+  font-size: 0.75rem;
+}
+.person time {
+  flex: none;
+}
+.links {
+  display: flex;
+  padding-top: 0.375rem;
+}
+.links a {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+}
+.links a:first-child {
+  margin-right: auto;
+  padding-left: 0.75rem;
+  font-weight: 500;
+}

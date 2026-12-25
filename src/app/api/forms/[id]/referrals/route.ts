@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getUser } from "@/lib/auth";
 import { createReferral } from "@/lib/form-actions";
-import { getOwnedForm } from "@/lib/forms";
+import { getEditableForm } from "@/lib/forms";
 import { fail, isSameOrigin, readJson } from "@/lib/http";
 
 const body = z.object({ name: z.string().trim().min(1).max(80), code: z.string().max(60) });
@@ -10,7 +10,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isSameOrigin(request)) return fail(403, "Request blocked.");
   const user = await getUser();
   if (!user) return fail(401, "Your session has ended. Log in again.");
-  const form = await getOwnedForm((await params).id, user.id);
+  const form = await getEditableForm((await params).id, user.id);
   if (!form) return fail(404, "This form doesn't exist.");
   const parsed = body.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "Enter a community name of up to 80 characters.", { fields: { name: "Enter a community name." } });

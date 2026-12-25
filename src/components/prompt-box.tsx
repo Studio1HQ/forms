@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { askedIn } from "@/lib/questions";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST, type TemplateEntry } from "@/lib/template-list";
+import { toneOf } from "@/lib/template-tones";
 import styles from "./prompt-box.module.css";
 import { SilverIcon, SilverTones } from "./silver";
 
@@ -145,7 +146,7 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
               </span>
               <span>Templates</span>
             </button>
-            <button className="pill pill-solid ml-auto" aria-label={busy ? undefined : "Create form"} data-empty={!text.trim() || undefined} disabled={!text.trim() || busy}>
+            <button className="pill pill-solid ml-auto" aria-label={busy ? undefined : "Create form"} data-empty={(!text.trim() && !busy) || undefined} disabled={!text.trim() || busy}>
               {busy ? "Opening…" : text.trim() && "Create form"}
               {!busy && (
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -178,7 +179,7 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
                   className={styles.option}
                   onClick={() => create(entry, text)}
                 >
-                  <SilverIcon name={entry.icon} size={18} />
+                  <SilverIcon name={entry.icon} size={18} tone={toneOf(entry.group)} />
                   <span>
                     <strong>{entry.name}</strong>
                     <span>{adds || entry.about}</span>
