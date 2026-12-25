@@ -33,7 +33,7 @@ const nextConfig: NextConfig = {
         ],
       },
       // Logos change rarely. Browsers reuse them for a day, then check for a new one in the background.
-      ...["/agents/:file", "/:file(studio1-.*\\.svg)"].map((source) => ({
+      ...["/agents/:file", "/brand/:file", "/:file(studio1-.*\\.svg)"].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       })),

@@ -123,6 +123,15 @@ export default function Docs() {
             ),
           },
           {
+            id: "logos",
+            title: "Logos",
+            body: (
+              <p>
+                Download the One Forms logo as PNG files from <Link href="/assets">Assets</Link>.
+              </p>
+            ),
+          },
+          {
             id: "questions-answers",
             title: "Common questions",
             body: FAQ.map(({ q, a }) => (

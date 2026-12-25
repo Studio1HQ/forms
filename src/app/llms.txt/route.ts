@@ -15,6 +15,7 @@ ${FAQ.map(({ q, a }) => `## ${q}\n\n${a}`).join("\n\n")}
 
 - [Home](${siteUrl}/): describe a form and create it
 - [Docs](${siteUrl}/docs): every feature, embedding and MCP setup
+- [Assets](${siteUrl}/assets): the One Forms logo as PNG files
 - [Privacy Policy](${siteUrl}/privacy)
 - [Terms of Service](${siteUrl}/terms)
 - [${JOIN.label}](${siteUrl}${JOIN.path}): get an account

@@ -8,8 +8,8 @@ import { SocialLinks } from "./social-links";
 export type DocSection = { id: string; title: string; body: ReactNode };
 type Props = { title: string; updated?: string; intro: ReactNode; highlights: { title: string; text: string }[]; sections: DocSection[] };
 
-/** The docs, the privacy policy and the terms: the key points first, then sections that open on a click. */
-export function DocPage({ title, updated, intro, highlights, sections }: Props) {
+/** The heading, the bar above it and the footer that these pages share. */
+export function DocFrame({ title, updated, intro, children }: Pick<Props, "title" | "updated" | "intro"> & { children: ReactNode }) {
   return (
     <>
       <Header />
@@ -17,27 +17,7 @@ export function DocPage({ title, updated, intro, highlights, sections }: Props) 
         <h1 className="display">{title}</h1>
         {updated && <p className={styles.updated}>Last updated {updated}</p>}
         <p className={styles.intro}>{intro}</p>
-        <ul className={styles.highlights} aria-label="Key points">
-          {highlights.map(({ title, text }) => (
-            <li key={title}>
-              <b>{title}</b>
-              {text}
-            </li>
-          ))}
-        </ul>
-        <div className={styles.sections}>
-          {sections.map(({ id, title, body }) => (
-            <details key={id}>
-              <summary>
-                <h2>{title}</h2>
-              </summary>
-              {/* The id is inside, so that a link to a section also opens it. */}
-              <div id={id} className={styles.section}>
-                {body}
-              </div>
-            </details>
-          ))}
-        </div>
+        {children}
       </main>
       <footer className={styles.footer}>
         <SocialLinks className={styles.social} />
@@ -45,5 +25,34 @@ export function DocPage({ title, updated, intro, highlights, sections }: Props) 
         <LanguagePicker />
       </footer>
     </>
+  );
+}
+
+/** The docs, the privacy policy and the terms: the key points first, then sections that open on a click. */
+export function DocPage({ highlights, sections, ...frame }: Props) {
+  return (
+    <DocFrame {...frame}>
+      <ul className={styles.highlights} aria-label="Key points">
+        {highlights.map(({ title, text }) => (
+          <li key={title}>
+            <b>{title}</b>
+            {text}
+          </li>
+        ))}
+      </ul>
+      <div className={styles.sections}>
+        {sections.map(({ id, title, body }) => (
+          <details key={id}>
+            <summary>
+              <h2>{title}</h2>
+            </summary>
+            {/* The id is inside, so that a link to a section also opens it. */}
+            <div id={id} className={styles.section}>
+              {body}
+            </div>
+          </details>
+        ))}
+      </div>
+    </DocFrame>
   );
 }
