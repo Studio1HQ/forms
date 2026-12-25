@@ -31,7 +31,8 @@ export function AuthScreen({
   initialMode: Mode;
   /** The code from the team's sign-up link. */
   invite?: string;
-  next?: "mcp";
+  /** From knownNext(). */
+  next?: string;
   /** Which of Google and GitHub to show. */
   providers: Provider[];
   emailExample?: string;
@@ -81,7 +82,7 @@ export function AuthScreen({
     setBusy(true);
     setError("");
     setFields({});
-    const query = next ? `?next=${next}` : "";
+    const query = next ? `?next=${encodeURIComponent(next)}` : "";
     // Better Auth opens the provider's page itself.
     const res = await settle(authClient.signIn.social({ provider, callbackURL: nextPath(next), errorCallbackURL: `/login${query}` }));
     if (res.ok) return;

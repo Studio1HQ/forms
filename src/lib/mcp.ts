@@ -37,7 +37,6 @@ const texts = {
 const arts = ARTS.map((a) => `"${a.id}" (${a.name.toLowerCase()})`).join(", ");
 const design = designSchema
   .extend({
-    background: designSchema.shape.background.describe(`Art: ${arts}. Or "plain", or a colour such as "#1f6feb".`),
     banner: designSchema.shape.banner.describe(`Strip across the top: ${arts}, or "" for none. People upload their own picture in the editor.`),
   })
   .describe("How the form looks. Leave it out for the standard dark look.");

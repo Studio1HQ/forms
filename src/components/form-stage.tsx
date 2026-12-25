@@ -1,20 +1,16 @@
 import type { ReactNode } from "react";
-import { artHue, type Design } from "@/lib/design";
-import { Art } from "./art";
+import type { Design } from "@/lib/design";
 import styles from "./form.module.css";
+import { MadeWith } from "./made-with";
 
-type Props = { design: Design; page?: boolean; children: ReactNode };
+type Props = { design: Design; page?: boolean; /** Whether One Forms' name shows at the bottom. */ branded?: boolean; children: ReactNode };
 
-/** What is behind a form. "page" keeps it still while the form scrolls. */
-export function FormStage({ design: { theme, background }, page = false, children }: Props) {
-  const art = artHue(background) !== undefined;
-  const color = art ? undefined : background === "plain" ? (theme === "light" ? "#fff" : "#000") : background;
+/** The page behind a form: plain black or plain white. */
+export function FormStage({ design: { theme }, page = false, branded = false, children }: Props) {
   return (
-    <div data-plain={background === "plain" || undefined} className={`${styles.stage} ${page ? styles.page : ""}`}>
-      <div className={styles.art} style={{ background: color }} aria-hidden="true">
-        {art && <Art id={background} />}
-      </div>
+    <div data-page={theme} className={`${styles.stage} ${page ? styles.page : ""}`}>
       {children}
+      {branded && <MadeWith />}
     </div>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
-import { ChevronLeft, CircleQuestionMark, CircleUserRound, CreditCard, KeyRound, LogOut, PanelLeft, Search, Settings, SquarePen, Trash2, UserPlus } from "lucide-react";
+import { ChevronLeft, CircleQuestionMark, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient, settle } from "@/lib/auth-client";
-import { isMember } from "@/lib/members";
+import { api } from "@/lib/client";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
@@ -23,7 +23,7 @@ const ICONS = {
   profile: CircleUserRound,
   password: KeyRound,
   plans: CreditCard,
-  requests: UserPlus,
+  ask: MessageSquareText,
   search: Search,
   sidebar: PanelLeft,
   logout: LogOut,
@@ -48,8 +48,8 @@ const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
   { href: "/settings", label: "Profile", icon: "profile" },
   { href: "/settings/password", label: "Password", icon: "password" },
   { href: "/settings/plans", label: "Plans", icon: "plans" },
+  { href: "/settings/requests", label: "Requests", icon: "ask" },
 ];
-const REQUESTS = { href: "/settings/requests", label: "Access requests", icon: "requests" } as const;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const detail = (form: FormLink) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : plural(form.responses, "response"));
@@ -57,12 +57,15 @@ const detail = (form: FormLink) => (form.status === "draft" ? "Draft" : form.sta
 export function DashboardShell({
   user,
   forms,
+  shared,
   upgradePrice,
   flush = false,
   children,
 }: {
   user: { name: string; email: string; credits: number; plan: string };
   forms: FormLink[];
+  /** Other people's forms whose responses this person can see. */
+  shared: FormLink[];
   /** The cheapest paid plan, such as "₹1,599". */
   upgradePrice: string;
   flush?: boolean;
@@ -74,8 +77,11 @@ export function DashboardShell({
   const [sidebar, setSidebar] = useState<"auto" | "open" | "closed">("auto");
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<FormLink | null>(null);
+  const [example, setExample] = useState<"" | "opening" | "failed">("");
   const search = useRef<HTMLInputElement>(null);
-  const shown = forms.filter((form) => form.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const matches = (form: FormLink) => form.title.toLowerCase().includes(query.trim().toLowerCase());
+  const shown = forms.filter(matches);
+  const shownShared = shared.filter(matches);
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
   useEffect(() => {
@@ -88,6 +94,14 @@ export function DashboardShell({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  async function openExample() {
+    setExample("opening");
+    const res = await api<{ id: string }>("/api/forms", "POST", { template: "example" });
+    if (!res.ok) return setExample("failed");
+    router.push(`/forms/${res.data.id}`);
+    router.refresh();
+  }
 
   async function logout() {
     await settle(authClient.signOut());
@@ -128,7 +142,7 @@ export function DashboardShell({
               </button>
             </div>
             <nav className={styles.nav} aria-label="Settings">
-              {[...SETTINGS, ...(isMember(user.email) ? [REQUESTS] : [])].map(({ href, label, icon }) => (
+              {SETTINGS.map(({ href, label, icon }) => (
                 <Link key={href} href={href} className={styles.row} aria-current={path === href ? "page" : undefined}>
                   <Icon name={icon} /> {label}
                 </Link>
@@ -183,7 +197,16 @@ export function DashboardShell({
           </nav>
           <section className={styles.list} aria-label="Your forms">
             <h2>Your forms</h2>
-            {shown.length === 0 && <p>{forms.length ? "No forms match your search." : "Forms you create appear here."}</p>}
+            {forms.length > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
+            {forms.length === 0 && (
+              <>
+                <button type="button" className={styles.row} disabled={example === "opening"} onClick={openExample}>
+                  <span className={styles.name}>One Forms</span>
+                  {example === "opening" && <span className={styles.meta}>Opening…</span>}
+                </button>
+                <p role="alert">{example === "failed" && "Couldn't open it. Try again."}</p>
+              </>
+            )}
             <ul>
               {shown.map((form) => (
                 <li key={form.id} className={styles.item}>
@@ -197,6 +220,21 @@ export function DashboardShell({
                 </li>
               ))}
             </ul>
+            {shownShared.length > 0 && (
+              <>
+                <h2 className={styles.shared}>Shared with you</h2>
+                <ul>
+                  {shownShared.map((form) => (
+                    <li key={form.id}>
+                      <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
+                        <span className={styles.name}>{form.title}</span>
+                        <span className={styles.meta}>{detail(form)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </section>
           <div className={styles.account}>
             <div className={styles.person}>

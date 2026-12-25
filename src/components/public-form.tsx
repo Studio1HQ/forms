@@ -2,7 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { designOf } from "@/lib/design";
-import { findReferral, getFormBySlug } from "@/lib/forms";
+import { findReferral, getFormBySlug, ownerPlan } from "@/lib/forms";
 import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
@@ -23,9 +23,10 @@ export async function PublicForm({ slug, query, embed = false }: { slug: string;
   const form = await getFormBySlug(slug);
   if (!form || form.status === "draft") notFound();
 
+  const { unbranded, doneLink } = await ownerPlan(form.ownerId);
   if (form.status === "closed") {
     return (
-      <FormSheet design={designOf(form.doc)} embed={embed}>
+      <FormSheet design={designOf(form.doc)} embed={embed} branded={!unbranded}>
         <div className={styles.done}>
           <h1 className={styles.title}>{form.doc.title}</h1>
           <p>This form has closed and no longer takes responses.</p>
@@ -40,6 +41,8 @@ export async function PublicForm({ slug, query, embed = false }: { slug: string;
       doc={form.doc}
       slug={form.slug}
       embed={embed}
+      branded={!unbranded}
+      doneLink={doneLink}
       github={{ signIn: githubSignInEnabled(), login: await provenGithubLogin() }}
       referral={referral?.code}
       notice={query.github === "failed" ? "GitHub sign-in didn't finish. Try again." : undefined}

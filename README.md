@@ -14,7 +14,7 @@ cp .env.example .env.local   # then add ANTHROPIC_API_KEY
 npm run dev
 ```
 
-With `DATABASE_URL` empty, the app runs an embedded Postgres saved in `.data/`. Templates and manual editing work without an API key.
+With `DATABASE_URL` empty, the app runs an embedded Postgres saved in `.data/`. The hackathon form, blank forms and manual editing work without an API key.
 
 ## GitHub star check
 

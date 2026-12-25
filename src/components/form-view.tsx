@@ -22,9 +22,13 @@ type Props = {
   /** Code from the link the person arrived by, already known to be valid. */
   referral?: string;
   headingLevel?: "h1" | "h2";
+  /** Whether One Forms' name shows when it is inside another site. FormStage shows it elsewhere. */
+  branded?: boolean;
+  /** Whether the owner's plan shows doc.doneLink. */
+  doneLink?: boolean;
 };
 
-export function FormView({ doc, slug, embed = false, github: known = { signIn: false, login: null }, notice, referral = "", headingLevel: Title = "h1" }: Props) {
+export function FormView({ doc, slug, embed = false, github: known = { signIn: false, login: null }, notice, referral = "", headingLevel: Title = "h1", branded = true, doneLink = false }: Props) {
   const submitType = useSubmitType();
   const [github, setGithub] = useState(known);
   const [answers, setAnswers] = useState<Answers>(() => {
@@ -76,6 +80,9 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   const current = Math.min(stepIndex, steps.length - 1);
   const step = steps[current];
   const last = current === steps.length - 1;
+  // The button stays quiet until this page is filled in. Pressing it early shows what is missing.
+  const missing = validateAnswers(doc, github.login ? { ...answers, ...Object.fromEntries(doc.fields.filter((f) => f.type === "github_star").map((f) => [f.id, github.login])) } : answers).errors;
+  const ready = !step.fields.some((f) => missing[f.id]);
 
   function goTo(index: number) {
     setStepIndex(index);
@@ -138,7 +145,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
 
   if (done) {
     return (
-      <FormSheet design={designOf(doc)} embed={embed}>
+      <FormSheet design={designOf(doc)} embed={embed} branded={branded}>
         <div className={styles.done}>
           <span className={styles.check}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -149,15 +156,22 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             {doc.successTitle}
           </h1>
           {doc.successMessage && <p>{doc.successMessage}</p>}
+          {doneLink && doc.doneLink && (
+            <a href={doc.doneLink.url} target={embed ? "_blank" : undefined} rel="noreferrer" className={`pill mt-6 ${styles.primary}`}>
+              {doc.doneLink.label}
+            </a>
+          )}
         </div>
       </FormSheet>
     );
   }
 
   return (
-    <FormSheet design={designOf(doc)} embed={embed}>
+    <FormSheet design={designOf(doc)} embed={embed} branded={branded}>
       <form ref={formRef} onSubmit={submit} noValidate className={`${styles.body} ${current > 0 ? styles.later : ""}`}>
-        <Title className={styles.title}>{doc.title}</Title>
+        <Title data-step={step.section ? undefined : ""} tabIndex={-1} className={styles.title}>
+          {doc.title}
+        </Title>
         {current === 0 && doc.intro && (
           <div className={styles.intro}>
             {doc.intro.split(/\n{2,}/).map((p, i) => (
@@ -167,24 +181,12 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             ))}
           </div>
         )}
-        {steps.length > 1 && (
-          <div className={styles.steps}>
-            <span>
-              Step {current + 1} of {steps.length}
-            </span>
-            <ol aria-hidden="true">
-              {steps.map((_, i) => (
-                <li key={i} data-done={i <= current || undefined} />
-              ))}
-            </ol>
-          </div>
-        )}
-        {(step.section || steps.length > 1) && (
+        {step.section && (
           <>
             <h2 data-step tabIndex={-1} className={styles.section}>
-              {step.section?.label || `Step ${current + 1}`}
+              {step.section.label}
             </h2>
-            {step.section?.help && <p>{step.section.help}</p>}
+            {step.section.help && <p>{step.section.help}</p>}
           </>
         )}
         <div className={styles.fields}>
@@ -218,7 +220,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
               Back
             </button>
           )}
-          <button type={submitType} className={`pill ${styles.primary}`} disabled={sending}>
+          <button type={submitType} className={`pill ${styles.primary}`} data-quiet={!ready || undefined} disabled={sending}>
             {sending ? "Sending…" : last ? doc.submitLabel : "Next"}
           </button>
         </div>
@@ -276,7 +278,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
           {mark}
         </legend>
         {help}
-        <div className="space-y-2">
+        <div className={styles.choices} data-short={field.options.length > 1 && field.options.every((o) => o.length <= 24) || undefined}>
           {field.options.map((option) => (
             <label key={option} className={styles.choice}>
               <input

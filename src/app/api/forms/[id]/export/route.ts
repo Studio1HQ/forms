@@ -2,7 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
 import { displayAnswer } from "@/lib/form";
-import { getOwnedForm } from "@/lib/forms";
+import { getReadableForm } from "@/lib/forms";
 import { fail } from "@/lib/http";
 import { answerColumns } from "@/lib/responses";
 
@@ -15,8 +15,9 @@ function cell(value: string) {
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getUser();
   if (!user) return fail(401, "Log in to export responses.");
-  const form = await getOwnedForm((await params).id, user.id);
-  if (!form) return fail(404, "This form doesn't exist.");
+  const found = await getReadableForm((await params).id, user.id);
+  if (!found) return fail(404, "This form doesn't exist.");
+  const { form } = found;
 
   const db = await getDb();
   const rows = await db

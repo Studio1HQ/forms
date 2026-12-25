@@ -3,6 +3,7 @@ import { cache } from "react";
 import { and, asc, count, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, isReferralCode } from "./form";
+import { planOf } from "./plans";
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
@@ -17,10 +18,30 @@ export async function getOwnedForm(id: string, ownerId: string) {
   return form ?? null;
 }
 
+/** For pages about responses, which a form's admins can see too. */
+export async function getReadableForm(id: string, userId: string) {
+  if (!isUuid(id)) return null;
+  const { forms, formAdmins } = schema;
+  const [row] = await (await getDb())
+    .select({ form: forms, admin: formAdmins.userId })
+    .from(forms)
+    .leftJoin(formAdmins, and(eq(formAdmins.formId, forms.id), eq(formAdmins.userId, userId)))
+    .where(eq(forms.id, id));
+  if (!row) return null;
+  const owner = row.form.ownerId === userId;
+  return owner || row.admin ? { form: row.form, owner } : null;
+}
+
 export const getFormBySlug = cache(async (slug: string) => {
   const db = await getDb();
   const [form] = await db.select().from(schema.forms).where(eq(schema.forms.slug, slug));
   return form ?? null;
+});
+
+export const ownerPlan = cache(async (ownerId: string) => {
+  const db = await getDb();
+  const [owner] = await db.select({ plan: schema.users.plan }).from(schema.users).where(eq(schema.users.id, ownerId));
+  return planOf(owner?.plan ?? "free");
 });
 
 /** Finds a code that is currently accepted. */

@@ -35,9 +35,10 @@ export default function Docs() {
               <>
                 <ol>
                   <li>Log in. If you don&apos;t have an account, choose <Link href={JOIN.path}>{JOIN.label}</Link>.</li>
-                  <li>On the dashboard, describe the form in one or two sentences and press Enter. You can also start from a template or a blank form.</li>
+                  <li>On the dashboard, describe the form in one or two sentences and press Enter. You can also start from the hackathon registration or a blank form.</li>
                   <li>Check the draft. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
+                  <li>To let someone else see the responses, send them the admin link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
                 </ol>
                 <p>Edits save by themselves, also while a form is live. Each AI request uses one credit. Editing by hand is free.</p>
               </>
@@ -73,7 +74,7 @@ export default function Docs() {
           {
             id: "design",
             title: "Design",
-            body: <p>Open Design in the editor to choose a light or dark theme, a background and a banner. You can upload your own picture as the banner.</p>,
+            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner.</p>,
           },
           {
             id: "stars",

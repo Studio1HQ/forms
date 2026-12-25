@@ -1,0 +1,31 @@
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
+
+/** A window over the page. Render it only while it should be open. Escape, Done and a click outside close it. */
+export function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog
+      ref={dialog}
+      data-theme="light"
+      aria-labelledby="popup-title"
+      onClose={onClose}
+      onMouseDown={(e) => e.target === dialog.current && dialog.current.close()}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line text-sm backdrop:bg-black/60"
+    >
+      <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+        <div className="flex flex-none items-center justify-between gap-4 border-b border-hair py-3 pr-3 pl-6">
+          <h2 id="popup-title" className="text-lg font-medium tracking-tight">
+            {title}
+          </h2>
+          <button type="button" className="pill pill-solid" onClick={() => dialog.current?.close()}>
+            Done
+          </button>
+        </div>
+        <div className="min-h-0 space-y-5 overflow-y-auto p-6">{children}</div>
+      </div>
+    </dialog>
+  );
+}

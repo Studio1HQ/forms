@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { FormDoc, StoredAnswer } from "@/lib/form";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -96,10 +96,23 @@ export const forms = pgTable(
     doc: jsonb("doc").$type<FormDoc>().notNull(),
     /** Next changes the AI proposes, shown in the editor. */
     suggestions: jsonb("suggestions").$type<string[]>().notNull().default([]),
+    /** The secret in the link that adds admins. Changing it stops the old link. */
+    adminToken: uuid("admin_token").notNull().defaultRandom().unique(),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("forms_owner_idx").on(t.ownerId)],
+);
+
+/** People the owner lets see a form's responses. */
+export const formAdmins = pgTable(
+  "form_admins",
+  {
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.userId] }), index("form_admins_user_idx").on(t.userId)],
 );
 
 /** Banner pictures for forms, as base64 JPEGs of at most 500 KB. */
@@ -160,6 +173,23 @@ export const accessRequests = pgTable("access_requests", {
   inviteHash: text("invite_hash"),
   createdAt: createdAt(),
 });
+
+/** What people with an account asked Studio1 for. See lib/requests.ts for the kinds. */
+export const requests = pgTable(
+  "requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    details: text("details").notNull(),
+    status: text("status", { enum: ["open", "doing", "done"] }).notNull().default("open"),
+    /** Studio1's answer. */
+    reply: text("reply").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("requests_user_idx").on(t.userId, t.createdAt)],
+);
 
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),

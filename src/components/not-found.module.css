@@ -1,0 +1,69 @@
+.space {
+  container-type: size;
+  display: grid;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  place-items: center;
+}
+/* --u is one unit of the drawings. The row is 440 units wide and 110 high. */
+.digits {
+  --u: min(94cqw / 440, 88cqh / 110);
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+.digits > svg {
+  flex: none;
+  width: calc(115 * var(--u));
+  height: calc(110 * var(--u));
+}
+.zero {
+  position: relative;
+  flex: none;
+  width: calc(190 * var(--u));
+  height: calc(110 * var(--u));
+}
+.zero > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.message {
+  position: absolute;
+  inset: calc(18 * var(--u)) calc(30 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.message h1 {
+  font-size: clamp(1.0625rem, 11.5 * var(--u), 2.5rem);
+}
+.message p {
+  margin-top: 0.375em;
+  font-size: clamp(0.75rem, 4.6 * var(--u), 1rem);
+  line-height: 1.4;
+}
+.message a {
+  margin-top: clamp(0.5rem, 5 * var(--u), 1.25rem);
+}
+/* Pale silver, so that it reads as carved into the white panel. */
+.space[data-silver] .digits > svg,
+.space[data-silver] .zero > svg {
+  color: #dcdee2;
+  filter: drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0.5px rgb(0 0 0 / 0.28));
+}
+@container (max-aspect-ratio: 1 / 1) {
+  .digits {
+    --u: min(94cqw / 190, 94cqh / 346);
+    flex-direction: column;
+    gap: calc(8 * var(--u));
+  }
+}
+@container (max-aspect-ratio: 1 / 1) and (max-width: 22rem) {
+  .message p {
+    display: none;
+  }
+}

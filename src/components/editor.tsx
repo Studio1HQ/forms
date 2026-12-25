@@ -1,18 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 import { api } from "@/lib/client";
 import { designOf, type Design } from "@/lib/design";
 import { newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
+import { planOf } from "@/lib/plans";
 import { Banner } from "./art";
-import { CopyButton } from "./copy-button";
 import { DeleteDialog } from "./delete-dialog";
 import { DesignPanel } from "./design-panel";
+import { DonePanel } from "./done-panel";
 import { FieldCard } from "./field-card";
 import { FormBar } from "./form-bar";
 import { FormStage } from "./form-stage";
 import { FormView } from "./form-view";
+import { Popup } from "./popup";
 import type { FormStatus } from "./status-label";
 
 type Props = {
@@ -22,12 +24,13 @@ type Props = {
   initialStatus: FormStatus;
   initialSuggestions: string[];
   githubSignIn: boolean;
+  plan: string;
 };
 
 const SAVE_DELAY = 900;
 const newId = (type: FieldType) => `${type}_${Math.random().toString(36).slice(2, 8)}`;
 
-export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions, githubSignIn }: Props) {
+export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions, githubSignIn, plan }: Props) {
   const router = useRouter();
   const url = `/api/forms/${id}`;
   const [doc, setDoc] = useState(initialDoc);
@@ -35,7 +38,7 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
   const [rejectedDoc, setRejectedDoc] = useState<FormDoc | null>(null);
   const [status, setStatus] = useState(initialStatus);
   const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"edit" | "design" | "preview">("edit");
+  const [view, setView] = useState<"edit" | "design">("edit");
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [instruction, setInstruction] = useState("");
   const [beforeAi, setBeforeAi] = useState<FormDoc | null>(null);
@@ -44,6 +47,7 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
   const [error, setError] = useState("");
   const [aiError, setAiError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [settings, setSettings] = useState(false);
   const unsaved = useRef<FormDoc | null>(null);
   const dirty = doc !== savedDoc;
 
@@ -91,6 +95,17 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  /** The preview shows what is saved, so the last edits go first. The tab opens right away, or browsers block it. */
+  async function openPreview(event: MouseEvent<HTMLAnchorElement>) {
+    if (!dirty) return;
+    event.preventDefault();
+    const href = event.currentTarget.href;
+    const tab = window.open("", "_blank");
+    await save(doc);
+    if (tab) tab.location.replace(href);
+    else window.location.assign(href);
+  }
 
   async function askAi(request: string) {
     if (asking || !request.trim()) return;
@@ -153,7 +168,7 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
     router.refresh();
   }
 
-  const text = (key: Exclude<keyof FormDoc, "fields" | "design">, maxLength: number) => ({
+  const text = (key: Exclude<keyof FormDoc, "fields" | "design" | "doneLink">, maxLength: number) => ({
     value: doc[key],
     maxLength,
     onChange: (e: { target: { value: string } }) => setDoc({ ...doc, [key]: e.target.value }),
@@ -192,18 +207,19 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
         <span role="status" className="mr-2 text-sm text-dim">
           {saving ? "Saving…" : !dirty ? "Saved" : doc === rejectedDoc ? "Not saved" : ""}
         </span>
-        {(["design", "preview"] as const).map((v) => (
-          <button key={v} type="button" className={`pill ${view === v ? "pill-solid" : ""}`} aria-pressed={view === v} onClick={() => setView(view === v ? "edit" : v)}>
-            {v === "design" ? "Design" : "Preview"}
-          </button>
-        ))}
+        <button type="button" className={`pill ${view === "design" ? "pill-solid" : ""}`} aria-pressed={view === "design"} onClick={() => setView(view === "design" ? "edit" : "design")}>
+          Design
+        </button>
+        <a href={`/forms/${id}/preview`} target="_blank" className="pill" onClick={openPreview}>
+          Preview
+        </a>
+        <button type="button" className="pill" aria-haspopup="dialog" disabled={asking} onClick={() => setSettings(true)}>
+          Settings
+        </button>
         {status === "live" ? (
-          <>
-            <a href={`/f/${slug}`} target="_blank" rel="noreferrer" className="pill">
-              Open form
-            </a>
-            <CopyButton path={`/f/${slug}`} label="Copy link" />
-          </>
+          <a href={`/f/${slug}`} target="_blank" rel="noreferrer" className="pill">
+            Open form
+          </a>
         ) : (
           <button type="button" className="pill pill-solid" disabled={saving || asking} onClick={() => save(doc, "live")}>
             {status === "draft" ? "Publish" : "Reopen"}
@@ -214,16 +230,14 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
         {error}
       </p>
 
-      {view !== "edit" ? (
-        <div className={view === "design" ? "flex flex-1 flex-col lg:flex-row" : "flex flex-1"}>
-          {view === "design" && (
-            <div className="border-b border-hair lg:w-72 lg:flex-none lg:border-r lg:border-b-0">
-              <DesignPanel formId={id} design={design} onChange={setDesign} />
-            </div>
-          )}
-          <div className="m-3 flex min-w-0 flex-1 overflow-clip rounded-2xl">
-            <FormStage design={design}>
-              <FormView doc={preview} slug={null} headingLevel={view === "design" ? "h2" : "h1"} github={{ signIn: githubSignIn, login: null }} />
+      {view === "design" ? (
+        <div className="flex flex-1 flex-col lg:flex-row">
+          <div className="border-b border-hair lg:w-72 lg:flex-none lg:border-r lg:border-b-0">
+            <DesignPanel formId={id} design={design} onChange={setDesign} />
+          </div>
+          <div className="m-3 flex min-w-0 flex-1 overflow-clip rounded-2xl border border-hair">
+            <FormStage design={design} branded={!planOf(plan).unbranded}>
+              <FormView doc={preview} slug={null} headingLevel="h2" github={{ signIn: githubSignIn, login: null }} />
             </FormStage>
           </div>
         </div>
@@ -328,42 +342,51 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
             ))}
 
             {!isOpen && addBar}
-
-            <details className="rounded-xl border border-hair p-5">
-              <summary className="font-medium">Submitting and settings</summary>
-              <div className="mt-5 space-y-5 text-sm">
-                <label className="block">
-                  <span className="mb-2 block">Note above the button</span>
-                  <input className="control" {...text("note", 500)} />
-                </label>
-                <label className="block">
-                  <span className="mb-2 block">Button text</span>
-                  <input className="control" {...text("submitLabel", 60)} />
-                </label>
-                <label className="block">
-                  <span className="mb-2 block">Heading after submitting</span>
-                  <input className="control" {...text("successTitle", 200)} />
-                </label>
-                <label className="block">
-                  <span className="mb-2 block">Message after submitting</span>
-                  <textarea rows={3} className="control" {...text("successMessage", 1000)} />
-                </label>
-                <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
-                  {status === "live" && (
-                    <button type="button" className="pill" disabled={saving} onClick={() => save(doc, "closed")}>
-                      Stop taking responses
-                    </button>
-                  )}
-                  <button type="button" className="pill text-bad" onClick={() => setDeleting(true)}>
-                    Delete form
-                  </button>
-                </div>
-              </div>
-            </details>
           </fieldset>
         </div>
       )}
 
+      {settings && (
+        <Popup title="Settings" onClose={() => setSettings(false)}>
+          <label className="block">
+            <span className="mb-2 block font-medium">Note above the button</span>
+            <input className="control" {...text("note", 500)} />
+          </label>
+          <label className="block">
+            <span className="mb-2 block font-medium">Button text</span>
+            <input className="control" {...text("submitLabel", 60)} />
+          </label>
+          <label className="block">
+            <span className="mb-2 block font-medium">Heading after submitting</span>
+            <input className="control" {...text("successTitle", 200)} />
+          </label>
+          <label className="block">
+            <span className="mb-2 block font-medium">Message after submitting</span>
+            <textarea rows={3} className="control" {...text("successMessage", 1000)} />
+          </label>
+          <DonePanel link={doc.doneLink} included={planOf(plan).doneLink} onChange={(doneLink) => setDoc((now) => ({ ...now, doneLink }))} />
+          <p role="alert" className="text-bad empty:hidden">
+            {error}
+          </p>
+          <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
+            {status === "live" && (
+              <button type="button" className="pill" disabled={saving} onClick={() => save(doc, "closed")}>
+                Stop taking responses
+              </button>
+            )}
+            <button
+              type="button"
+              className="pill text-bad"
+              onClick={() => {
+                setSettings(false);
+                setDeleting(true);
+              }}
+            >
+              Delete form
+            </button>
+          </div>
+        </Popup>
+      )}
       {deleting && <DeleteDialog form={{ id, title: preview.title }} onClose={() => setDeleting(false)} onDeleted={afterDelete} />}
     </>
   );

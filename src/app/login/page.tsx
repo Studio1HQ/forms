@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth-screen";
 import { EMAIL_EXAMPLE } from "@/lib/access";
 import { getUser } from "@/lib/auth";
-import { nextPath } from "@/lib/next-path";
+import { knownNext, nextPath } from "@/lib/next-path";
 import { shownProviders } from "@/lib/providers";
 
 export const metadata: Metadata = { title: "Log in", alternates: { canonical: "/login" } };
@@ -18,7 +18,7 @@ const PROBLEMS: Record<string, string> = {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[]; error?: string | string[] }> }) {
   const { next: wanted, error } = await searchParams;
-  const next = wanted === "mcp" ? "mcp" : undefined;
+  const next = knownNext(wanted);
   if (await getUser()) redirect(nextPath(next));
   return <AuthScreen initialMode="login" next={next} providers={shownProviders()} emailExample={EMAIL_EXAMPLE} problem={typeof error === "string" ? (PROBLEMS[error] ?? UNFINISHED) : undefined} />;
 }

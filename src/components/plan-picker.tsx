@@ -99,6 +99,14 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
                 {plan.blast.toLocaleString("en")} blast emails
                 <span className={styles.tag}>Soon</span>
               </Feature>
+              {plan.setups > 0 && (
+                <Feature icon="setup">
+                  {plan.setups} setup {plan.setups === 1 ? "request" : "requests"} a month
+                </Feature>
+              )}
+              {plan.id === "starter" && <Feature icon="unbranded">No One Forms name on your forms</Feature>}
+              {plan.id === "growth" && <Feature icon="link">A button to your site after people submit</Feature>}
+              {plan.id === "scale" && <Feature icon="first">Your requests go to the front of the queue</Feature>}
               {i === 0 &&
                 FREE_FEATURES.map(({ icon, text }) => (
                   <Feature key={icon} icon={icon}>
@@ -109,7 +117,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
           </li>
         ))}
       </ul>
-      <p>Each time AI writes or changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon.</p>
+      <p>Each time AI writes or changes a form, it uses one credit. The hackathon registration, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon. With a setup request, Studio1 builds or designs a form, adds it to your website or connects another tool for you.</p>
     </div>
   );
 }

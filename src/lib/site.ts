@@ -23,7 +23,7 @@ export const FAQ = [
   },
   {
     q: "Can I make a hackathon registration form?",
-    a: "Yes. Describe your hackathon, or start from the hackathon template. You can split the form into sections such as about you, your team and your project, and add a GitHub star check and a referral code question.",
+    a: "Yes. Describe your hackathon, or start from the ready-made hackathon registration. You can split the form into sections such as about you, your team and your project, and add a GitHub star check and a referral code question.",
   },
   {
     q: "How does the GitHub star check work?",

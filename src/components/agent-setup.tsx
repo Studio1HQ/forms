@@ -40,7 +40,7 @@ export function AgentSetup({ url, initialKeys }: { url: string; initialKeys: Key
       <div className={styles.agents} role="group" aria-label="Your coding agent">
         {AGENTS.map((a) => (
           <button key={a.id} type="button" aria-pressed={a.id === agent.id} onClick={() => setAgent(a)}>
-            <Image src={`/agents/${a.id}.svg`} alt="" width={16} height={16} unoptimized />
+            <Image src={`/agents/${a.id}.svg`} alt="" width={20} height={20} data-mono={a.mono} unoptimized />
             {a.name}
           </button>
         ))}

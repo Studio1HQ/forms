@@ -9,7 +9,7 @@ import { ResponseSummary } from "@/components/response-summary";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { displayAnswer } from "@/lib/form";
-import { getOwnedForm, isUuid } from "@/lib/forms";
+import { getReadableForm, isUuid } from "@/lib/forms";
 import { answerColumns } from "@/lib/responses";
 import { summarize } from "@/lib/summary";
 
@@ -20,8 +20,9 @@ const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "sh
 
 export default async function Responses({ params, searchParams }: PageProps<"/forms/[id]/responses">) {
   const user = await requireUser();
-  const form = await getOwnedForm((await params).id, user.id);
-  if (!form) notFound();
+  const found = await getReadableForm((await params).id, user.id);
+  if (!found) notFound();
+  const { form, owner } = found;
 
   const db = await getDb();
   const { submissions: t, referrals } = schema;
@@ -53,7 +54,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
 
   return (
     <DashboardFrame user={user} flush>
-      <FormBar id={form.id} title={form.doc.title} status={form.status} tab="responses" />
+      <FormBar id={form.id} title={form.doc.title} status={form.status} tab="responses" owner={owner} />
       <div className="w-full flex-1 px-5 py-10 sm:px-6">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
@@ -85,14 +86,14 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             </div>
           )}
         </div>
-        <BlastSoon />
+        {owner && <BlastSoon />}
         {total === 0 ? (
           <p>
             {filter
               ? "Registrations from this source appear here."
               : form.status === "live"
-              ? "No one has responded yet. Share the form's link to start collecting responses."
-              : "Publish the form to start collecting responses."}
+              ? "No one has responded yet."
+              : "This form isn't published yet."}
           </p>
         ) : summary ? (
           <ResponseSummary summary={summary} showSources={!source && summary.sources.some((s) => s.label !== "Direct")} />

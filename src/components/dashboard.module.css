@@ -133,6 +133,7 @@
   border-radius: 0.625rem;
   color: #e6e6e6;
   font-weight: 500;
+  text-align: left;
 }
 .row:hover {
   background: rgb(255 255 255 / 0.08);
@@ -208,6 +209,14 @@
   .item .meta {
     visibility: visible !important;
   }
+}
+.list .shared {
+  padding-top: 1rem;
+}
+.joinNote {
+  margin-top: 1rem;
+  color: var(--dim);
+  text-align: center;
 }
 .list p {
   padding: 0 0.625rem;
@@ -636,7 +645,7 @@
   display: block;
   font-weight: 500;
 }
-.fields .control {
+.fields :global(.control) {
   margin: 0.375rem 0;
   border-radius: 0.625rem;
 }
@@ -670,6 +679,84 @@
 a.line:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Asking Studio1 for something. */
+.sendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.sendRow p {
+  color: var(--dim);
+}
+.sendRow p a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sendRow :global(.control) {
+  width: auto;
+}
+.requests {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+}
+.requests > li {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--hair);
+  overflow-wrap: anywhere;
+}
+.requests :global(.control) {
+  margin: 0.875rem 0 0.75rem;
+}
+.requests .sendRow :global(.control) {
+  margin: 0;
+}
+.requestTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.requestTop :is(h2, h3) {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.requestTop span {
+  flex: none;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.requestTop span[data-status="doing"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.requestTop span[data-status="done"] {
+  border-color: transparent;
+  background: var(--raised);
+}
+.details {
+  margin-top: 0.5rem;
+  white-space: pre-line;
+}
+.reply {
+  margin-top: 0.875rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.875rem;
+  background: var(--raised);
+}
+.reply b {
+  font-weight: 500;
+}
+.reply p {
+  white-space: pre-line;
 }
 
 /* Plans. */
@@ -847,8 +934,11 @@ a.line:hover {
   background: #f5f5f5;
   color: #171717;
 }
-/* Every logo in the same silver, darker here so that it shows on white. */
-.agents img,
+/* The logos in their own colours. One-colour ones are stored in white, so they turn black here. */
+.agents img[data-mono] {
+  filter: brightness(0);
+}
+/* On the dashboard every logo is the same silver. */
 .tiles img {
   filter: brightness(0) invert(0.5);
 }

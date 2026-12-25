@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 
 const t = schema.users;
 
-export const NO_CREDITS = "You've used all your credits. Get more, or start from a template or a blank form.";
+export const NO_CREDITS = "You've used all your credits. Get more, or start from the hackathon form or a blank one.";
 
 /** Runs one AI request for one credit. The credit is returned if the request fails. Null means none are left. */
 export async function withCredit<T>(userId: string, work: () => Promise<T>): Promise<T | null> {

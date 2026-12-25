@@ -3,7 +3,7 @@
 import { ImageUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { ARTS, isImageId, type Design } from "@/lib/design";
-import { Art, Banner } from "./art";
+import { Banner } from "./art";
 import styles from "./form.module.css";
 
 const WIDTH = 1600;
@@ -30,12 +30,11 @@ async function toBanner(file: File): Promise<Blob | null> {
 
 type Props = { formId: string; design: Design; onChange: (change: Partial<Design>) => void };
 
-/** Light or dark, background and banner. The typeface is the same on every form. */
+/** Black or white, and a banner. The typeface is the same on every form. */
 export function DesignPanel({ formId, design, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const custom = design.background.startsWith("#");
 
   async function upload(file: File) {
     setUploading(true);
@@ -59,36 +58,13 @@ export function DesignPanel({ formId, design, onChange }: Props) {
       <h1 className="font-headline text-2xl font-medium tracking-tight">Design</h1>
 
       <fieldset>
-        <legend className="mb-3 font-medium">Theme</legend>
-        <div className="flex gap-2">
-          {(["dark", "light"] as const).map((theme) => (
-            <button key={theme} type="button" aria-pressed={design.theme === theme} className={`pill flex-1 ${design.theme === theme ? "pill-solid" : ""}`} onClick={() => onChange({ theme })}>
-              {theme === "dark" ? "Dark" : "Light"}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset>
         <legend className="mb-3 font-medium">Background</legend>
-        <div className="grid grid-cols-3 gap-3">
-          {ARTS.map((art) => (
-            <button key={art.id} type="button" aria-label={art.name} title={art.name} aria-pressed={design.background === art.id} className={`h-14 ${swatch(design.background === art.id)}`} onClick={() => onChange({ background: art.id })}>
-              <Art id={art.id} fit />
+        <div className="grid grid-cols-2 gap-3">
+          {(["dark", "light"] as const).map((theme) => (
+            <button key={theme} type="button" aria-pressed={design.theme === theme} className={`h-14 ${theme === "dark" ? "bg-black text-white" : "bg-white text-black"} ${swatch(design.theme === theme)}`} onClick={() => onChange({ theme })}>
+              {theme === "dark" ? "Black" : "White"}
             </button>
           ))}
-          <button type="button" aria-pressed={design.background === "plain"} className={`h-14 bg-raised ${swatch(design.background === "plain")}`} onClick={() => onChange({ background: "plain" })}>
-            Plain
-          </button>
-          <label className={`grid h-14 place-items-center focus-within:outline-2 ${swatch(custom)}`} style={custom ? { background: design.background } : undefined}>
-            <span className={custom ? "rounded-full bg-surface px-2" : ""}>Colour</span>
-            <input
-              type="color"
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-              value={custom ? design.background : "#2f6bf2"}
-              onChange={(e) => onChange({ background: e.target.value })}
-            />
-          </label>
         </div>
       </fieldset>
 

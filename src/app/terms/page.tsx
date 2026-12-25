@@ -87,6 +87,7 @@ export default function Terms() {
           body: (
             <>
               <p>The free plan includes credits to try One Forms. Paid plans, their prices and what they include are shown on the Plans page before you pay. Prices don&apos;t include taxes unless they say so. Credits have no cash value and can&apos;t be transferred.</p>
+              <p>With a setup request, we do a piece of work for you, such as building a form. Each plan includes a number of them a month, and unused ones don&apos;t carry over. If a request is too big for one, we will tell you before we start.</p>
               <p>We will tell you before a price change affects a plan you are paying for. Nothing here limits any right to a refund that the law gives you.</p>
             </>
           ),

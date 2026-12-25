@@ -1,17 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { embedCode, type EmbedKind } from "@/lib/embed-code";
 import { CopyButton } from "./copy-button";
 
-type Props = { origin: string; slug: string; label: string; live: boolean; codes: { name: string; code: string }[] };
+type Props = { origin: string; slug: string; label: string; live: boolean; codes: { name: string; code: string }[]; /** Shown under the link. */ children: ReactNode };
 
 const KINDS: { kind: EmbedKind; label: string; about: string }[] = [
   { kind: "popup", label: "Popup", about: "A button that opens the form over your page. Style the button however you like." },
   { kind: "inline", label: "Inline", about: "The form sits inside your page and grows with its questions." },
 ];
 
-export function ShareForm({ origin, slug, label, live, codes }: Props) {
+export function ShareForm({ origin, slug, label, live, codes, children }: Props) {
   const [kind, setKind] = useState<EmbedKind>("popup");
   const [ref, setRef] = useState("");
   const link = `${origin}/f/${slug}${ref && `?ref=${ref}`}`;
@@ -45,12 +45,16 @@ export function ShareForm({ origin, slug, label, live, codes }: Props) {
       )}
 
       <section>
-        <h2 className="text-lg font-medium">Link</h2>
+        <h2 className="text-lg font-medium">Link for responders</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 pl-4">
-          <p className="min-w-0 flex-1 basis-48 text-sm break-all">{link}</p>
-          <CopyButton text={link} label="Copy link" />
+          <p className="min-w-0 flex-1 basis-48 truncate text-sm" title={link}>
+          {link.replace(/^https?:\/\//, "")}
+        </p>
+          <CopyButton text={link} label="Copy form link" />
         </div>
       </section>
+
+      {children}
 
       <section>
         <h2 className="text-lg font-medium">Add it to your website</h2>

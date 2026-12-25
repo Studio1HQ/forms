@@ -124,6 +124,56 @@ body {
   select.control option {
     background: var(--raised);
   }
+  /* Browsers that can style the open list draw it like the site. Others, and phones, show their own. */
+  @supports (appearance: base-select) {
+    select.control,
+    select.control::picker(select) {
+      appearance: base-select;
+    }
+    select.control::picker-icon,
+    select.control option::checkmark {
+      display: none;
+    }
+    select.control::picker(select) {
+      max-height: 25rem;
+      margin-block: 0.375rem;
+      padding: 0.375rem;
+      border: 1px solid var(--line);
+      border-radius: 0.875rem;
+      background: var(--surface);
+      box-shadow: 0 16px 40px rgb(0 0 0 / 0.16);
+      color: var(--ink);
+      scrollbar-width: thin;
+    }
+    select.control optgroup {
+      margin-top: 0.375rem;
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--hair);
+      color: var(--dim);
+      font-size: 0.8125rem;
+      font-weight: 400;
+      text-indent: 0.375rem;
+    }
+    select.control option {
+      min-height: 0;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+      background: transparent;
+      color: var(--ink);
+      font-size: 0.9375rem;
+      text-indent: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    select.control option:is(:hover, :focus-visible, :checked) {
+      outline: none;
+      background: var(--raised);
+    }
+    select.control option:disabled {
+      background: transparent;
+      color: var(--dim);
+    }
+  }
 
   .pill {
     display: inline-flex;

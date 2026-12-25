@@ -66,6 +66,8 @@ export const formDocSchema = z.object({
   fields: z.array(fieldSchema).max(80),
   /** Missing on forms that keep the standard look. Read it with designOf. */
   design: designSchema.optional(),
+  /** The button after someone submits. Shown only when the owner's plan has it. */
+  doneLink: z.object({ label: z.string().max(60), url: z.string().max(500) }).optional(),
 });
 
 export type Field = z.infer<typeof fieldSchema>;
@@ -73,6 +75,18 @@ export type FormDoc = z.infer<typeof formDocSchema>;
 export type AnswerValue = string | string[] | boolean;
 export type Answers = Record<string, AnswerValue>;
 export type StoredAnswer = { id: string; label: string; type: FieldType; value: AnswerValue };
+
+/** A web address, with https:// added if it's missing. Returns "" for anything else, such as "javascript:". */
+export function webUrl(input: string): string {
+  const text = input.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url.href : "";
+  } catch {
+    return "";
+  }
+}
 
 /** Accepts "owner/name" or any github.com URL. Returns "" when it isn't a repository. */
 export function parseRepo(input: string): string {
@@ -146,6 +160,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     };
   });
 
+  const link = webUrl(doc.doneLink?.url ?? "");
   return {
     title: doc.title.trim() || "Untitled form",
     intro: doc.intro.trim(),
@@ -155,6 +170,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     successMessage: doc.successMessage.trim(),
     fields,
     ...(doc.design && { design: designOf(doc) }),
+    ...(link && { doneLink: { label: doc.doneLink!.label.trim() || "Continue", url: link } }),
   };
 }
 

@@ -34,13 +34,13 @@ When you are given an existing form, return the whole form with the requested ch
 Suggestions
 Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
 
-const outputSchema = z.object({ form: formDocSchema.omit({ design: true }), suggestions: z.array(z.string().max(120)).max(5) });
+const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true }), suggestions: z.array(z.string().max(120)).max(5) });
 
 export class AiError extends Error {}
 
 export async function writeForm(request: string, current?: FormDoc): Promise<{ doc: FormDoc; suggestions: string[] }> {
   const content = current
-    ? `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined })}\n</form>\n\nChange requested:\n${request}`
+    ? `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined })}\n</form>\n\nChange requested:\n${request}`
     : request;
 
   try {
@@ -64,7 +64,7 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
       throw new AiError("The AI returned an incomplete form. Try again.");
     }
     const { form, suggestions } = response.parsed_output;
-    return { doc: { ...normalizeDoc(form), ...(current?.design && { design: current.design }) }, suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
+    return { doc: { ...normalizeDoc(form), ...(current?.design && { design: current.design }), ...(current?.doneLink && { doneLink: current.doneLink }) }, suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
   } catch (error) {
     if (error instanceof AiError) throw error;
     console.error("Form generation failed:", error);

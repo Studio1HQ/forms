@@ -78,7 +78,11 @@ export default function Privacy() {
                   <td>Your answers, the time you sent them and the referral code you used. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
                 </tr>
                 <tr>
-                  <th scope="row">You send us a request</th>
+                  <th scope="row">You ask Studio1 for something</th>
+                  <td>What you wrote and our reply, shown to our team with your name, email address and plan.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You submit a form or try to log in</th>
                   <td>A one-way coded version of your IP address, sometimes combined with an email address, that counts attempts and stops abuse.</td>
                 </tr>
               </tbody>
@@ -116,7 +120,7 @@ export default function Privacy() {
           title: "Who else handles data",
           body: (
             <>
-              <p>We share data only with the services that run One Forms, and only what each one needs.</p>
+              <p>We share data only with the services that run One Forms, and only what each one needs. The owner of a form can also make other account holders its admins, who can then read and export its responses.</p>
               <table>
                 <thead>
                   <tr>
@@ -190,7 +194,7 @@ export default function Privacy() {
           title: "How we protect it",
           body: (
             <>
-              <p>Connections to the live site and its database are encrypted. Passwords and agent keys are stored only as hashes, login cookies are signed and can&apos;t be read by scripts, and each account can reach only its own forms and responses. Repeated login attempts are blocked for a while.</p>
+              <p>Connections to the live site and its database are encrypted. Passwords and agent keys are stored only as hashes, login cookies are signed and can&apos;t be read by scripts, and each account can reach only its own forms and the responses of forms others have made it an admin of. Repeated login attempts are blocked for a while.</p>
               <p>No system is perfectly secure. If a breach puts your data at risk, we will tell you and the authorities as the law requires. To report a weakness, write to {mail}.</p>
             </>
           ),
