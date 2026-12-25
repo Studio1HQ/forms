@@ -1,4 +1,3 @@
-import { Circle, Image as Picture, Square, SquarePlay, Star } from "lucide-react";
 import { FIELD_LABELS, isGrid, scaleOf, type Field } from "@/lib/form";
 import styles from "./editor.module.css";
 import { SilverIcon } from "./silver";
@@ -16,25 +15,25 @@ export function AnswerGhost({ field }: { field: Field }) {
       <img src={`/api/banners/${field.media}`} alt="" className={`${styles.media} mt-3`} />
     ) : (
       <span className={`${styles.empty} mt-3`}>
-        <SilverIcon Icon={Picture} size={22} />
+        <SilverIcon name="image" size={32} />
       </span>
     );
   }
   if (type === "video") {
     return (
       <span className={`${styles.empty} mt-3 gap-2 px-4 py-6 text-sm`}>
-        <SilverIcon Icon={SquarePlay} size={22} />
+        <SilverIcon name="video" size={32} />
         {field.media}
       </span>
     );
   }
   if (type === "radio" || type === "checkboxes" || type === "select") {
-    const Mark = type === "checkboxes" ? Square : Circle;
+    const mark = type === "checkboxes" ? "checkbox" : "radio";
     return (
       <span className={styles.ghost}>
         {options.slice(0, SHOWN).map((option, i) => (
           <span key={i} className={styles.choice}>
-            {type === "select" ? <span className="tabular-nums">{i + 1}.</span> : <SilverIcon Icon={Mark} size={16} />}
+            {type === "select" ? <span className="tabular-nums">{i + 1}.</span> : <SilverIcon name={mark} size={16} />}
             {option}
           </span>
         ))}
@@ -46,7 +45,7 @@ export function AnswerGhost({ field }: { field: Field }) {
     return (
       <span className={`${styles.ghost} ${styles.numbers}`}>
         {type === "scale" && field.minLabel}
-        {scaleOf(field).values.map((n) => (type === "rating" ? <SilverIcon key={n} Icon={Star} /> : <span key={n}>{n}</span>))}
+        {scaleOf(field).values.map((n) => (type === "rating" ? <SilverIcon key={n} name="star" /> : <span key={n}>{n}</span>))}
         {type === "scale" && field.maxLabel}
       </span>
     );

@@ -61,7 +61,7 @@ input.title:focus {
   white-space: nowrap;
 }
 .tabs a:is(:hover, [aria-current]) svg {
-  stroke: currentColor;
+  filter: brightness(0.62);
 }
 .tabs a:hover,
 .tabs [aria-current] {

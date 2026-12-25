@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Circle, Columns2, Copy, Split, Square, Trash2, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, newField, scaleOf, type Field, type FieldType } from "@/lib/form";
 import { videoPlayer } from "@/lib/video";
@@ -159,13 +158,13 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
       )}
 
       <div className={styles.footer}>
-        <IconButton Icon={ArrowUp} name="Move up" disabled={!onMoveUp} onClick={onMoveUp} />
-        <IconButton Icon={ArrowDown} name="Move down" disabled={!onMoveDown} onClick={onMoveDown} />
+        <IconButton icon="up" name="Move up" disabled={!onMoveUp} onClick={onMoveUp} />
+        <IconButton icon="down" name="Move down" disabled={!onMoveDown} onClick={onMoveDown} />
         <span className="flex-1" />
-        {sources.length > 0 && <IconButton Icon={Split} name="Show only if" aria-pressed={Boolean(source) || asksIf} disabled={Boolean(source)} onClick={() => setAsksIf(!asksIf)} />}
-        {canBeHalf(type) && <IconButton Icon={Columns2} name="Half width" aria-pressed={field.half} onClick={() => set({ half: !field.half })} />}
-        <IconButton Icon={Copy} name="Duplicate" onClick={onDuplicate} />
-        <IconButton Icon={Trash2} name="Delete" onClick={onRemove} />
+        {sources.length > 0 && <IconButton icon="condition" name="Show only if" aria-pressed={Boolean(source) || asksIf} disabled={Boolean(source)} onClick={() => setAsksIf(!asksIf)} />}
+        {canBeHalf(type) && <IconButton icon="half" name="Half width" aria-pressed={field.half} onClick={() => set({ half: !field.half })} />}
+        <IconButton icon="copy" name="Duplicate" onClick={onDuplicate} />
+        <IconButton icon="delete" name="Delete" onClick={onRemove} />
         {question && (
           <label className={styles.required}>
             Required
@@ -187,7 +186,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
       <AnswerGhost field={field} />
       {source && (
         <span className="mt-3 flex items-center gap-2 text-sm text-dim">
-          <SilverIcon Icon={Split} size={16} />
+          <SilverIcon name="condition" size={18} />
           Shown if “{source.label}” is {field.showIfValue}
         </span>
       )}
@@ -235,7 +234,7 @@ type OptionsProps = { name: "Option" | "Row" | "Column"; type?: FieldType; optio
 
 function Options({ name, type, options, onChange }: OptionsProps) {
   const list = useRef<HTMLDivElement>(null);
-  const Mark = type === "radio" ? Circle : type === "checkboxes" ? Square : null;
+  const mark = type === "radio" ? "radio" : type === "checkboxes" ? "checkbox" : null;
 
   function addAt(index: number, values = [""]) {
     onChange([...options.slice(0, index), ...values, ...options.slice(index)]);
@@ -249,7 +248,7 @@ function Options({ name, type, options, onChange }: OptionsProps) {
         {options.map((option, i) => (
           <div key={i} className="flex items-center gap-2.5">
             <span className="grid w-5 flex-none place-items-center text-muted tabular-nums" aria-hidden="true">
-              {Mark ? <SilverIcon Icon={Mark} /> : `${i + 1}.`}
+              {mark ? <SilverIcon name={mark} size={18} /> : `${i + 1}.`}
             </span>
             <input
               className={styles.plain}
@@ -271,7 +270,7 @@ function Options({ name, type, options, onChange }: OptionsProps) {
                 addAt(i + 1, lines);
               }}
             />
-            <IconButton Icon={X} name={`Remove ${name.toLowerCase()} ${i + 1}`} disabled={options.length === 1} onClick={() => onChange(options.filter((_, n) => n !== i))} />
+            <IconButton icon="remove" name={`Remove ${name.toLowerCase()} ${i + 1}`} disabled={options.length === 1} onClick={() => onChange(options.filter((_, n) => n !== i))} />
           </div>
         ))}
       </div>

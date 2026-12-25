@@ -16,7 +16,7 @@
 }
 .tool:is(button, a):hover:not(:disabled) svg,
 .tool:is([aria-current], [aria-pressed="true"]) svg {
-  stroke: var(--ink);
+  filter: brightness(0.62);
 }
 .tool:disabled {
   opacity: 0.4;

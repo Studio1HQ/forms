@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** Solid shapes on a 20 by 20 grid. Lines cut into a shape are white, the colour of the cards. */
 const cut = { fill: "none", stroke: "#fff", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-const SHAPES = {
+export const PLAN_SHAPES = {
   included: (
     <>
       <circle cx="10" cy="10" r="8" />
@@ -84,7 +84,7 @@ const SHAPES = {
   first: <path d="M10.900 2.300a1.250 1.250 0 0 0-1.800 0l-5.750 6c-.750.800-.200 2.100.900 2.100H6.500v6.100c0 .700.550 1.250 1.250 1.250h4.500c.700 0 1.250-.550 1.250-1.250v-6.100h2.250c1.100 0 1.650-1.300.900-2.100l-5.750-6Z" />,
 } satisfies Record<string, ReactNode>;
 
-export type PlanIconName = keyof typeof SHAPES;
+export type PlanIconName = keyof typeof PLAN_SHAPES;
 
 /** The silver every plan icon is filled with. Put it on the page once. */
 export function SilverFill() {
@@ -103,7 +103,7 @@ export function SilverFill() {
 export function PlanIcon({ name }: { name: PlanIconName }) {
   return (
     <svg width="18" height="18" viewBox="0 0 20 20" fill="url(#silver)" aria-hidden="true">
-      {SHAPES[name]}
+      {PLAN_SHAPES[name]}
     </svg>
   );
 }

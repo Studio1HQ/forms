@@ -1,6 +1,5 @@
 "use client";
 
-import { CaseSensitive, CirclePlus, FileInput, Image as Picture, Rows2, SquarePlay, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { api } from "@/lib/client";
@@ -21,6 +20,7 @@ import { FormView } from "./form-view";
 import { IconButton } from "./icon-button";
 import { ImportQuestions } from "./import-questions";
 import { Popup } from "./popup";
+import type { IconName } from "./silver";
 
 type Props = {
   id: string;
@@ -33,13 +33,13 @@ type Props = {
   plan: string;
 };
 
-const ADDERS: { type: FieldType | "import"; name: string; Icon: LucideIcon }[] = [
-  { type: "short_text", name: "Add question", Icon: CirclePlus },
-  { type: "import", name: "Import questions", Icon: FileInput },
-  { type: "text", name: "Add title and description", Icon: CaseSensitive },
-  { type: "image", name: "Add image", Icon: Picture },
-  { type: "video", name: "Add video", Icon: SquarePlay },
-  { type: "section", name: "Add section", Icon: Rows2 },
+const ADDERS: { type: FieldType | "import"; name: string; icon: IconName }[] = [
+  { type: "short_text", name: "Add question", icon: "add" },
+  { type: "import", name: "Import questions", icon: "import" },
+  { type: "text", name: "Add title and description", icon: "text" },
+  { type: "image", name: "Add image", icon: "image" },
+  { type: "video", name: "Add video", icon: "video" },
+  { type: "section", name: "Add section", icon: "section" },
 ];
 
 /** True when only words changed, not which questions there are. */
@@ -221,8 +221,8 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
 
   const adders = (
     <AddBar>
-      {ADDERS.map(({ type, name, Icon }) => (
-        <IconButton key={type} Icon={Icon} name={name} side="left" disabled={asking} onClick={() => (type === "import" ? setImporting(true) : insert([newField(type, newId(type))]))} />
+      {ADDERS.map(({ type, name, icon }) => (
+        <IconButton key={type} icon={icon} name={name} side="left" disabled={asking} onClick={() => (type === "import" ? setImporting(true) : insert([newField(type, newId(type))]))} />
       ))}
     </AddBar>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-import { ImageUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { uploadPicture } from "@/lib/picture";
+import { SilverIcon } from "./silver";
 
 type Props = { formId: string; label: string; name: string; shape?: number; onUpload: (id: string) => void };
 
@@ -23,7 +23,7 @@ export function PictureButton({ formId, label, name, shape, onUpload }: Props) {
   return (
     <>
       <button type="button" className="pill" disabled={uploading} onClick={() => input.current?.click()}>
-        <ImageUp size={16} className="flex-none" aria-hidden="true" />
+        <SilverIcon name="image" size={18} />
         {uploading ? "Uploading…" : label}
       </button>
       <input
