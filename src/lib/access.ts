@@ -8,7 +8,7 @@ import { isMember } from "./members";
 export const MEMBERS_ONLY = process.env.OPEN_SIGNUP !== "true";
 
 /** Where people without an account go. */
-export const JOIN = MEMBERS_ONLY ? { path: "/request", label: "Request access" } : { path: "/signup", label: "Sign up" };
+export const JOIN = MEMBERS_ONLY ? { path: "/request", label: "Register interest" } : { path: "/signup", label: "Sign up" };
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const t = schema.accessRequests;

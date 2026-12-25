@@ -23,7 +23,7 @@ export default async function Requests() {
         <h1>Access requests</h1>
         <RequestList
           origin={await siteOrigin()}
-          initial={rows.map(({ id, name, email, company, purpose, inviteHash, createdAt }) => ({ id, name, email, company, purpose, invited: Boolean(inviteHash), asked: day.format(createdAt) }))}
+          initial={rows.map(({ inviteHash, createdAt, ...request }) => ({ ...request, invited: Boolean(inviteHash), asked: day.format(createdAt) }))}
         />
       </div>
     </DashboardFrame>

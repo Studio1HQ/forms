@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/client";
 import { CopyButton } from "./copy-button";
 
-type Request = { id: string; name: string; email: string; company: string; purpose: string; invited: boolean; asked: string };
+type Request = { id: string; name: string; email: string; company: string; companySize: string; jobTitle: string; focus: string; purpose: string; invited: boolean; asked: string };
 
 /** People who asked for an account. Inviting someone makes a link to send them. */
 export function RequestList({ origin, initial }: { origin: string; initial: Request[] }) {
@@ -44,7 +44,8 @@ export function RequestList({ origin, initial }: { origin: string; initial: Requ
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
                 <p className="font-medium">{r.name}</p>
-                <p className="text-dim">{[r.email, r.company, r.asked].filter(Boolean).join(" · ")}</p>
+                <p className="text-dim">{[r.email, r.asked].join(" · ")}</p>
+                <p className="text-dim">{[r.jobTitle, r.company, r.companySize && `${r.companySize} people`, r.focus].filter(Boolean).join(" · ")}</p>
                 {r.purpose && <p className="mt-2 whitespace-pre-line">{r.purpose}</p>}
               </div>
               <div className="flex flex-wrap gap-2">

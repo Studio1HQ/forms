@@ -17,8 +17,8 @@
   /* On pages longer than the screen, stay behind the first screen. */
   top: min(50%, 50vh);
   left: 51%;
-  width: max(108vw, 165vh);
-  height: max(74vw, 128vh);
+  width: var(--glow-width, max(108vw, 165vh));
+  height: var(--glow-height, max(74vw, 128vh));
   transform: translate(-50%, -50%) rotate(-18deg);
   background:
     radial-gradient(ellipse 15% 19% at 37% 27%, #fbf58c 0%, rgb(251 245 140 / 0.75) 35%, transparent 100%),
@@ -297,6 +297,21 @@
 .social button:hover:not(:disabled) {
   background: #e4e4e6;
 }
+.or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+  color: #b9b4bc;
+  font-size: 0.8125rem;
+}
+.or::before,
+.or::after {
+  flex: 1;
+  height: 1px;
+  background: rgb(255 255 255 / 0.16);
+  content: "";
+}
 .card form {
   display: grid;
   gap: 1rem;
@@ -378,6 +393,9 @@
   }
   .social {
     margin-bottom: 0.75rem;
+  }
+  .or {
+    margin-bottom: 0.5rem;
   }
   .social button {
     height: 2.375rem;

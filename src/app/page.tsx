@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GlowPanel } from "@/components/glow-panel";
+import { Maker } from "@/components/maker";
 import styles from "@/components/glow.module.css";
 import { Header } from "@/components/header";
 import { PromptBox } from "@/components/prompt-box";
@@ -44,15 +45,7 @@ export default async function Home() {
           <PromptBox signedIn={false} />
         </div>
       </main>
-      <footer className={styles.footer}>
-        <a href="https://www.studio1hq.com" className={styles.maker}>
-          A product by
-          <picture>
-            <source srcSet="/studio1-orange.svg" media="(max-aspect-ratio: 1/1)" />
-            <img src="/studio1-orange-on-dark.svg" alt="Studio1" width={92} height={22} />
-          </picture>
-        </a>
-      </footer>
+      <Maker />
       <script
         {...jsonLd({
           "@graph": [

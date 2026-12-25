@@ -1,0 +1,243 @@
+/* Register interest: the art on the left, a line, and the form on plain paper on the right. */
+.split {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  background: #faf9f7;
+  color: #0b0b0b;
+}
+.art {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100dvh;
+}
+.art > div {
+  /* Sized to this half, so the corners stay dark behind the credit. */
+  --glow-width: 150%;
+  --glow-height: 88%;
+}
+.logo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  padding: 4rem clamp(1.5rem, 4vw, 4rem) 0;
+  color: #0b0b0b;
+}
+.logo svg {
+  width: min(100%, 19rem);
+  height: auto;
+}
+.art footer {
+  justify-content: flex-start;
+  padding-inline: clamp(1.5rem, 4vw, 4rem);
+}
+.art footer a {
+  color: #f4f1ea;
+}
+
+.side {
+  display: grid;
+  place-items: center;
+  margin-block: 0.5rem;
+  padding: 2rem clamp(1.25rem, 4vw, 4rem);
+  border-left: 1px solid #d5d1ca;
+}
+.sheet {
+  width: 100%;
+  max-width: 35rem;
+}
+.sheet h1 {
+  font-size: clamp(2rem, 3vw, 2.75rem);
+  font-weight: 580;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.note {
+  margin-top: 0.75rem;
+  color: #5d5954;
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+.sheet form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.125rem 1rem;
+  margin-top: 1.75rem;
+}
+.sheet form > :is(.wide, p, button, small) {
+  grid-column: 1 / -1;
+}
+.sheet label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+}
+.sheet label b {
+  font-weight: 500;
+}
+.sheet label i {
+  color: #5d5954;
+  font-style: normal;
+}
+.sheet label span,
+.sheet p[role="alert"] {
+  color: #b3261e;
+  font-size: 0.875rem;
+}
+.sheet p[role="alert"]:empty {
+  display: none;
+}
+.sheet :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid #8d8880;
+  border-radius: 0;
+  background-color: transparent;
+  color: inherit;
+  font-size: 1rem;
+  transition: border-color 120ms;
+}
+.sheet :is(input, select, textarea):hover {
+  border-color: #0b0b0b;
+}
+.sheet :is(input, select, textarea):focus {
+  border-color: #0b0b0b;
+  outline: 1px solid #0b0b0b;
+  outline-offset: 0;
+}
+.sheet [aria-invalid="true"] {
+  border-color: #b3261e;
+}
+.sheet textarea {
+  height: auto;
+  padding-block: 0.625rem;
+  resize: none;
+}
+.sheet select {
+  padding-right: 2.25rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%230b0b0b' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.500 3.500-3.500'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+/* Browsers that can style the open list draw it like the field. */
+@supports (appearance: base-select) {
+  .sheet select,
+  .sheet select::picker(select) {
+    appearance: base-select;
+  }
+  .sheet select {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .sheet select::picker-icon,
+  .sheet option::checkmark {
+    display: none;
+  }
+  .sheet select::picker(select) {
+    padding: 0;
+    border: 1px solid #0b0b0b;
+    border-radius: 0;
+    background: #faf9f7;
+    color: #0b0b0b;
+  }
+  .sheet option {
+    padding: 0.4375rem 0.75rem;
+  }
+  .sheet option:is(:hover, :focus-visible, :checked) {
+    outline: none;
+    background: #ebe8e2;
+  }
+  .sheet option:disabled {
+    color: #6d6963;
+  }
+}
+.sheet form > button {
+  height: 2.875rem;
+  border-radius: 999px;
+  background: #0b0b0b;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.sheet form > button:hover:not(:disabled) {
+  background: #33302d;
+}
+.sheet small {
+  color: #5d5954;
+  font-size: 0.8125rem;
+}
+
+/* Laptops with little height. */
+@media (max-height: 800px) and (min-width: 56rem) {
+  .side {
+    padding-block: 0.75rem;
+  }
+  .sheet h1 {
+    font-size: 1.875rem;
+  }
+  .note {
+    margin-top: 0.375rem;
+  }
+  .sheet form {
+    gap: 0.625rem 1rem;
+    margin-top: 1rem;
+  }
+  .sheet label {
+    margin-bottom: 0.25rem;
+  }
+  .sheet :is(input, select, form > button) {
+    height: 2.375rem;
+  }
+  .sheet textarea {
+    height: 3.75rem;
+  }
+}
+
+/* Phones and tablets: the art sits above the form. */
+@media (max-width: 55.99rem) {
+  .split {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .art {
+    position: static;
+    height: 13rem;
+  }
+  .art > div {
+    --glow-width: 150%;
+    --glow-height: 190%;
+  }
+  .logo {
+    padding-top: 1.25rem;
+  }
+  .logo svg {
+    width: 9.5rem;
+  }
+  .art footer {
+    padding-bottom: 0.75rem;
+  }
+  .art footer a {
+    color: #0b0b0b;
+  }
+  .side {
+    place-items: start center;
+    margin: 0 0.5rem;
+    padding: 1.75rem 0.75rem 2rem;
+    border-top: 1px solid #d5d1ca;
+    border-left: 0;
+  }
+}
+@media (max-width: 26rem) {
+  .sheet form {
+    column-gap: 0.75rem;
+  }
+}

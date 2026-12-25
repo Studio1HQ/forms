@@ -107,6 +107,9 @@ export const accessRequests = pgTable("access_requests", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   company: text("company").notNull(),
+  focus: text("focus").notNull().default(""),
+  companySize: text("company_size").notNull().default(""),
+  jobTitle: text("job_title").notNull().default(""),
   purpose: text("purpose").notNull(),
   /** Set once a member has invited them. */
   inviteHash: text("invite_hash"),

@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       403,
       invite
         ? "This invitation is for another email. Use the one you were invited with."
-        : "Sign-up is open to Studio1 members and invited people for now. Use your invitation link, or choose Request access on the home page.",
+        : "Sign-up is open to Studio1 members and invited people for now. Use your invitation link, or choose Register interest on the home page.",
     );
   }
   const [user] = await db

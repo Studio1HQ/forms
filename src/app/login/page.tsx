@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Log in", alternates: { canonical: "/
 const PROBLEMS: Record<string, string> = {
   social: "That sign-in didn't finish. Try again.",
   unavailable: "We couldn't log you in just now. Nothing was lost. Try again in a moment.",
-  invite: "One Forms is open to Studio1 members for now. To ask for an invitation, choose Request access on the home page.",
+  invite: "One Forms is open to Studio1 members for now. To ask for an invitation, choose Register interest on the home page.",
   unverified: "Verify your email with Google or GitHub first, then try again.",
 };
 

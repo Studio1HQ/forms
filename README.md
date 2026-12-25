@@ -58,7 +58,7 @@ Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that
 
 ## Who can get in
 
-Only Studio1 members and people they invite can create an account. Everyone else sees "Request access". Members find the requests under Settings, and send each person a sign-up link that works only with their email. `.env.example` explains `TEAM_CODE`, the members' own link, and `OPEN_SIGNUP`, which opens the site to everyone.
+Only Studio1 members and people they invite can create an account. Everyone else sees "Register interest". Members find the requests under Settings, and send each person a sign-up link that works only with their email. `.env.example` explains `TEAM_CODE`, the members' own link, and `OPEN_SIGNUP`, which opens the site to everyone.
 
 While developing, anything typed on the login screen gets in.
 
