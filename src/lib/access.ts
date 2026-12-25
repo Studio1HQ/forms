@@ -14,6 +14,13 @@ export const NOT_A_MEMBER = `Use your @${MEMBER_DOMAIN} email`;
 
 export const mayEnter = (email: string) => !MEMBERS_ONLY || isMember(email);
 
+/**
+ * Whether this person is on Studio1's team, and so sees what customers asked for. A Studio1 address alone isn't enough:
+ * once sign-up is open, anyone can type one. Then the address must be confirmed, or come from Google or GitHub.
+ * While only members can enter, the team's sign-up link has already vouched for them.
+ */
+export const isTeam = (user: { email: string; emailVerified: boolean }) => isMember(user.email) && (MEMBERS_ONLY || user.emailVerified);
+
 const hash = (text: string) => createHash("sha256").update(text).digest();
 
 /**

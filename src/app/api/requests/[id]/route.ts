@@ -6,7 +6,7 @@ import { emailLater } from "@/lib/email";
 import { requestUpdated } from "@/lib/email-templates";
 import { isUuid } from "@/lib/forms";
 import { fail, isSameOrigin, readJson } from "@/lib/http";
-import { isMember } from "@/lib/members";
+import { isTeam } from "@/lib/access";
 import { siteOrigin } from "@/lib/origin";
 import { kindLabel, STATUSES } from "@/lib/requests";
 
@@ -18,7 +18,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const user = await getUser();
   if (!user) return fail(401, "Your session has ended. Log in again.");
   const { id } = await params;
-  if (!isMember(user.email) || !isUuid(id)) return fail(404, "This request doesn't exist.");
+  if (!isTeam(user) || !isUuid(id)) return fail(404, "This request doesn't exist.");
   const parsed = body.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "Use at most 4,000 characters.");
   const t = schema.requests;

@@ -8,7 +8,7 @@ import { RequestList } from "@/components/request-list";
 import { SetupRequest } from "@/components/setup-request";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
-import { isMember } from "@/lib/members";
+import { isTeam } from "@/lib/access";
 import { planOf } from "@/lib/plans";
 import { FIRST_WITH_SETUP, REQUEST_KINDS, SETUP_IDS, STATUSES, byUrgency, kindLabel, monthStart, type RequestKind } from "@/lib/requests";
 
@@ -78,7 +78,7 @@ const VIEWS = { mine: "Mine", customers: "Customers", access: "Access" } as cons
 /** Studio1 members also see what customers asked for and who wants an account. */
 export default async function Requests({ searchParams }: PageProps<"/settings/requests">) {
   const user = await requireUser();
-  const member = isMember(user.email);
+  const member = isTeam(user);
   const { view: wanted, kind } = await searchParams;
   const view = member && (wanted === "customers" || wanted === "access") ? wanted : "mine";
   return (
