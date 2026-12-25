@@ -20,6 +20,8 @@ const policy = (frameAncestors: string) =>
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Cloudflare keeps .next/cache between builds, and a deploy came out with old pages. Every build starts fresh.
+  experimental: { turbopackFileSystemCacheForBuild: false },
   async headers() {
     return [
       {
