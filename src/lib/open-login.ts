@@ -1,23 +1,30 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@/db";
-import { hashPassword, startSession } from "./auth";
+import { APIError, createAuthEndpoint } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
+import type { BetterAuthPlugin } from "better-auth";
+import { z } from "zod";
+import { NOT_A_MEMBER, mayEnter } from "./access";
 
-/** While developing, anything typed on the login screen gets in. Never true in a production build. */
-export const OPEN_LOGIN = process.env.NODE_ENV === "development";
+export const OPEN_LOGIN_PATH = "/open-login";
 
-/** Logs in to the account with this email, whatever the password, and creates it if needed. */
-export async function openLogin(input: unknown) {
-  const typed = (input ?? {}) as Record<string, unknown>;
-  const text = (key: string) => String(typed[key] ?? "").trim().slice(0, 200);
-  const email = text("email").toLowerCase() || "guest";
-  const db = await getDb();
-  const t = schema.users;
-  await db
-    .insert(t)
-    .values({ name: text("name") || email.split("@")[0] || "Guest", email, passwordHash: await hashPassword(text("password")) })
-    .onConflictDoNothing();
-  const [user] = await db.select({ id: t.id }).from(t).where(eq(t.email, email));
-  await startSession(user.id);
-  return Response.json({ ok: true });
-}
+/** While developing, any password gets in with an email that may enter. lib/auth.ts leaves this out of production builds. */
+export const openLogin = {
+  id: "open-login",
+  endpoints: {
+    openLogin: createAuthEndpoint(OPEN_LOGIN_PATH, { method: "POST", body: z.record(z.string(), z.unknown()) }, async (ctx) => {
+      const text = (key: string) => String(ctx.body[key] ?? "").trim().slice(0, 200);
+      const email = text("email").toLowerCase() || "guest";
+      if (!mayEnter(email)) throw new APIError("FORBIDDEN", { message: NOT_A_MEMBER, fields: { email: NOT_A_MEMBER } });
+      const db = ctx.context.internalAdapter;
+      let user = (await db.findUserByEmail(email))?.user;
+      if (!user) {
+        user = await db.createUser({ name: text("name") || email.split("@")[0] || "Guest", email, emailVerified: false }, { method: "open-login" });
+        const password = await ctx.context.password.hash(text("password"));
+        await db.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password });
+      }
+      const session = await db.createSession(user.id);
+      await setSessionCookie(ctx, { session, user });
+      return ctx.json({ ok: true });
+    }),
+  },
+} satisfies BetterAuthPlugin;

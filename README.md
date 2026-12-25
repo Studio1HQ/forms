@@ -1,3 +1,5 @@
+![One Forms: describe a form, get one you can share. A product by Studio1.](docs/banner.jpg)
+
 # One Forms
 
 Describe a form in a prompt, edit it, share the link and collect validated responses in Postgres.
@@ -58,9 +60,17 @@ Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that
 
 ## Who can get in
 
-Only Studio1 members and people they invite can create an account. Everyone else sees "Register interest". Members find the requests under Settings, and send each person a sign-up link that works only with their email. `.env.example` explains `TEAM_CODE`, the members' own link, and `OPEN_SIGNUP`, which opens the site to everyone.
+Only people with an `@studio1hq.com` email can sign up and log in. Everyone else sees "Register interest", and members read those requests under Settings.
 
-While developing, anything typed on the login screen gets in.
+Google and GitHub check that the email is really theirs. A password can't show that, so signing up with one also needs the team's link, `/signup?invite=<TEAM_CODE>`. Set `OPEN_SIGNUP=true` to open the site to everyone.
+
+While developing, any password gets in with an `@studio1hq.com` email.
+
+## Accounts
+
+[Better Auth](https://better-auth.com) handles accounts, on the same Drizzle connection and Postgres database as everything else. The setup is in `src/lib/auth.ts`, and its tables are `users`, `sessions`, `accounts` and `verifications`. Set `APP_SECRET` in production: it signs the login cookies, and changing it logs everyone out.
+
+There is no password reset by email yet, because no email service is connected.
 
 ## Google and GitHub sign-in
 

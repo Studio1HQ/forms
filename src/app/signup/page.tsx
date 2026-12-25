@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth-screen";
+import { EMAIL_EXAMPLE } from "@/lib/access";
 import { getUser } from "@/lib/auth";
 import { nextPath } from "@/lib/next-path";
-import { shownProviders } from "@/lib/social-login";
+import { shownProviders } from "@/lib/providers";
 
 export const metadata: Metadata = {
   title: "Sign up",
@@ -17,5 +18,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const { next: wanted, invite } = await searchParams;
   const next = wanted === "mcp" ? "mcp" : undefined;
   if (await getUser()) redirect(nextPath(next));
-  return <AuthScreen initialMode="signup" next={next} invite={typeof invite === "string" ? invite : undefined} providers={shownProviders()} />;
+  return <AuthScreen initialMode="signup" next={next} invite={typeof invite === "string" ? invite : undefined} providers={shownProviders()} emailExample={EMAIL_EXAMPLE} />;
 }

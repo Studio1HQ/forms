@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "@/lib/client";
 import { toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
+import { useSubmitType } from "@/lib/use-ready";
 import { tellHost } from "./embed-bridge";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export function FormView({ doc, slug, embed = false, github: known = { signIn: false, login: null }, notice, referral = "", headingLevel: Title = "h1" }: Props) {
+  const submitType = useSubmitType();
   const [github, setGithub] = useState(known);
   const [answers, setAnswers] = useState<Answers>(() => {
     const field = referral && doc.fields.find((f) => f.type === "referral_code");
@@ -216,7 +218,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
               Back
             </button>
           )}
-          <button className={`pill ${styles.primary}`} disabled={sending}>
+          <button type={submitType} className={`pill ${styles.primary}`} disabled={sending}>
             {sending ? "Sending…" : last ? doc.submitLabel : "Next"}
           </button>
         </div>

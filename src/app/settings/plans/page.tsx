@@ -4,13 +4,14 @@ import { PlanPicker } from "@/components/plan-picker";
 import { requireUser } from "@/lib/auth";
 import { getCurrency } from "@/lib/currency";
 import { CURRENCIES, PLANS, type Currency, type Period } from "@/lib/plans";
+import { CONTACT } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Plans" };
 
 /** The payment link from PAY_STARTER_MONTHLY_INR and so on. Without one, an email to Studio1. */
 const link = (id: string, name: string, period: Period, currency: Currency) =>
   process.env[`PAY_${id}_${period}_${currency}`.toUpperCase()] ||
-  `mailto:contact@studio1hq.com?subject=${encodeURIComponent(`One Forms ${name} plan, paid ${period} in ${currency}`)}`;
+  `mailto:${CONTACT}?subject=${encodeURIComponent(`One Forms ${name} plan, paid ${period} in ${currency}`)}`;
 
 export default async function Plans() {
   const user = await requireUser();

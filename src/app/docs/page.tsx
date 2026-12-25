@@ -1,0 +1,140 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { DocPage } from "@/components/doc-page";
+import { JOIN } from "@/lib/access";
+import { AGENTS } from "@/lib/agents";
+import { FAQ, jsonLd, siteUrl } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Docs",
+  description: "How to make a form with AI, check GitHub stars, track referral codes, embed forms, export responses and connect a coding agent over MCP.",
+  alternates: { canonical: "/docs" },
+};
+
+// Read APP_URL when the site runs, not when it is built.
+export const dynamic = "force-dynamic";
+
+export default function Docs() {
+  const claude = AGENTS.find((agent) => agent.id === "claude-code")!;
+  return (
+    <>
+      <DocPage
+        title="Docs"
+        intro="Everything One Forms can do, from your first form to connecting a coding agent."
+        sections={[
+          {
+            id: "start",
+            title: "Make your first form",
+            body: (
+              <>
+                <ol>
+                  <li>Log in. If you don&apos;t have an account, choose <Link href={JOIN.path}>{JOIN.label}</Link>.</li>
+                  <li>On the dashboard, describe the form in one or two sentences and press Enter. You can also start from a template or a blank form.</li>
+                  <li>Check the draft. Click any text to change it, or tell the AI what to change.</li>
+                  <li>Publish the form, then copy its link from the Share page.</li>
+                </ol>
+                <p>Edits save by themselves, also while a form is live. Each AI request uses one credit. Editing by hand is free.</p>
+              </>
+            ),
+          },
+          {
+            id: "questions",
+            title: "Question types",
+            body: (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>What it accepts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Short and long answer</th><td>Free text, on one line or several.</td></tr>
+                  <tr><th scope="row">Email, phone, link, number, date</th><td>Checked for the right format before a response is accepted.</td></tr>
+                  <tr><th scope="row">Dropdown, single choice, multiple choice</th><td>Only the options you list.</td></tr>
+                  <tr><th scope="row">Agreement</th><td>A tick box, for example for your rules or privacy notice.</td></tr>
+                  <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository.</td></tr>
+                  <tr><th scope="row">Referral code</th><td>A code you created for a community or partner.</td></tr>
+                </tbody>
+              </table>
+            ),
+          },
+          {
+            id: "sections",
+            title: "Sections and conditions",
+            body: <p>A section starts a new step in the form. Give a section or question a condition to show it only after a certain answer, such as team questions for people who chose “I have a team”. Hidden questions are never required.</p>,
+          },
+          {
+            id: "design",
+            title: "Design",
+            body: <p>Open Design in the editor to choose a light or dark theme, a background and a banner. You can upload your own picture as the banner.</p>,
+          },
+          {
+            id: "stars",
+            title: "GitHub star checks",
+            body: <p>Add the question and enter the repository as owner/name. One Forms looks up the person&apos;s public stars and accepts one response per GitHub account. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
+          },
+          {
+            id: "referrals",
+            title: "Referral codes",
+            body: <p>On a form&apos;s Referrals page, create a code for each community. Share its link, which ends in <code>?ref=CODE</code>, or give out the code to type in. A typed code wins over the link. Pausing a code stops new registrations from counting, and past ones keep their source.</p>,
+          },
+          {
+            id: "embed",
+            title: "Put a form on your website",
+            body: (
+              <>
+                <p>Copy the code from the Share page. This button opens the form over your page:</p>
+                <pre>
+                  <code>{`<button type="button" data-one-form="YOUR_FORM">Register</button>\n<script src="${siteUrl}/embed.js" async></script>`}</code>
+                </pre>
+                <p>To show the form inside the page, replace the button with this:</p>
+                <pre>
+                  <code>{`<div data-one-form-inline="YOUR_FORM"></div>`}</code>
+                </pre>
+              </>
+            ),
+          },
+          {
+            id: "responses",
+            title: "Responses",
+            body: <p>The Responses page shows a summary with charts, a table of every response and a CSV export with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
+          },
+          {
+            id: "mcp",
+            title: "Connect a coding agent (MCP)",
+            body: (
+              <>
+                <p>
+                  One Forms works with {new Intl.ListFormat("en").format(AGENTS.map((agent) => agent.name))}. Open <Link href="/mcp">MCP</Link>, create a key and copy the setup for your agent. For {claude.name}, it looks like this:
+                </p>
+                <pre>
+                  <code>{claude.setup(`${siteUrl}/api/mcp`, "YOUR_KEY")}</code>
+                </pre>
+                <p>Then ask your agent for a form. It can create, list, read, change and publish your forms, and create referral codes. It can&apos;t read responses. Delete a key on the same page to cut off an agent.</p>
+              </>
+            ),
+          },
+          {
+            id: "questions-answers",
+            title: "Common questions",
+            body: FAQ.map(({ q, a }) => (
+              <div key={q}>
+                <p>
+                  <b>{q}</b>
+                </p>
+                <p style={{ marginTop: "0.25rem" }}>{a}</p>
+              </div>
+            )),
+          },
+        ]}
+      />
+      <script
+        {...jsonLd({
+          "@type": "FAQPage",
+          mainEntity: FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+        })}
+      />
+    </>
+  );
+}

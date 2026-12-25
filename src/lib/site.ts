@@ -3,13 +3,15 @@ import { AGENTS } from "./agents";
 /** Public address, for canonical links, the sitemap and link previews. */
 export const siteUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 
+export const CONTACT = "contact@studio1hq.com";
+
 export const TITLE = "One Forms: AI form maker for hackathons and events";
 export const DESCRIPTION =
   "Describe the form you need and get one you can edit, share and collect responses with. Has sections, GitHub star checks and referral codes. By Studio1.";
 
 const agents = new Intl.ListFormat("en").format(AGENTS.map((agent) => agent.name));
 
-/** Used by the help page, its structured data and llms.txt, so all three always say the same. */
+/** Used by the docs, its structured data and llms.txt, so all three always say the same. */
 export const FAQ = [
   {
     q: "What is One Forms?",

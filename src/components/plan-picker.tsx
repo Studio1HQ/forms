@@ -1,9 +1,9 @@
 "use client";
 
-import { Bot, ChartColumn, CircleCheck, Coins, LayoutList, Megaphone, Palette, Share2, Sparkles, Star, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { CURRENCIES, FREE_FEATURES, PLANS, money, yearly, type Currency, type Period, type Plan } from "@/lib/plans";
+import { PlanIcon, SilverFill, type PlanIconName } from "./plan-icons";
 import styles from "./dashboard.module.css";
 
 const LABELS: Record<Currency, string> = { INR: "₹ INR", USD: "$ USD" };
@@ -12,19 +12,10 @@ function remember(currency: Currency) {
   document.cookie = `currency=${currency}; path=/; max-age=31536000; samesite=lax`;
 }
 
-const ICONS: Record<(typeof FREE_FEATURES)[number]["icon"], LucideIcon> = {
-  sections: LayoutList,
-  design: Palette,
-  charts: ChartColumn,
-  star: Star,
-  referrals: Share2,
-  agent: Bot,
-};
-
-function Feature({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+function Feature({ icon, children }: { icon: PlanIconName; children: ReactNode }) {
   return (
     <li>
-      <Icon size={17} aria-hidden="true" />
+      <PlanIcon name={icon} />
       <span>{children}</span>
     </li>
   );
@@ -46,6 +37,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
 
   return (
     <div className={styles.plans}>
+      <SilverFill />
       <div className={styles.plansTop}>
         <h1>Plans starting at {money(PLANS[1].price[currency], currency)}</h1>
         <div className={styles.switches}>
@@ -98,17 +90,18 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
               </a>
             )}
             <ul>
-              {i > 0 && <Feature icon={CircleCheck}>Everything in {PLANS[i - 1].name}</Feature>}
-              <Feature icon={Sparkles}>{i > 0 ? `${plan.credits.toLocaleString("en")} AI credits a month` : `${plan.credits} AI credits to start, once`}</Feature>
+              {i > 0 && <Feature icon="included">Everything in {PLANS[i - 1].name}</Feature>}
+              <Feature icon="credits">{i > 0 ? `${plan.credits.toLocaleString("en")} AI credits a month` : `${plan.credits} AI credits to start, once`}</Feature>
               {i > 0 && (
-                <Feature icon={Coins}>{money(price(plan) / (plan.credits * (period === "yearly" ? 12 : 1)), currency, 2)} for each credit</Feature>
+                <Feature icon="price">{money(price(plan) / (plan.credits * (period === "yearly" ? 12 : 1)), currency, 2)} for each credit</Feature>
               )}
-              <Feature icon={Megaphone}>
-                Blast: {plan.blast.toLocaleString("en")} emails a month <span className={styles.tag}>Coming soon</span>
+              <Feature icon="blast">
+                {plan.blast.toLocaleString("en")} blast emails
+                <span className={styles.tag}>Soon</span>
               </Feature>
               {i === 0 &&
                 FREE_FEATURES.map(({ icon, text }) => (
-                  <Feature key={icon} icon={ICONS[icon]}>
+                  <Feature key={icon} icon={icon}>
                     {text}
                   </Feature>
                 ))}
@@ -116,7 +109,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
           </li>
         ))}
       </ul>
-      <p>Each time AI writes or changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits.</p>
+      <p>Each time AI writes or changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon.</p>
     </div>
   );
 }

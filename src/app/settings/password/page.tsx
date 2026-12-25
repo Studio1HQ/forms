@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "@/db";
 import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { PasswordForm } from "@/components/settings-forms";
-import { requireUser } from "@/lib/auth";
+import { hasPassword as findPassword, requireUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Password" };
 
 export default async function Password() {
   const user = await requireUser();
-  const [row] = await (await getDb()).select({ hash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, user.id));
-  const hasPassword = Boolean(row?.hash);
+  const hasPassword = await findPassword(user.id);
   return (
     <DashboardFrame user={user} flush>
       <div className={styles.settings}>

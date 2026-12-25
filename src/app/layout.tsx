@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { geist, headline } from "@/lib/fonts";
+import { text, headline } from "@/lib/fonts";
 import { DESCRIPTION, siteUrl, TITLE } from "@/lib/site";
 import "./globals.css";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // Browser extensions add attributes to <html> before React loads, which would log a warning.
-    <html lang="en" className={`${geist.variable} ${headline.variable} antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${text.variable} ${headline.variable} antialiased`} suppressHydrationWarning>
       <body className="flex min-h-dvh flex-col">{children}</body>
     </html>
   );

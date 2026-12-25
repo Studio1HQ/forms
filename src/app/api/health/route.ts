@@ -1,5 +1,5 @@
 import { getDb, schema } from "@/db";
-import { isReady } from "@/lib/social-login";
+import { isReady } from "@/lib/providers";
 
 export const dynamic = "force-dynamic";
 
@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let database = "ok";
   try {
-    // Reads every column of the newest table change, so a missing migration shows up too.
-    await (await getDb()).select().from(schema.users).limit(1);
+    // Reads every column the newest changes touch, so a missing migration shows up too.
+    const db = await getDb();
+    await Promise.all([db.select().from(schema.users).limit(1), db.select().from(schema.sessions).limit(1)]);
   } catch (error) {
     console.error("Health check failed:", error);
     const code = (error as { cause?: { code?: string } }).cause?.code;

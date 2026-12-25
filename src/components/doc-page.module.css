@@ -1,0 +1,140 @@
+.page {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 14rem minmax(0, 44rem);
+  justify-content: center;
+  gap: 5rem;
+  width: 100%;
+  padding: 4rem 1.25rem 6rem;
+}
+.contents {
+  position: sticky;
+  top: 2rem;
+  align-self: start;
+  max-height: calc(100dvh - 4rem);
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 0.875rem;
+}
+.contents a {
+  display: block;
+  padding: 0.3125rem 0;
+  color: var(--dim);
+  transition: color 120ms;
+}
+.contents a:hover {
+  color: var(--ink);
+}
+.body h1 {
+  padding-bottom: 0.15em;
+  background: linear-gradient(180deg, #8f8c93 0%, #d9d6dc 45%, #fff 100%);
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+}
+.updated {
+  margin-top: 0.5rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.intro {
+  margin-top: 1.25rem;
+  font-size: 1.125rem;
+}
+.body section {
+  margin-top: 3rem;
+  scroll-margin-top: 2rem;
+}
+.body h2 {
+  font-family: var(--font-headline);
+  font-size: 1.5rem;
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.body section :is(p, ul, ol, table, pre) {
+  margin-top: 0.875rem;
+}
+.body section :is(p, li, td) {
+  color: #c9c6cc;
+}
+.body section :is(strong, b, th) {
+  color: var(--ink);
+  font-weight: 500;
+}
+.body section a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.body :is(ul, ol) {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+.body ol {
+  list-style: decimal;
+}
+.body li::marker {
+  color: var(--muted);
+}
+.body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.body :is(th, td) {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+}
+.body th:first-child {
+  width: 32%;
+}
+.body pre {
+  padding: 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--hair);
+  border-radius: 0.75rem;
+  background: #0c0b0d;
+  font-size: 0.8125rem;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1.25rem clamp(1rem, 3vw, 2rem);
+  border-top: 1px solid var(--hair);
+}
+@media (max-width: 60rem) {
+  .page {
+    grid-template-columns: minmax(0, 44rem);
+    gap: 2.5rem;
+    padding-top: 2.5rem;
+  }
+  .contents {
+    display: none;
+  }
+}
+@media (max-width: 34rem) {
+  .body :is(table, tbody, tr, th, td) {
+    display: block;
+    width: 100%;
+  }
+  .body thead {
+    display: none;
+  }
+  .body th {
+    padding: 0.875rem 0 0.125rem;
+    border: 0;
+  }
+  .body th:first-child {
+    width: 100%;
+  }
+  .body td {
+    padding: 0 0 0.875rem;
+  }
+}

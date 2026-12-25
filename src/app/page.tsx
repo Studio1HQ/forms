@@ -24,7 +24,7 @@ export default async function Home() {
         <Link href="/login?next=mcp" className={styles.announce}>
           <span className={styles.mcp}>
             <Image src="/agents/mcp.svg" alt="" width={16} height={16} unoptimized />
-            Try MCP
+            <span className={styles.shimmer}>Try MCP</span>
           </span>
           <span className={styles.logos}>
             {AGENTS.map((agent) => (

@@ -1,10 +1,10 @@
-/* Register interest: the art on the left, a line, and the form on plain paper on the right. */
+/* Register interest: the art on the left and the form on black on the right. */
 .split {
   display: grid;
   flex: 1;
   grid-template-columns: 1fr 1fr;
-  background: #faf9f7;
-  color: #0b0b0b;
+  background: #000;
+  color: #f4f1ea;
 }
 .art {
   position: sticky;
@@ -29,7 +29,6 @@
   height: auto;
 }
 .art footer {
-  justify-content: flex-start;
   padding-inline: clamp(1.5rem, 4vw, 4rem);
 }
 .art footer a {
@@ -41,7 +40,6 @@
   place-items: center;
   margin-block: 0.5rem;
   padding: 2rem clamp(1.25rem, 4vw, 4rem);
-  border-left: 1px solid #d5d1ca;
 }
 .sheet {
   width: 100%;
@@ -52,10 +50,17 @@
   font-weight: 580;
   line-height: 1.05;
   letter-spacing: -0.035em;
+  /* Engraved silver: lit from below, shaded along the top edge. */
+  background: linear-gradient(180deg, #8f8c93 0%, #d9d6dc 45%, #fff 100%);
+  background-clip: text;
+  /* Room for the tail of the g. */
+  padding-bottom: 0.15em;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.22)) drop-shadow(0 -1px 0 rgb(0 0 0 / 0.9));
 }
 .note {
-  margin-top: 0.75rem;
-  color: #5d5954;
+  margin-top: 0.375rem;
+  color: #aaa6ae;
   font-size: 0.9375rem;
   text-wrap: pretty;
 }
@@ -79,13 +84,31 @@
   font-weight: 500;
 }
 .sheet label i {
-  color: #5d5954;
+  color: #aaa6ae;
   font-style: normal;
 }
-.sheet label span,
+.problem,
 .sheet p[role="alert"] {
-  color: #b3261e;
+  color: #ff4d57;
   font-size: 0.875rem;
+}
+.problem {
+  margin-top: 0.375rem;
+  animation: problem 220ms ease-out;
+}
+.problem:empty {
+  display: none;
+}
+@keyframes problem {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .problem {
+    animation: none;
+  }
 }
 .sheet p[role="alert"]:empty {
   display: none;
@@ -95,23 +118,41 @@
   width: 100%;
   height: 2.75rem;
   padding: 0 0.75rem;
-  border: 1px solid #8d8880;
-  border-radius: 0;
-  background-color: transparent;
-  color: inherit;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 0.75rem;
+  background-color: #0c0b0d;
+  box-shadow:
+    inset 0 2px 5px #000,
+    inset 0 -1px 0 rgb(255 255 255 / 0.1);
+  color: #fff;
   font-size: 1rem;
-  transition: border-color 120ms;
+  transition:
+    border-color 200ms,
+    color 200ms;
 }
 .sheet :is(input, select, textarea):hover {
-  border-color: #0b0b0b;
+  border-color: rgb(255 255 255 / 0.4);
+}
+.sheet :is(input, select, textarea):focus:not([aria-invalid="true"]) {
+  /* The red outline stays until the field is filled in. */
+  border-color: rgb(255 255 255 / 0.8);
 }
 .sheet :is(input, select, textarea):focus {
-  border-color: #0b0b0b;
-  outline: 1px solid #0b0b0b;
-  outline-offset: 0;
+  outline: none;
+}
+.sheet [aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 1px #ff4d57;
+}
+/* Keep browser-filled values on black. */
+.sheet input:autofill {
+  box-shadow: inset 0 0 0 3rem #0c0b0d;
+  -webkit-text-fill-color: #fff;
 }
 .sheet [aria-invalid="true"] {
-  border-color: #b3261e;
+  border-color: #ff4d57;
+}
+.sheet select[aria-invalid="true"] {
+  color: #ff4d57;
 }
 .sheet textarea {
   height: auto;
@@ -121,9 +162,10 @@
 .sheet select {
   padding-right: 2.25rem;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%230b0b0b' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.500 3.500-3.500'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23c4c0c6' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.500 3.500-3.500'/%3E%3C/svg%3E");
   background-position: right 0.75rem center;
   background-repeat: no-repeat;
+  color-scheme: dark;
   cursor: pointer;
 }
 /* Browsers that can style the open list draw it like the field. */
@@ -143,36 +185,39 @@
     display: none;
   }
   .sheet select::picker(select) {
-    padding: 0;
-    border: 1px solid #0b0b0b;
-    border-radius: 0;
-    background: #faf9f7;
-    color: #0b0b0b;
+    margin-top: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    border-radius: 0.75rem;
+    background: #141316;
+    color: #fff;
   }
   .sheet option {
-    padding: 0.4375rem 0.75rem;
+    padding: 0.4375rem 0.625rem;
+    border-radius: 0.5rem;
   }
   .sheet option:is(:hover, :focus-visible, :checked) {
     outline: none;
-    background: #ebe8e2;
+    background: rgb(255 255 255 / 0.13);
   }
   .sheet option:disabled {
-    color: #6d6963;
+    color: #8f8b93;
   }
 }
 .sheet form > button {
   height: 2.875rem;
   border-radius: 999px;
-  background: #0b0b0b;
+  background: linear-gradient(180deg, #2f6bf2, #1d56dc);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
   color: #fff;
   font-size: 0.9375rem;
   font-weight: 500;
 }
 .sheet form > button:hover:not(:disabled) {
-  background: #33302d;
+  background: #1a4dc6;
 }
 .sheet small {
-  color: #5d5954;
+  color: #aaa6ae;
   font-size: 0.8125rem;
 }
 
@@ -183,9 +228,6 @@
   }
   .sheet h1 {
     font-size: 1.875rem;
-  }
-  .note {
-    margin-top: 0.375rem;
   }
   .sheet form {
     gap: 0.625rem 1rem;
@@ -232,12 +274,21 @@
     place-items: start center;
     margin: 0 0.5rem;
     padding: 1.75rem 0.75rem 2rem;
-    border-top: 1px solid #d5d1ca;
-    border-left: 0;
   }
 }
 @media (max-width: 26rem) {
   .sheet form {
     column-gap: 0.75rem;
+  }
+}
+
+/* The introduction stays on one line beside the art. */
+@media (min-width: 64rem) {
+  .sheet {
+    container-type: inline-size;
+  }
+  .note {
+    font-size: min(0.9375rem, 2.45cqw);
+    white-space: nowrap;
   }
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 
 export const fail = (status: number, error: string, extra: object = {}) =>
@@ -30,6 +30,9 @@ export async function readJson(request: Request, maxBytes = 200_000): Promise<un
 
 export const clientIp = (request: Request) =>
   request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "local";
+
+/** Counters that have run out say nothing any more, so they don't stay in the database. */
+export const clearCounters = async () => (await getDb()).delete(schema.rateLimits).where(lt(schema.rateLimits.resetAt, sql`now()`));
 
 /** Fixed-window limiter kept in Postgres, so it holds across server instances. */
 export async function allow(name: string, subject: string, limit: number, windowSeconds: number): Promise<boolean> {

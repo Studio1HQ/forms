@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/client";
+import { authClient, settle } from "@/lib/auth-client";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -10,7 +10,7 @@ export function LogoutButton() {
       type="button"
       className="pill"
       onClick={async () => {
-        await api("/api/auth/logout", "POST");
+        await settle(authClient.signOut());
         router.push("/");
         router.refresh();
       }}

@@ -1,4 +1,4 @@
-const MEMBER_DOMAIN = "studio1hq.com";
+export const MEMBER_DOMAIN = "studio1hq.com";
 
-/** Studio1's own people. Accounts are only made for emails that were checked, so this can be trusted. */
-export const isMember = (email: string) => email.toLowerCase().endsWith(`@${MEMBER_DOMAIN}`);
+/** Whether this is a Studio1 email address. */
+export const isMember = (email: string) => /^[^\s@]+$/.test(email.slice(0, -MEMBER_DOMAIN.length - 1)) && email.toLowerCase().endsWith(`@${MEMBER_DOMAIN}`);

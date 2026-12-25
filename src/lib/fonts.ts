@@ -1,5 +1,8 @@
-import { DM_Sans, Geist } from "next/font/google";
+import localFont from "next/font/local";
 
-export const geist = Geist({ variable: "--font-geist", subsets: ["latin", "latin-ext"] });
+/** Our own copies under our own names. src/fonts/LICENSE.txt has the terms. */
+const text = localFont({ src: "../fonts/one-text.woff2", variable: "--font-text", weight: "100 900", display: "swap" });
 /** Headlines everywhere: landing page, log in, dashboard and people's forms. */
-export const headline = DM_Sans({ variable: "--font-headline", subsets: ["latin", "latin-ext"], axes: ["opsz"] });
+const headline = localFont({ src: "../fonts/one-display.woff2", variable: "--font-headline", weight: "100 1000", display: "swap" });
+
+export { headline, text };

@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { COMPANY_SIZES, FOCUS_AREAS } from "@/lib/access-options";
+import { BAD_EMAIL, COMPANY_SIZES, EMPTY, FOCUS_AREAS } from "@/lib/access-options";
 import { allow, clientIp, fail, isSameOrigin, readJson } from "@/lib/http";
 
 const body = z.object({
-  firstName: z.string().trim().min(1, "Required").max(60),
-  lastName: z.string().trim().min(1, "Required").max(60),
-  email: z.string().trim().toLowerCase().max(200).pipe(z.email("Enter an email address like name@example.com.")),
-  focus: z.enum(FOCUS_AREAS, "Required"),
-  companySize: z.enum(COMPANY_SIZES, "Required"),
-  company: z.string().trim().min(1, "Required").max(200),
+  firstName: z.string().trim().min(1, EMPTY).max(60),
+  lastName: z.string().trim().min(1, EMPTY).max(60),
+  email: z.string().trim().toLowerCase().max(200).pipe(z.email(BAD_EMAIL)),
+  focus: z.enum(FOCUS_AREAS, EMPTY),
+  companySize: z.enum(COMPANY_SIZES, EMPTY),
+  company: z.string().trim().min(1, EMPTY).max(200),
   jobTitle: z.string().trim().max(200).default(""),
   purpose: z.string().trim().max(1000).default(""),
 });

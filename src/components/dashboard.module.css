@@ -804,9 +804,17 @@ a.line:hover {
   margin-top: 0.125rem;
   color: var(--dim);
 }
+.plans li li > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
 .plans li li .tag {
-  display: inline-block;
-  white-space: nowrap;
+  margin: -0.125rem 0;
+  padding: 0.0625rem 0.4375rem;
+  font-size: 0.6875rem;
 }
 .plans li li + li {
   border-top: 1px solid var(--hair);

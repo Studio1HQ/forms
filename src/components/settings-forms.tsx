@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
+import { useSubmitType } from "@/lib/use-ready";
 import styles from "./dashboard.module.css";
 
 export function NameForm({ initial }: { initial: string }) {
@@ -44,6 +45,7 @@ const PASSWORDS = [
 
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const router = useRouter();
+  const submitType = useSubmitType();
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -80,7 +82,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
       ))}
       <p role="alert">{error}</p>
       <p role="status">{done && "Password changed. Your other devices are logged out."}</p>
-      <button className="pill pill-solid" disabled={busy}>
+      <button type={submitType} className="pill pill-solid" disabled={busy}>
         {hasPassword ? "Change password" : "Set password"}
       </button>
     </form>

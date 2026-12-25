@@ -14,7 +14,9 @@ ${FAQ.map(({ q, a }) => `## ${q}\n\n${a}`).join("\n\n")}
 ## Links
 
 - [Home](${siteUrl}/): describe a form and create it
-- [How One Forms works](${siteUrl}/help): questions and answers
+- [Docs](${siteUrl}/docs): every feature, embedding and MCP setup
+- [Privacy Policy](${siteUrl}/privacy)
+- [Terms of Service](${siteUrl}/terms)
 - [${JOIN.label}](${siteUrl}${JOIN.path}): get an account
 - [Studio1](https://www.studio1hq.com): the company that makes One Forms
 `;

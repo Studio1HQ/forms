@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { authClient, settle } from "@/lib/auth-client";
 import { api } from "@/lib/client";
 import { headline } from "@/lib/fonts";
 import { nextPath } from "@/lib/next-path";
+import { useSubmitType } from "@/lib/use-ready";
 import { GlowPanel } from "./glow-panel";
 import styles from "./glow.module.css";
 import { Maker } from "./maker";
@@ -23,14 +25,16 @@ export function AuthScreen({
   invite,
   next,
   providers,
+  emailExample,
   problem = "",
 }: {
   initialMode: Mode;
-  /** The code from an invitation link. */
+  /** The code from the team's sign-up link. */
   invite?: string;
   next?: "mcp";
   /** Which of Google and GitHub to show. */
   providers: Provider[];
+  emailExample?: string;
   /** Why the last sign-in failed. */
   problem?: string;
 }) {
@@ -40,6 +44,7 @@ export function AuthScreen({
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const signup = mode === "signup";
+  const submitType = useSubmitType();
 
   function switchTo(to: Mode) {
     setMode(to);
@@ -55,7 +60,13 @@ export function AuthScreen({
     setBusy(true);
     setError("");
     setFields({});
-    const res = await api(`/api/auth/${mode}`, "POST", signup ? { ...data, invite } : data);
+    const { name = "", email, password } = data as Record<string, string>;
+    const res =
+      process.env.NODE_ENV === "development"
+        ? await api("/api/auth/open-login", "POST", data)
+        : signup
+          ? await settle(authClient.signUp.email({ name, email, password, invite } as Parameters<typeof authClient.signUp.email>[0]))
+          : await settle(authClient.signIn.email({ email, password }));
     if (res.ok) {
       router.push(nextPath(next));
       router.refresh();
@@ -70,15 +81,17 @@ export function AuthScreen({
     setBusy(true);
     setError("");
     setFields({});
-    const res = await api<{ url: string }>("/api/auth/social", "POST", { provider, next });
-    if (res.ok) return window.location.assign(res.data.url);
+    const query = next ? `?next=${next}` : "";
+    // Better Auth opens the provider's page itself.
+    const res = await settle(authClient.signIn.social({ provider, callbackURL: nextPath(next), errorCallbackURL: `/login${query}` }));
+    if (res.ok) return;
     setBusy(false);
     setError(res.error);
   }
 
   const inputs = [
     ...(signup ? [{ name: "name", label: "Name", type: "text", autoComplete: "name" }] : []),
-    { name: "email", label: "Email", type: "email", autoComplete: "email" },
+    { name: "email", label: "Email", type: "email", autoComplete: "email", placeholder: emailExample },
     { name: "password", label: "Password", type: "password", autoComplete: signup ? "new-password" : "current-password" },
   ];
 
@@ -154,7 +167,7 @@ export function AuthScreen({
               );
             })}
             <p role="alert">{error}</p>
-            <button disabled={busy}>{busy ? "One moment…" : ACTIONS[mode]}</button>
+            <button type={submitType} disabled={busy}>{busy ? "One moment…" : ACTIONS[mode]}</button>
           </form>
         </div>
       </main>

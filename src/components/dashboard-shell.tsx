@@ -4,7 +4,7 @@ import { ChevronLeft, CircleQuestionMark, CircleUserRound, CreditCard, KeyRound,
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { api } from "@/lib/client";
+import { authClient, settle } from "@/lib/auth-client";
 import { isMember } from "@/lib/members";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
@@ -90,7 +90,7 @@ export function DashboardShell({
   }, []);
 
   async function logout() {
-    await api("/api/auth/logout", "POST");
+    await settle(authClient.signOut());
     router.push("/");
     router.refresh();
   }
@@ -114,7 +114,7 @@ export function DashboardShell({
             <Link href="/settings" className={styles.icon} aria-label="Settings" title="Settings" aria-current="true">
               <Icon name="settings" />
             </Link>
-            <Link href="/help" className={styles.icon} aria-label="Help" title="Help">
+            <Link href="/docs" className={styles.icon} aria-label="Docs" title="Docs">
               <Icon name="help" />
             </Link>
           </nav>
@@ -206,7 +206,7 @@ export function DashboardShell({
                 </span>
                 <span className={styles.who}>{user.name}</span>
               </Link>
-              <Link href="/help" className={styles.icon} aria-label="Help" title="Help">
+              <Link href="/docs" className={styles.icon} aria-label="Docs" title="Docs">
                 <Icon name="help" />
               </Link>
               <Link href="/settings" className={styles.icon} aria-label="Settings" title="Settings">

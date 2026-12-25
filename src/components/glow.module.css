@@ -162,9 +162,28 @@
   }
 }
 
+.links {
+  display: flex;
+  gap: 0.25rem 1.125rem;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  color: #f4f1ea;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.links a:hover {
+  opacity: 0.75;
+}
 .footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
   padding: 0 2rem 1.5rem;
 }
 .maker {
@@ -178,11 +197,24 @@
 .maker:hover {
   opacity: 0.75;
 }
+/* On wide screens the art behind these links runs from black to light blue. */
+@media (min-aspect-ratio: 1 / 1) {
+  .footer .links a {
+    text-shadow:
+      0 0 1px rgb(20 10 10 / 0.6),
+      0 1px 3px rgb(20 10 10 / 0.6);
+  }
+  .footer .links svg {
+    filter: drop-shadow(0 1px 1.5px rgb(20 10 10 / 0.6));
+  }
+}
 @media (max-aspect-ratio: 1 / 1) {
   .footer {
     justify-content: center;
+    padding-bottom: 0.75rem;
   }
-  .maker {
+  .footer :is(.maker, .links a) {
+    min-height: 1.75rem;
     color: #0b0b0b;
   }
 }
@@ -213,6 +245,36 @@
   align-items: center;
   gap: 0.375rem;
   font-weight: 500;
+}
+/* Like an AI's "Thinking": a dark band sweeps through softer words, rests, and starts again.
+   Only shades change and nothing moves, so it also runs when reduced motion is on. */
+.shimmer {
+  background: linear-gradient(100deg, rgb(11 11 11 / 0.55) 40%, #0b0b0b 48% 52%, rgb(11 11 11 / 0.55) 60%) 100% 0 / 320% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+.mcp img {
+  animation: glint 2.2s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+.announce:hover :is(.shimmer, .mcp img) {
+  animation-play-state: paused;
+}
+@keyframes shimmer {
+  85%,
+  to {
+    background-position: 0 0;
+  }
+}
+@keyframes glint {
+  0%,
+  45%,
+  to {
+    opacity: 0.6;
+  }
+  18% {
+    opacity: 1;
+  }
 }
 .logos {
   display: flex;
@@ -377,13 +439,13 @@
 /* Short screens: tighten the card so it never scrolls. */
 @media (max-height: 740px) {
   .content:has(.card) {
-    padding-block: 0 1rem;
+    padding-block: 0 0.5rem;
   }
   .card {
-    padding: 1.25rem 1.5rem;
+    padding: 0.75rem 1.5rem;
   }
   .card form {
-    gap: 0.625rem;
+    gap: 0.5rem;
   }
   .card label {
     margin-bottom: 0.25rem;
@@ -415,6 +477,6 @@
     padding-block: 0 0.5rem;
   }
   .footer {
-    padding-bottom: 1rem;
+    padding-bottom: 0.5rem;
   }
 }

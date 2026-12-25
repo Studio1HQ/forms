@@ -1,0 +1,210 @@
+import type { Metadata } from "next";
+import { DocPage } from "@/components/doc-page";
+import { CONTACT } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What data One Forms collects, why, who processes it, how long it is kept and the choices you have.",
+  alternates: { canonical: "/privacy" },
+};
+
+const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
+
+// Keep this in step with src/db/schema.ts, src/lib/ai.ts and src/lib/auth.ts: it describes what they store and send.
+export default function Privacy() {
+  return (
+    <DocPage
+      title="Privacy Policy"
+      updated="December 25, 2026"
+      intro="This policy explains what personal data One Forms handles, why, and what you can do about it. One Forms is a product of Studio1 (“Studio1”, “we”, “us”)."
+      sections={[
+        {
+          id: "roles",
+          title: "Who is responsible for your data",
+          body: (
+            <>
+              <p>It depends on how you use One Forms.</p>
+              <ul>
+                <li>
+                  <b>You have an account, visit the site or register interest.</b> Studio1 decides how your data is used and is responsible for it (the “controller”).
+                </li>
+                <li>
+                  <b>You answer someone&apos;s form.</b> The person or organisation that made the form decides what to ask and how to use your answers. They are the controller, and we store and process the answers for them (as their “processor”). Ask them first about your answers. If you can&apos;t reach them, write to us and we will pass your request on.
+                </li>
+              </ul>
+            </>
+          ),
+        },
+        {
+          id: "data",
+          title: "What we collect",
+          body: (
+            <table>
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">You create an account</th>
+                  <td>Name, email address, and your password in hashed form. We never store the password itself. Your plan and remaining AI credits.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You use Google or GitHub to log in</th>
+                  <td>Your name, email address, whether the provider has verified it, and your account ID there. We don&apos;t keep the access tokens or your profile picture.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You log in</th>
+                  <td>For each session: IP address, browser type, and when it started and ends.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You make forms</th>
+                  <td>The forms, banner pictures, referral codes, and a hashed copy of any key you create for a coding agent, with when it was last used.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You register interest</th>
+                  <td>Name, email address, company, company size, job title, area of focus and what you tell us about your needs.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You answer a form</th>
+                  <td>Your answers, the time you sent them and the referral code you used. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
+                </tr>
+                <tr>
+                  <th scope="row">You send us a request</th>
+                  <td>A one-way coded version of your IP address, sometimes combined with an email address, that counts attempts and stops abuse.</td>
+                </tr>
+              </tbody>
+            </table>
+          ),
+        },
+        {
+          id: "use",
+          title: "Why we use it",
+          body: (
+            <>
+              <ul>
+                <li><b>To provide the service you asked for:</b> run your account, build and publish forms, and store responses. This is needed for our contract with you.</li>
+                <li><b>To keep it secure:</b> verify logins, limit repeated attempts and investigate misuse. This is in our legitimate interest, and yours.</li>
+                <li><b>To answer you:</b> review access requests and reply to messages. This is in our legitimate interest, or is a step you asked for before joining.</li>
+                <li><b>To meet legal duties</b> that apply to us.</li>
+              </ul>
+              <p>We don&apos;t sell personal data, show ads, or use advertising or analytics trackers. We don&apos;t use your forms or responses to train AI models.</p>
+            </>
+          ),
+        },
+        {
+          id: "ai",
+          title: "How AI is used",
+          body: (
+            <>
+              <p>When you ask One Forms to write or change a form, we send your request to Anthropic, which runs the Claude AI models. If you are changing a form, we also send its current questions and text. The result is a draft for you to check.</p>
+              <p>We never send the responses people give to your forms to the AI. Please don&apos;t put personal data in your requests. Anthropic may keep requests for up to 30 days under its own terms.</p>
+              <p>If you connect your own coding agent, whatever it reads from your account is handled under that agent&apos;s terms. Agents can read and change your forms, but can&apos;t read responses.</p>
+            </>
+          ),
+        },
+        {
+          id: "sharing",
+          title: "Who else handles data",
+          body: (
+            <>
+              <p>We share data only with the services that run One Forms, and only what each one needs.</p>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>What for</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Neon</th>
+                    <td>Our database, in Singapore. It holds the data listed above.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Our hosting provider</th>
+                    <td>Runs the website and handles the requests your browser sends.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Anthropic</th>
+                    <td>Writes and changes forms, as described above.</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Google and GitHub</th>
+                    <td>Log you in, if you choose them. GitHub also tells us whether a username has starred a repository.</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p>We may also disclose data if the law requires it, to protect people or our rights, or to a successor if the business changes hands. In that case this policy continues to apply until you are told otherwise.</p>
+            </>
+          ),
+        },
+        {
+          id: "transfers",
+          title: "Data in other countries",
+          body: <p>These services may process data outside your country, including in Singapore and the United States. Where the law requires it, we rely on recognised safeguards for such transfers, such as standard contractual clauses.</p>,
+        },
+        {
+          id: "retention",
+          title: "How long we keep it",
+          body: (
+            <ul>
+              <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, banners and referral codes, and can&apos;t be undone.</li>
+              <li><b>Login sessions:</b> they end after 30 days, or when you log out. Expired ones are cleared as people use the site.</li>
+              <li><b>Attempt counters:</b> they stop counting within an hour and are cleared in the same way.</li>
+              <li><b>Access requests:</b> until we remove them or you ask us to.</li>
+              <li><b>Database backups:</b> deleted data can remain in our database provider&apos;s recovery history for a limited time before it is overwritten.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "cookies",
+          title: "Cookies and browser storage",
+          body: (
+            <>
+              <p>We use only what the site needs to work, or to remember a choice you made:</p>
+              <ul>
+                <li>a login cookie that lasts up to 30 days, and short-lived cookies while you log in with Google or GitHub;</li>
+                <li>a cookie that proves your GitHub username to a form that checks for a star;</li>
+                <li>a cookie that remembers whether you want prices in rupees or dollars, for a year;</li>
+                <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab.</li>
+              </ul>
+            </>
+          ),
+        },
+        {
+          id: "security",
+          title: "How we protect it",
+          body: (
+            <>
+              <p>Connections to the live site and its database are encrypted. Passwords and agent keys are stored only as hashes, login cookies are signed and can&apos;t be read by scripts, and each account can reach only its own forms and responses. Repeated login attempts are blocked for a while.</p>
+              <p>No system is perfectly secure. If a breach puts your data at risk, we will tell you and the authorities as the law requires. To report a weakness, write to {mail}.</p>
+            </>
+          ),
+        },
+        {
+          id: "rights",
+          title: "Your rights",
+          body: (
+            <>
+              <p>Depending on where you live, you may have the right to see, correct, export or delete your data, to object to or limit its use, to withdraw consent, and to complain to your data protection authority.</p>
+              <p>You can change your name and password in Settings, export responses as a CSV file and delete forms yourself. For anything else, including deleting your account, write to {mail}. We may need to check that the request comes from you.</p>
+            </>
+          ),
+        },
+        {
+          id: "children",
+          title: "Children",
+          body: <p>One Forms accounts are not meant for children, and we don&apos;t knowingly collect children&apos;s data for our own purposes. Anyone whose form may be answered by children is responsible for getting the consent the law requires.</p>,
+        },
+        {
+          id: "changes",
+          title: "Changes and contact",
+          body: <p>If we change this policy, we will update the date at the top, and tell account holders about important changes before they apply. Questions? Write to {mail}.</p>,
+        },
+      ]}
+    />
+  );
+}

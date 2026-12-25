@@ -2,7 +2,7 @@
 
 @theme inline {
   --font-headline: var(--font-headline);
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-dim: var(--dim);

@@ -7,7 +7,6 @@ import { RequestList } from "@/components/request-list";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { isMember } from "@/lib/members";
-import { siteOrigin } from "@/lib/origin";
 
 export const metadata: Metadata = { title: "Access requests" };
 
@@ -22,8 +21,9 @@ export default async function Requests() {
       <div className={styles.settings}>
         <h1>Access requests</h1>
         <RequestList
-          origin={await siteOrigin()}
-          initial={rows.map(({ inviteHash, createdAt, ...request }) => ({ ...request, invited: Boolean(inviteHash), asked: day.format(createdAt) }))}
+          initial={rows.map(({ id, name, email, company, companySize, jobTitle, focus, purpose, createdAt }) => {
+            return { id, name, email, company, companySize, jobTitle, focus, purpose, asked: day.format(createdAt) };
+          })}
         />
       </div>
     </DashboardFrame>

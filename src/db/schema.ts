@@ -7,11 +7,10 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
-  /** Empty for people who only use Google or GitHub. */
-  passwordHash: text("password_hash"),
-  /** Their permanent ids at Google and GitHub, once they have signed in that way. */
-  googleId: text("google_id").unique(),
-  githubId: text("github_id").unique(),
+  /** True once Google or GitHub has vouched for the email. */
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   /** AI requests left. New accounts start with 30. */
   credits: integer("credits").notNull().default(30),
   /** An id from lib/plans.ts. */
@@ -19,12 +18,58 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-export const sessions = pgTable("sessions", {
-  /** SHA-256 of the cookie token, so a database leak doesn't expose live sessions. */
-  id: text("id").primaryKey(),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-});
+/** Better Auth reads and writes this table and the next two. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** The cookie also carries a signature, so this value alone can't log anyone in. */
+    token: text("token").notNull().unique(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/** The ways each person logs in: "credential" (a password), "google" or "github". */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    providerId: text("provider_id").notNull(),
+    /** Their permanent id at the provider. */
+    accountId: text("account_id").notNull(),
+    password: text("password"),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("accounts_provider_idx").on(t.providerId, t.accountId), index("accounts_user_idx").on(t.userId)],
+);
+
+/** Google and GitHub sign-ins that are under way. */
+export const verifications = pgTable(
+  "verifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("verifications_identifier_idx").on(t.identifier)],
+);
 
 /** Keys people give their coding agents. Only the hash is kept. */
 export const apiKeys = pgTable(

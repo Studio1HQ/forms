@@ -1,72 +1,212 @@
 import "server-only";
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, eq, gt, lt } from "drizzle-orm";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
+import { and, eq, lt, notExists } from "drizzle-orm";
+import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { NOT_A_MEMBER, mayEnter, teamCodeWorks } from "./access";
+import { allow, clearCounters, clientIp, isSameOrigin } from "./http";
+import { OPEN_LOGIN_PATH, openLogin } from "./open-login";
+import { hashPassword, verifyPassword } from "./password-hash";
+import { isReady, keysOf } from "./providers";
 
-const COOKIE = "session";
-const DAYS = 30;
+const DAY = 86_400;
 
-const derive = (password: string, salt: Buffer) =>
-  new Promise<Buffer>((resolve, reject) =>
-    scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (error, key) =>
-      error ? reject(error) : resolve(key),
-    ),
-  );
+/** This site's address. Google and GitHub send people back here. */
+const origin = (
+  process.env.APP_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : `http://localhost:${process.env.PORT || 3000}`)
+).replace(/\/+$/, "");
 
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16);
-  return `${salt.toString("hex")}:${(await derive(password, salt)).toString("hex")}`;
+const signup = z.object({
+  name: z.string().trim().min(1, "Enter your name.").max(100),
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter an email address like name@example.com.")),
+  password: z.string().min(10, "Use at least 10 characters.").max(200),
+  invite: z.string().max(200).default(""),
+});
+
+/** Stops anyone whose email isn't allowed in, and says so beside the email box. */
+function checkEmail(email: string) {
+  if (!mayEnter(email)) throw new APIError("FORBIDDEN", { message: NOT_A_MEMBER, fields: { email: NOT_A_MEMBER } });
 }
 
-// Used when the email is unknown, so both cases take the same time.
-const DUMMY_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
-
-export async function verifyPassword(password: string, stored: string = DUMMY_HASH) {
-  const [salt, hash] = stored.split(":").map((part) => Buffer.from(part, "hex"));
-  return timingSafeEqual(await derive(password, salt), hash);
+async function limit(name: string, subject: string, times: number, seconds: number) {
+  if (await allow(name, subject, times, seconds)) return;
+  throw new APIError("TOO_MANY_REQUESTS", { message: `Too many attempts. Try again in ${seconds === 3600 ? "an hour" : `${seconds / 60} minutes`}.` });
 }
 
-const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
-
-export async function startSession(userId: string) {
+/** Removes an account left without a way to log in, because the connection dropped halfway through signing up. */
+async function clearUnfinished(email: string) {
   const db = await getDb();
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + DAYS * 86_400_000);
-  await db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, new Date()));
-  await db.insert(schema.sessions).values({ id: hashToken(token), userId, expiresAt });
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    expires: expiresAt,
+  const { users, accounts, forms } = schema;
+  await db
+    .delete(users)
+    .where(
+      and(
+        eq(users.email, email),
+        notExists(db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, users.id))),
+        notExists(db.select({ id: forms.id }).from(forms).where(eq(forms.ownerId, users.id))),
+      ),
+    );
+}
+
+/** Runs before Better Auth handles a request: attempt limits, field checks and who may enter. */
+const before = createAuthMiddleware(async (ctx) => {
+  const ip = ctx.request ? clientIp(ctx.request) : "server";
+  if (ctx.path === "/sign-in/email") {
+    const email = String(ctx.body?.email ?? "").trim().toLowerCase();
+    await limit("login", `${ip}|${email}`, 10, 900);
+    if (email) checkEmail(email);
+    return { context: { body: { ...ctx.body, email } } };
+  }
+  if (ctx.path === "/sign-in/social") await limit("social", ip, 60, 900);
+  if (ctx.path === "/sign-up/email") {
+    const parsed = signup.safeParse(ctx.body);
+    if (!parsed.success) {
+      throw new APIError("BAD_REQUEST", {
+        message: "Check the highlighted fields.",
+        fields: Object.fromEntries(parsed.error.issues.map((issue) => [issue.path[0], issue.message])),
+      });
+    }
+    await limit("signup", ip, 10, 3600);
+    const { invite, ...person } = parsed.data;
+    checkEmail(person.email);
+    if (!teamCodeWorks(invite)) {
+      throw new APIError("FORBIDDEN", { message: "To sign up with a password, open your team's sign-up link. Or use Google or GitHub with your Studio1 email." });
+    }
+    await clearUnfinished(person.email);
+    return { context: { body: person } };
+  }
+});
+
+async function create() {
+  const db = await getDb();
+  return betterAuth({
+    appName: "One Forms",
+    baseURL: origin,
+    secret: process.env.APP_SECRET || undefined,
+    trustedOrigins: (request) => (request && isSameOrigin(request) ? [request.headers.get("origin")!] : []),
+    database: drizzleAdapter(db, {
+      provider: "pg",
+      // The hooks below run queries of their own. Inside a transaction those would need a second connection,
+      // and enough sign-ups at once could leave every connection waiting for another.
+      transaction: false,
+      schema: { user: schema.users, session: schema.sessions, account: schema.accounts, verification: schema.verifications },
+    }),
+    user: {
+      additionalFields: {
+        credits: { type: "number", input: false, defaultValue: 30 },
+        plan: { type: "string", input: false, defaultValue: "free" },
+      },
+    },
+    session: { expiresIn: 30 * DAY, disableSessionRefresh: true },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 10,
+      maxPasswordLength: 200,
+      password: { hash: hashPassword, verify: verifyPassword },
+    },
+    socialProviders: {
+      ...(isReady("google") && { google: { ...keysOf("google"), prompt: "select_account" as const } }),
+      ...(isReady("github") && {
+        // Under /api/github/callback, so the GitHub app that checks respondents works here too.
+        github: { ...keysOf("github"), redirectURI: `${origin}/api/github/callback/login` },
+      }),
+    },
+    account: {
+      updateAccountOnSignIn: false,
+      // Safe because of the account hook below.
+      accountLinking: { requireLocalEmailVerified: false },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user, ctx) => {
+            // The other two ways in have their own checks.
+            if (ctx?.path === "/sign-up/email" || ctx?.path === OPEN_LOGIN_PATH) return;
+            if (!user.emailVerified) throw new APIError("FORBIDDEN", { code: "unverified" });
+            if (!mayEnter(user.email)) throw new APIError("FORBIDDEN", { code: "invite" });
+            return { data: { ...user, image: null, name: user.name.trim().slice(0, 100) || user.email.split("@")[0] } };
+          },
+        },
+      },
+      session: {
+        create: {
+          // Every login clears out what has expired. The privacy policy promises this.
+          after: async () => {
+            const now = new Date();
+            await Promise.all([
+              db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, now)),
+              db.delete(schema.verifications).where(lt(schema.verifications.expiresAt, now)),
+              clearCounters(),
+            ]).catch((error) => console.error("Clearing expired records failed:", error));
+          },
+        },
+      },
+      account: {
+        create: {
+          before: async (account) => {
+            if (account.providerId === "credential") return;
+            const { users, accounts, sessions, apiKeys } = schema;
+            const [owner] = await db.select({ proven: users.emailVerified }).from(users).where(eq(users.id, account.userId));
+            if (owner && !owner.proven) {
+              // This email was signed up with a password, which never proved who owns it. The provider just did,
+              // so take away everything that lets whoever chose that password back in.
+              await db.delete(accounts).where(and(eq(accounts.userId, account.userId), eq(accounts.providerId, "credential")));
+              await db.delete(sessions).where(eq(sessions.userId, account.userId));
+              await db.delete(apiKeys).where(eq(apiKeys.userId, account.userId));
+            }
+            // Nothing here calls Google or GitHub again, so their tokens aren't kept.
+            return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } };
+          },
+        },
+      },
+    },
+    hooks: { before },
+    // Limits are counted above, in the table the rest of the site uses.
+    rateLimit: { enabled: false },
+    disabledPaths: ["/update-user", "/change-email", "/delete-user", "/link-social", "/unlink-account", "/request-password-reset", "/send-verification-email"],
+    onAPIError: { errorURL: `${origin}/login` },
+    advanced: { cookiePrefix: "one-forms", database: { generateId: "uuid" } },
+    telemetry: { enabled: false },
+    // nextCookies has to come last.
+    plugins: [...(process.env.NODE_ENV === "development" ? [openLogin] : []), nextCookies()],
   });
 }
 
-export async function endSession() {
-  const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
-  if (token) await (await getDb()).delete(schema.sessions).where(eq(schema.sessions.id, hashToken(token)));
-  jar.delete(COOKIE);
+let instance: ReturnType<typeof create> | undefined;
+
+/** Better Auth, on the same Drizzle connection as the rest of the site. */
+export function getAuth() {
+  instance ??= create().catch((error) => {
+    instance = undefined;
+    throw error;
+  });
+  return instance;
 }
 
 export const getUser = cache(async () => {
-  const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const db = await getDb();
-  const [row] = await db
-    .select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, credits: schema.users.credits, plan: schema.users.plan })
-    .from(schema.sessions)
-    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())));
-  return row ?? null;
+  const requestHeaders = await headers();
+  if (!requestHeaders.get("cookie")?.includes("one-forms")) return null;
+  const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
+  if (!session || !mayEnter(session.user.email)) return null;
+  const { id, name, email, credits, plan } = session.user;
+  return { id, name, email, credits, plan };
 });
 
 export async function requireUser() {
   const user = await getUser();
   if (!user) redirect("/login");
   return user;
+}
+
+export async function hasPassword(userId: string) {
+  const t = schema.accounts;
+  const rows = await (await getDb()).select({ id: t.id }).from(t).where(and(eq(t.userId, userId), eq(t.providerId, "credential")));
+  return rows.length > 0;
 }

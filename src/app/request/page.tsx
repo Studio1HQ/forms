@@ -6,7 +6,7 @@ import { getUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Register interest",
-  description: "One Forms is open to Studio1 members for now. Ask for an invitation to make forms with AI.",
+  description: "One Forms is open to Studio1 members for now. Tell us who you are and we'll be in touch.",
   alternates: { canonical: "/request" },
 };
 

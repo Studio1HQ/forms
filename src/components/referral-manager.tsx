@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
+import { useSubmitType } from "@/lib/use-ready";
 import { CopyButton } from "./copy-button";
 
 export type Referral = { id: string; name: string; code: string; active: boolean; registrations: number };
@@ -10,6 +11,7 @@ export type Referral = { id: string; name: string; code: string; active: boolean
 type Props = { formId: string; slug: string; initial: Referral[]; direct: number };
 
 export function ReferralManager({ formId, slug, initial, direct }: Props) {
+  const submitType = useSubmitType();
   const [referrals, setReferrals] = useState(initial);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -88,7 +90,7 @@ export function ReferralManager({ formId, slug, initial, direct }: Props) {
             {fields.code}
           </p>
         </div>
-        <button className="pill pill-solid min-h-10 justify-self-start sm:mt-[1.8125rem]" disabled={busy}>
+        <button type={submitType} className="pill pill-solid min-h-10 justify-self-start sm:mt-[1.8125rem]" disabled={busy}>
           Create code
         </button>
       </form>

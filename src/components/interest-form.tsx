@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { COMPANY_SIZES, FOCUS_AREAS } from "@/lib/access-options";
+import { BAD_EMAIL, COMPANY_SIZES, EMPTY, FOCUS_AREAS } from "@/lib/access-options";
 import { api } from "@/lib/client";
 import { headline } from "@/lib/fonts";
+import { useSubmitType } from "@/lib/use-ready";
 import { GlowPanel } from "./glow-panel";
 import styles from "./interest.module.css";
 import { Maker } from "./maker";
@@ -12,24 +13,34 @@ import { Wordmark } from "./wordmark";
 
 /** People outside Studio1 ask for an account here. */
 export function InterestForm() {
+  const submitType = useSubmitType();
   const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  function show(problems: Record<string, string>, form: HTMLFormElement) {
+    setFields(problems);
+    form.querySelector<HTMLElement>(Object.keys(problems).map((name) => `[name="${name}"]`).join())?.focus();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    setBusy(true);
     setError("");
+    const problems: Record<string, string> = {};
+    for (const control of form.querySelectorAll<HTMLInputElement>('[aria-required="true"]')) {
+      if (!control.value.trim()) problems[control.name] = control.type === "email" ? BAD_EMAIL : EMPTY;
+      else if (!control.validity.valid) problems[control.name] = BAD_EMAIL;
+    }
+    if (Object.keys(problems).length) return show(problems, form);
+    setBusy(true);
     setFields({});
     const res = await api("/api/access", "POST", Object.fromEntries(new FormData(form)));
     if (res.ok) return setSent(true);
     setBusy(false);
-    setFields(res.fields);
-    const names = Object.keys(res.fields);
-    setError(names.length ? "" : res.error);
-    form.querySelector<HTMLElement>(names.map((name) => `[name="${name}"]`).join() || "button")?.focus();
+    if (Object.keys(res.fields).length) show(res.fields, form);
+    else setError(res.error);
   }
 
   const field = (name: string, label: string, required: boolean, control: (props: object) => ReactNode, wide = false) => (
@@ -39,11 +50,11 @@ export function InterestForm() {
           {label}
           {required && <i aria-hidden="true"> *</i>}
         </b>
-        <span id={`${name}-info`} data-problem="true">
-          {fields[name]}
-        </span>
       </label>
       {control({ id: name, name, "aria-required": required, "aria-invalid": Boolean(fields[name]), "aria-describedby": `${name}-info` })}
+      <p id={`${name}-info`} className={styles.problem}>
+        {fields[name]}
+      </p>
     </div>
   );
   const input = (type: string, autoComplete: string) =>
@@ -78,11 +89,19 @@ export function InterestForm() {
         <div className={styles.sheet}>
           <h1 className={headline.className}>{sent ? "Interest registered" : "Register interest"}</h1>
           {sent ? (
-            <p className={styles.note}>Thanks. If we can let you in, someone from Studio1 will send you an invitation.</p>
+            <p className={styles.note}>Thanks. Someone from Studio1 will be in touch.</p>
           ) : (
             <>
               <p className={styles.note}>One Forms is open to Studio1 members for now. Tell us who you are and we&apos;ll be in touch.</p>
-              <form method="post" onSubmit={submit} noValidate>
+              <form
+                method="post"
+                onSubmit={submit}
+                onInput={(event) => {
+                  const { name } = event.target as HTMLInputElement;
+                  if (fields[name]) setFields({ ...fields, [name]: "" });
+                }}
+                noValidate
+              >
                 {field("firstName", "First name", true, input("text", "given-name"))}
                 {field("lastName", "Last name", true, input("text", "family-name"))}
                 {field("email", "Email", true, input("email", "email"), true)}
@@ -92,7 +111,7 @@ export function InterestForm() {
                 {field("jobTitle", "Job title", false, input("text", "organization-title"))}
                 {field("purpose", "What is the hardest thing about collecting responses that you’d like us to solve?", false, (props) => <textarea {...props} rows={3} maxLength={1000} />, true)}
                 <p role="alert">{error}</p>
-                <button disabled={busy}>{busy ? "One moment…" : "Register interest"}</button>
+                <button type={submitType} disabled={busy}>{busy ? "One moment…" : "Register interest"}</button>
                 <small>Registering interest doesn&apos;t guarantee access.</small>
               </form>
             </>
