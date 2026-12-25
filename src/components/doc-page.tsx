@@ -1,38 +1,48 @@
 import type { ReactNode } from "react";
 import styles from "./doc-page.module.css";
 import { Header } from "./header";
-import { MakerLogo, SiteLinks } from "./maker";
+import { LanguagePicker } from "./language-picker";
+import { MakerLogo } from "./maker";
+import { SocialLinks } from "./social-links";
 
 export type DocSection = { id: string; title: string; body: ReactNode };
+type Props = { title: string; updated?: string; intro: ReactNode; highlights: { title: string; text: string }[]; sections: DocSection[] };
 
-/** Long reading: the docs, the privacy policy and the terms. */
-export function DocPage({ title, updated, intro, sections }: { title: string; updated?: string; intro: ReactNode; sections: DocSection[] }) {
+/** The docs, the privacy policy and the terms: the key points first, then sections that open on a click. */
+export function DocPage({ title, updated, intro, highlights, sections }: Props) {
   return (
     <>
       <Header />
-      <div className={styles.page}>
-        <nav className={styles.contents} aria-label="On this page">
-          {sections.map(({ id, title }) => (
-            <a key={id} href={`#${id}`}>
-              {title}
-            </a>
+      <main className={styles.page}>
+        <h1 className="display">{title}</h1>
+        {updated && <p className={styles.updated}>Last updated {updated}</p>}
+        <p className={styles.intro}>{intro}</p>
+        <ul className={styles.highlights} aria-label="Key points">
+          {highlights.map(({ title, text }) => (
+            <li key={title}>
+              <b>{title}</b>
+              {text}
+            </li>
           ))}
-        </nav>
-        <main className={styles.body}>
-          <h1 className="display">{title}</h1>
-          {updated && <p className={styles.updated}>Last updated {updated}</p>}
-          <p className={styles.intro}>{intro}</p>
+        </ul>
+        <div className={styles.sections}>
           {sections.map(({ id, title, body }) => (
-            <section key={id} id={id}>
-              <h2>{title}</h2>
-              {body}
-            </section>
+            <details key={id}>
+              <summary>
+                <h2>{title}</h2>
+              </summary>
+              {/* The id is inside, so that a link to a section also opens it. */}
+              <div id={id} className={styles.section}>
+                {body}
+              </div>
+            </details>
           ))}
-        </main>
-      </div>
+        </div>
+      </main>
       <footer className={styles.footer}>
-        <SiteLinks />
+        <SocialLinks className={styles.social} />
         <MakerLogo dark />
+        <LanguagePicker />
       </footer>
     </>
   );

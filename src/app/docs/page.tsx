@@ -21,7 +21,13 @@ export default function Docs() {
       <DocPage
         title="Docs"
         intro="Everything One Forms can do, from your first form to connecting a coding agent."
-        sections={[
+        highlights={[
+        { title: "Describe it", text: "Write what you need, and AI drafts the form." },
+        { title: "Check it", text: "Change any text, or tell the AI what to change." },
+        { title: "Share it", text: "Send the link, or put the form on your own website." },
+        { title: "Read the answers", text: "See charts, or export everything as CSV." },
+      ]}
+      sections={[
           {
             id: "start",
             title: "Make your first form",

@@ -22,10 +22,10 @@ export async function Header() {
           </>
         ) : (
           <>
-            <Link href="/login" className="pill">
+            <Link href="/login" prefetch className="pill">
               Log in
             </Link>
-            <Link href={JOIN.path} className="pill pill-solid">
+            <Link href={JOIN.path} prefetch className="pill pill-solid">
               {JOIN.label}
             </Link>
           </>

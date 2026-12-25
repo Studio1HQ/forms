@@ -17,6 +17,12 @@ export default function Privacy() {
       title="Privacy Policy"
       updated="December 25, 2026"
       intro="This policy explains what personal data One Forms handles, why, and what you can do about it. One Forms is a product of Studio1 (“Studio1”, “we”, “us”)."
+      highlights={[
+        { title: "We don’t sell your data", text: "No ads, and no advertising trackers." },
+        { title: "Your forms don’t train AI", text: "Responses are never sent to the AI." },
+        { title: "Passwords are never stored", text: "We keep only a one-way hash." },
+        { title: "You stay in control", text: "Export responses and delete forms yourself." },
+      ]}
       sections={[
         {
           id: "roles",
@@ -135,6 +141,10 @@ export default function Privacy() {
                     <th scope="row">Google and GitHub</th>
                     <td>Log you in, if you choose them. GitHub also tells us whether a username has starred a repository.</td>
                   </tr>
+                  <tr>
+                    <th scope="row">Google Translate</th>
+                    <td>Shows the docs or these policies in another language, only if you pick one and your browser can&apos;t translate by itself.</td>
+                  </tr>
                 </tbody>
               </table>
               <p>We may also disclose data if the law requires it, to protect people or our rights, or to a successor if the business changes hands. In that case this policy continues to apply until you are told otherwise.</p>
@@ -169,6 +179,7 @@ export default function Privacy() {
                 <li>a login cookie that lasts up to 30 days, and short-lived cookies while you log in with Google or GitHub;</li>
                 <li>a cookie that proves your GitHub username to a form that checks for a star;</li>
                 <li>a cookie that remembers whether you want prices in rupees or dollars, for a year;</li>
+                <li>the language you picked for the docs and policies, kept in your browser;</li>
                 <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab.</li>
               </ul>
             </>

@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: policy("'none'") },
         ],
       },
+      // Logos change rarely. Browsers reuse them for a day, then check for a new one in the background.
+      ...["/agents/:file", "/:file(studio1-.*\\.svg)"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      })),
       // Forms are the only pages other sites may show inside theirs.
       { source: "/embed/:slug", headers: [{ key: "Content-Security-Policy", value: policy("*") }] },
     ];

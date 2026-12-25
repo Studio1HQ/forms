@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { CONTACT } from "@/lib/site";
 
@@ -17,6 +16,12 @@ export default function Terms() {
       title="Terms of Service"
       updated="December 25, 2026"
       intro="These terms are the agreement between you and Studio1 (“Studio1”, “we”, “us”) for using One Forms. By creating an account or using the service, you accept them. If you don’t agree, please don’t use One Forms."
+      highlights={[
+        { title: "Your content is yours", text: "We use it only to run the service for you." },
+        { title: "You decide what to ask", text: "You are responsible for the data you collect." },
+        { title: "Check what AI writes", text: "Review every draft before you publish it." },
+        { title: "Leave whenever you want", text: "Export first, then ask us to close your account." },
+      ]}
       sections={[
         {
           id: "accounts",
@@ -50,7 +55,7 @@ export default function Terms() {
                 <li>ask only for what you need, and handle requests from the people who answered;</li>
                 <li>follow the privacy and marketing laws that apply to you.</li>
               </ul>
-              <p>We process responses only to provide the service, keep them confidential and protected, and delete them when you delete the form. The <Link href="/privacy#sharing">Privacy Policy</Link> lists the services that help us. If your organisation needs a signed data processing agreement, write to {mail}.</p>
+              <p>We process responses only to provide the service, keep them confidential and protected, and delete them when you delete the form. The <a href="/privacy#sharing">Privacy Policy</a> lists the services that help us. If your organisation needs a signed data processing agreement, write to {mail}.</p>
             </>
           ),
         },
@@ -130,7 +135,7 @@ export default function Terms() {
         {
           id: "changes",
           title: "Changes and contact",
-          body: <p>We may update these terms. We will change the date at the top, and tell account holders about important changes before they apply. If you keep using One Forms after that, the new terms apply. If one part turns out to be invalid, the rest still stands. Questions? Write to {mail}.</p>,
+          body: <p>We may update these terms. We will change the date at the top, and tell account holders about important changes before they apply. If you keep using One Forms after that, the new terms apply. Translations are for convenience, and the English version is the one that applies. If one part turns out to be invalid, the rest still stands. Questions? Write to {mail}.</p>,
         },
       ]}
     />
