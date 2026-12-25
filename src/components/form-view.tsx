@@ -84,7 +84,11 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   const step = steps[current];
   const last = current === steps.length - 1;
   // The button stays quiet until this page is filled in. Pressing it early shows what is missing.
-  const missing = validateAnswers(doc, github.login ? { ...answers, ...Object.fromEntries(doc.fields.filter((f) => f.type === "github_star").map((f) => [f.id, github.login])) } : answers).errors;
+  // A star question that asks for GitHub sign-in is answered by the account that signed in.
+  const star = doc.fields.find((f) => f.type === "github_star");
+  const starSignIn = Boolean(star?.signIn && github.signIn);
+  const filled = star && starSignIn && github.login ? { ...answers, [star.id]: github.login } : answers;
+  const missing = validateAnswers(doc, filled).errors;
   const ready = !step.fields.some((f) => missing[f.id]);
 
   function goTo(index: number) {
@@ -124,10 +128,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
-    const star = doc.fields.find((f) => f.type === "github_star");
-    const filled = star && github.login ? { ...answers, [star.id]: github.login } : answers;
     const { errors: found } = validateAnswers(doc, filled);
-    if (star && found[star.id] && github.signIn) found[star.id] = "Continue with GitHub to confirm your account.";
+    if (star && found[star.id] && starSignIn) found[star.id] = "Continue with GitHub to confirm your account.";
     const here = last ? found : Object.fromEntries(Object.entries(found).filter(([id]) => step.fields.some((f) => f.id === id)));
     if (Object.keys(here).length) return showErrors(here, "Check the highlighted questions.");
     if (!last) return goTo(current + 1);

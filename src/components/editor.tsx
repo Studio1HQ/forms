@@ -386,6 +386,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
                   onMoveUp={i > 0 ? () => move(i, -1) : undefined}
                   onMoveDown={i < doc.fields.length - 1 ? () => move(i, 1) : undefined}
                   adders={adders}
+                  githubSignIn={githubSignIn}
                   onDuplicate={() => insert([copyOf(field)], i)}
                   onRemove={() => {
                     setFields(doc.fields.filter((f) => f.id !== field.id));

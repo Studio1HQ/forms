@@ -121,7 +121,7 @@ scripts/          Cloudflare build script
 
 The server checks the respondent's public stars on submit and accepts one response per GitHub account.
 
-- By default people type a username, so they could enter someone else's. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` to require GitHub sign-in instead.
+- People type a username and its public stars are checked, so any public repository works, including one you don't own. They could enter someone else's username. A question with "Ask people to sign in to GitHub" turned on makes them prove the account is theirs; the switch appears when `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` are set.
 - Set `GITHUB_TOKEN`, or star checks fail in production. Without it GitHub allows 60 requests an hour for each address, and Cloudflare shares its addresses between sites, so the allowance is usually used up. A form with a star check then can't be published, and people see "GitHub isn't answering". `/api/health` shows whether the token is set.
 - A confirmed star is remembered for 10 minutes, so checking and then submitting asks GitHub once.
 - Only a person's 1,000 most recent stars are searched.

@@ -24,9 +24,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const { errors, stored } = validateAnswers(form.doc, parsed.data.answers);
   const star = stored.find((a) => a.type === "github_star");
-  const repo = form.doc.fields.find((f) => f.id === star?.id)?.repo;
+  const starField = form.doc.fields.find((f) => f.id === star?.id);
+  const repo = starField?.repo;
 
-  if (star && githubSignInEnabled()) {
+  if (star && starField?.signIn && githubSignInEnabled()) {
     const login = await provenGithubLogin(parsed.data.githubProof);
     if (login) {
       star.value = login;

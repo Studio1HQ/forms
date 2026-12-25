@@ -21,7 +21,9 @@ type Props = {
 export function GithubStar({ field, value, onChange, slug, github, referral, embed, inputProps }: Props) {
   const [checking, setChecking] = useState(false);
   const [outcome, setOutcome] = useState<{ good: boolean; text: string; username: string } | null>(null);
-  const username = github.signIn ? (github.login ?? "") : value.trim().replace(/^@/, "");
+  // Signing in is for questions that ask for it. Everyone else types a username, whose stars are public.
+  const signIn = github.signIn && Boolean(field.signIn);
+  const username = signIn ? (github.login ?? "") : value.trim().replace(/^@/, "");
   const current = outcome?.username === username ? outcome : null;
 
   async function check() {
@@ -60,7 +62,7 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
           <span className="text-dim">No repository chosen yet.</span>
         )}
       </p>
-      {github.signIn ? (
+      {signIn ? (
         github.login ? (
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span>

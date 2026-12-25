@@ -185,7 +185,7 @@ export default function Privacy() {
               <p>We use only what the site needs to work, or to remember a choice you made:</p>
               <ul>
                 <li>a login cookie that lasts up to 30 days, and short-lived cookies while you log in with Google or GitHub;</li>
-                <li>a cookie that proves your GitHub username to a form that checks for a star;</li>
+                <li>a cookie that proves your GitHub username, if a form that checks for a star asks you to sign in to GitHub;</li>
                 <li>a cookie that remembers whether you want prices in rupees or dollars, for a year;</li>
                 <li>the language you picked for the docs and policies, kept in your browser;</li>
                 <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab;</li>

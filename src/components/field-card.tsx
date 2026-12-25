@@ -24,6 +24,8 @@ type Props = {
   onRemove: () => void;
   /** The ways to add something below, beside the open card. */
   adders: ReactNode;
+  /** Whether this site can sign people in to GitHub, so a star check can ask for it. */
+  githubSignIn: boolean;
 };
 
 const QUESTION_TYPES = FIELD_TYPES.filter(isQuestion);
@@ -81,7 +83,7 @@ function RepoBox({ repo, onSave }: { repo: string; onSave: (repo: string) => voi
 }
 
 /** One question, section, text, picture or video. Click to edit it in place. */
-export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders }: Props) {
+export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders, githubSignIn }: Props) {
   const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
   const { type } = field;
   const question = isQuestion(type);
@@ -151,6 +153,15 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
         <label className="block">
           <span className="mb-2 block">Repository people must star</span>
           <RepoBox key={field.repo} repo={field.repo} onSave={(repo) => set({ repo })} />
+        </label>
+      )}
+      {type === "github_star" && githubSignIn && (
+        <label className={styles.choice}>
+          <span>
+            Ask people to sign in to GitHub
+            <span className="text-dim block text-sm">Proves the account is theirs. Without it they type their username, and its public stars are checked.</span>
+          </span>
+          <input type="checkbox" role="switch" className={styles.switch} checked={Boolean(field.signIn)} onChange={(e) => set({ signIn: e.target.checked })} />
         </label>
       )}
       {type === "referral_code" && <p className="text-dim">Create the codes under Share, in Referrals.</p>}

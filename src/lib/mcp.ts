@@ -28,6 +28,7 @@ const field = z.object({
   maxLabel: z.string().max(60).optional().describe("scale only: what the highest number means."),
   media: z.string().max(500).optional().describe("video: a YouTube or Vimeo link. image: people upload pictures in the editor, so leave this out."),
   repo: z.string().max(200).default("").describe('github_star only: the repository to star, as "owner/name".'),
+  signIn: z.boolean().optional().describe("github_star only: people sign in to GitHub to prove the account is theirs. Leave out and they type a username, whose public stars are checked."),
   showIfField: z.string().max(60).default("").describe("Show only if this earlier select, radio, checkboxes or consent field…"),
   showIfValue: z.string().max(200).default("").describe("…has exactly this answer."),
 });

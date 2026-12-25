@@ -104,6 +104,13 @@ test("publishing needs a repository for the star check", () => {
   assert.match(publishProblems(hackathonTemplate).join(), /repository/);
 });
 
+test("a star check asks for GitHub sign-in only when the question says so", () => {
+  const star = { ...newField("github_star", "github"), repo: "a/b" };
+  const saved = (fields: FormDoc["fields"]) => normalizeDoc({ ...hackathonTemplate, fields }).fields.map((f) => f.signIn);
+  assert.deepEqual(saved([star, { ...star, id: "off", signIn: false }]), [undefined, undefined]);
+  assert.deepEqual(saved([{ ...star, signIn: true }, { ...newField("short_text", "name"), signIn: true }]), [true, undefined]);
+});
+
 test("scales, ratings, grids and times only accept what the form offers", () => {
   const fields = [
     { ...newField("scale", "s"), min: 0, max: 10 },

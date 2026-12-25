@@ -90,6 +90,8 @@ export const fieldSchema = z.object({
   maxLabel: z.string().max(60).optional(),
   /** Image: the id of an uploaded picture. Video: its link. */
   media: z.string().max(500).optional(),
+  /** GitHub star check: people sign in to GitHub, which proves the account is theirs. Without it they type a username. */
+  signIn: z.boolean().optional(),
 });
 
 export const MAX_FIELDS = 80;
@@ -186,6 +188,7 @@ function extras(field: Field): Partial<Field> {
     ...(type === "rating" && { max }),
     ...(type === "image" && { media: isImageId(media) ? media : "" }),
     ...(type === "video" && { media: videoPlayer(media) ? media.trim() : "" }),
+    ...(type === "github_star" && field.signIn && { signIn: true }),
   };
 }
 

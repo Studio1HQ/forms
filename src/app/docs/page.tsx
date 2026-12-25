@@ -83,7 +83,7 @@ export default function Docs() {
           {
             id: "stars",
             title: "GitHub star checks",
-            body: <p>Add the question and enter the repository as owner/name. One Forms looks up the person&apos;s public stars and accepts one response per GitHub account. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
+            body: <p>Add the question and enter the repository as owner/name. People type their GitHub username, and One Forms looks up that account&apos;s public stars, so it works for any public repository, including one you don&apos;t own. It accepts one response per GitHub account. Turn on &quot;Ask people to sign in to GitHub&quot; on the question when you need proof that the account is theirs. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
           },
           {
             id: "referrals",
