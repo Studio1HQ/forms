@@ -163,7 +163,7 @@ input.title:focus {
   /* Starts under the button that opens the sidebar. */
   .tabs {
     margin-left: -2.625rem;
-    font-size: 0.8125rem;
+    font-size: clamp(0.6875rem, 4.4cqi, 0.8125rem);
   }
   .tabs > button {
     width: 1rem;

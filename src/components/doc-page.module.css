@@ -95,6 +95,9 @@
   font-size: 0.9375rem;
   scroll-margin-top: 5rem;
 }
+.section [id] {
+  scroll-margin-top: 5rem;
+}
 .section :is(p, ul, ol, table, pre) {
   margin-top: 0.875rem;
 }

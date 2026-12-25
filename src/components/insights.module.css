@@ -13,44 +13,37 @@
 .head h1 {
   font-size: 1.875rem;
 }
-/* One panel: the chart across the top, then two columns. */
-.panel {
+/* Cards under each other, in two columns where there is room. */
+.page {
   --series: #257de0;
+  display: grid;
+  gap: 1rem;
   container-type: inline-size;
+}
+.card {
+  min-width: 0;
+  padding: 1.25rem 1.5rem 1.5rem;
   border: 1px solid var(--hair);
   border-radius: 1.25rem;
 }
-.panel h2 {
+.card h2 {
   font-family: var(--font-headline);
   font-size: 1.0625rem;
   font-weight: 560;
   letter-spacing: -0.01em;
 }
-.panel h2:not(:first-child) {
-  margin-top: 1.75rem;
-}
-.chart {
-  padding: 1.25rem 1.5rem 1.25rem;
-}
-.split {
+.split,
+.split > div,
+.more {
   display: grid;
-  border-top: 1px solid var(--hair);
+  min-width: 0;
+  gap: 1rem;
 }
 .split > div {
-  min-width: 0;
-  padding: 1.25rem 1.5rem 1.5rem;
+  align-content: start;
 }
-.split > div + div {
-  border-top: 1px solid var(--hair);
-}
-@container (min-width: 44rem) {
-  .split {
-    grid-template-columns: 1fr 1fr;
-  }
-  .split > div + div {
-    border-top: 0;
-    border-left: 1px solid var(--hair);
-  }
+.more:empty {
+  display: none;
 }
 
 /* Columns for hours and days. charts.module.css draws the plot itself. */
@@ -103,100 +96,184 @@
     display: none;
   }
 }
+@container (max-width: 17rem) {
+  .ticks span[data-edge="start"] {
+    display: none;
+  }
+}
 
+/* The totals, each in its own card. */
 .counts {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  margin-top: 0.875rem;
+}
+.counts > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1rem 1.25rem 1.125rem;
+  border: 1px solid var(--hair);
+  border-radius: 1.25rem;
+}
+.counts > div:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .counts dt {
   color: var(--dim);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 .counts dd {
-  margin-top: 0.125rem;
+  margin-top: 0.25rem;
   font-family: var(--font-headline);
   font-size: 1.75rem;
   font-weight: 560;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
-}
-.note {
-  margin-top: 0.75rem;
-  color: var(--dim);
-  font-size: 0.8125rem;
+  line-height: 1.2;
 }
 
-/* The newest views. The list scrolls inside the panel. */
-.live {
+/* A name, how many, and its part of the whole, which is also how far the line is filled. */
+.shares {
   display: grid;
-  gap: 0.5rem;
-  max-height: 26rem;
-  margin-top: 0.875rem;
-  overflow-y: auto;
-  border-radius: 0.75rem;
+  align-content: start;
+  min-height: calc(var(--rows, 0) * 2.5rem - 0.25rem);
+  gap: 0.25rem;
+  margin: 0.75rem -0.625rem -0.5rem;
   font-size: 0.875rem;
-  scrollbar-width: thin;
+}
+.shares li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(color-mix(in srgb, var(--series) 12%, transparent) 0 0) 0 0 / var(--part) 100% no-repeat;
+}
+.shares svg {
+  flex: none;
+  width: 1.125rem;
+}
+.shares span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shares b {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+}
+.shares em {
+  width: 2.75rem;
+  color: var(--dim);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Which lines are showing, and the arrows to the next ones. */
+.pager {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  margin: 1rem 0 -0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.pager span {
+  flex: 1;
+}
+.pager button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--ink);
+}
+.pager button:hover {
+  background: var(--raised);
+}
+.pager button:disabled {
+  background: none;
+  opacity: 0.35;
+}
+.traffic .pager {
+  margin-top: auto;
+}
+.traffic > ul:not(:last-child) {
+  margin-bottom: 0.75rem;
+}
+
+/* The newest views. */
+.traffic {
+  display: flex;
+  flex-direction: column;
+}
+.live {
+  min-height: calc(var(--rows, 0) * 3.5625rem);
+  margin: 0.5rem -0.625rem -0.75rem;
+  font-size: 0.875rem;
 }
 .live li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0 0.875rem;
+  display: flex;
+  gap: 0.75rem;
   align-items: center;
-  padding: 0.75rem 0.875rem;
-  border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--raised) 60%, var(--surface));
+  padding: 0.625rem;
 }
-.live li > svg {
-  color: var(--dim);
+.live li + li {
+  border-top: 1px solid var(--hair);
 }
-.live b {
+.live i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--hair);
+  border-radius: 0.625rem;
+}
+.live li > div {
+  flex: 1;
+  min-width: 0;
+}
+.live b,
+.live span {
   display: block;
   overflow: hidden;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.live span {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.live b {
+  font-weight: 500;
+}
+.live span,
+.live time {
   color: var(--dim);
   font-size: 0.8125rem;
 }
 .live time {
-  color: var(--dim);
-  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* A name, how many, and its part of the whole. */
-.shares {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-}
-.shares li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 2.75rem;
-  gap: 0.75rem;
-  align-items: baseline;
-  padding: 0.4375rem 0;
-}
-.shares li + li {
-  border-top: 1px solid var(--hair);
-}
-.shares span {
-  overflow-wrap: anywhere;
-}
-.shares b {
-  color: var(--dim);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.shares em {
-  font-style: normal;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+@container (min-width: 44rem) {
+  .counts {
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  }
+  .counts > div:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .split,
+  .more {
+    grid-template-columns: 1fr 1fr;
+  }
+  .more > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }

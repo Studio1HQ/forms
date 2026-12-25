@@ -3,7 +3,7 @@
 import { ArrowUpRight, BookOpen, CircleAlert, CircleCheck, CircleQuestionMark, Keyboard, Lightbulb, LoaderCircle, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { CHANGES } from "@/lib/changelog";
+import { changeId, CHANGES } from "@/lib/changelog";
 import styles from "./help-menu.module.css";
 
 const SHORTCUTS = [
@@ -98,9 +98,9 @@ export function HelpMenu({ className }: { className: string }) {
         <hr />
         <h2>What’s new</h2>
         <ul>
-          {[...CHANGES.slice(0, 3).map((change) => change.title), "All changes"].map((title) => (
+          {CHANGES.filter((change) => change.main).slice(0, 3).map(({ title }) => (
             <li key={title}>
-              <a href="/docs#whats-new" target="_blank" onClick={close}>
+              <a href={`/docs#${changeId(title)}`} target="_blank" onClick={close}>
                 {title}
               </a>
             </li>

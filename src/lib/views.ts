@@ -13,7 +13,8 @@ const SPAN: Record<Range, string> = { "24h": "24 hours", "7d": "7 days", "30d": 
 const CHART_SPAN: Record<Range, string> = { "24h": "48 hours", "7d": "8 days", "30d": "31 days", "90d": "91 days" };
 /** The chart counts in pieces this long, so the browser can add them up into hours and days of its own time zone. */
 export const SLOT = 900;
-const LIVE = 30;
+/** The newest views, for the Live traffic list. */
+const LIVE = 96;
 
 /** Where Cloudflare places the visitor's network. Other hosts don't say. */
 async function placeOf() {

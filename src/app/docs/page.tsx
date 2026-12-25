@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { JOIN } from "@/lib/access";
 import { AGENTS } from "@/lib/agents";
-import { CHANGES } from "@/lib/changelog";
+import { changeId, CHANGES } from "@/lib/changelog";
 import { FAQ, jsonLd, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -150,7 +150,7 @@ export default function Docs() {
             id: "whats-new",
             title: "What’s new",
             body: CHANGES.map(({ date, title, text }) => (
-              <div key={title}>
+              <div key={title} id={changeId(title)}>
                 <p>
                   <b>{title}</b> · {day.format(new Date(date))}
                 </p>
