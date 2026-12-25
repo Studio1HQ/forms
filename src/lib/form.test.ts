@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { bannerPrompt } from "./design";
+import { keepExtras, newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { hackathonTemplate } from "./templates";
+import { videoPlayer } from "./video";
 
 const complete = {
   first_name: "Asha",
@@ -95,4 +97,44 @@ test("referral codes ignore case and spaces", () => {
 
 test("publishing needs a repository for the star check", () => {
   assert.match(publishProblems(hackathonTemplate).join(), /repository/);
+});
+
+test("scales, ratings, grids and times only accept what the form offers", () => {
+  const fields = [
+    { ...newField("scale", "s"), min: 0, max: 10 },
+    newField("rating", "r"),
+    { ...newField("grid_radio", "g"), rows: ["Mon", "Tue"], options: ["AM", "PM"] },
+    { ...newField("grid_checkbox", "h"), rows: ["Mon"], options: ["AM", "PM"] },
+    newField("time", "t"),
+  ];
+  const doc = normalizeDoc({ ...hackathonTemplate, fields });
+  const good = { s: "0", r: "5", g: ["Mon: AM", "Tue: PM"], h: ["Mon: AM", "Mon: PM"], t: "09:30" };
+  assert.deepEqual(validateAnswers(doc, good).errors, {});
+  for (const [id, bad] of Object.entries({ s: "11", r: "6", g: ["Mon: AM", "Mon: PM"], h: ["Sun: AM"], t: "25:00" })) {
+    assert.deepEqual(Object.keys(validateAnswers(doc, { ...good, [id]: bad }).errors), [id]);
+  }
+  assert.ok(validateAnswers(doc, { ...good, g: ["Mon: AM"] }).errors.g);
+});
+
+test("text, images and videos are shown but never answered", () => {
+  const media = "0b9f7c1e-1111-4222-8333-444455556666";
+  const doc = normalizeDoc({ ...hackathonTemplate, fields: [{ ...newField("image", "pic"), media }, { ...newField("video", "clip"), media: "https://youtu.be/dQw4w9WgXcQ" }, { ...newField("text", "words"), required: true, label: "Read this" }] });
+  assert.deepEqual(validateAnswers(doc, { pic: "x", words: "x" }), { errors: {}, stored: [] });
+  assert.ok(publishProblems(doc).includes("Add at least one question."));
+  // The AI and agents return forms without pictures.
+  const bare = { ...doc, fields: doc.fields.map((f) => ({ ...f, media: undefined })) };
+  assert.equal(keepExtras(bare, doc).fields[0].media, media);
+});
+
+test("only YouTube and Vimeo links become players", () => {
+  assert.equal(videoPlayer("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3"), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  assert.equal(videoPlayer("vimeo.com/76979871"), "https://player.vimeo.com/video/76979871");
+  for (const bad of ["", "javascript:alert(1)", "https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ"]) assert.equal(videoPlayer(bad), "", bad);
+});
+
+test("the banner prompt says the size, and skips an empty idea", () => {
+  const prompt = bannerPrompt("Buildathon", " Pixel trophies. ", "dark");
+  assert.match(prompt, /1600 × 400/);
+  assert.match(prompt, /What it shows: Pixel trophies\.\n/);
+  assert.doesNotMatch(bannerPrompt("Buildathon", "  ", "light"), /What it shows/);
 });

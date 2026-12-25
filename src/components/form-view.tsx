@@ -1,10 +1,12 @@
 "use client";
 
+import { Star } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
+import { gridKey, isBlock, isGrid, scaleOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
 import { useSubmitType } from "@/lib/use-ready";
+import { videoPlayer } from "@/lib/video";
 import { tellHost } from "./embed-bridge";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
@@ -97,7 +99,9 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   function setAnswer(id: string, value: AnswerValue) {
     const next = { ...answers, [id]: value };
     setAnswers(next);
-    setErrors((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== id)));
+    const left = Object.fromEntries(Object.entries(errors).filter(([key]) => key !== id));
+    if (id in errors && !Object.keys(left).length) setMessage("");
+    setErrors(left);
     try {
       if (draftKey) sessionStorage.setItem(draftKey, JSON.stringify(next));
     } catch {}
@@ -190,7 +194,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
           </>
         )}
         <div className={styles.fields}>
-          {step.fields.map((field) => (
+          {step.fields.map((field) => isBlock(field.type) ? <Content key={field.id} field={field} /> : (
             <FieldBlock
               key={field.id}
               field={field}
@@ -229,13 +233,29 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   );
 }
 
-const INPUT_TYPES: Partial<Record<Field["type"], string>> = { email: "email", phone: "tel", url: "url", date: "date" };
+const INPUT_TYPES: Partial<Record<Field["type"], string>> = { email: "email", phone: "tel", url: "url", date: "date", time: "time" };
 
 const AUTOCOMPLETE: [RegExp, string][] = [
   [/^first name$/i, "given-name"],
   [/^(last name|surname)$/i, "family-name"],
   [/^(full |your )?name$/i, "name"],
 ];
+
+/** Text, a picture or a video between the questions. */
+function Content({ field }: { field: Field }) {
+  const player = field.type === "video" ? videoPlayer(field.media ?? "") : "";
+  if (field.type === "image" && !field.media) return null;
+  if (field.type === "video" && !player) return null;
+  return (
+    <div className={`${styles.wide} ${styles.content}`}>
+      {field.label && <h3>{field.label}</h3>}
+      {field.help && <p>{field.help}</p>}
+      {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
+      {field.type === "image" && <img src={`/api/banners/${field.media}`} alt={field.label} />}
+      {player && <iframe src={player} title={field.label || "Video"} loading="lazy" allowFullScreen />}
+    </div>
+  );
+}
 
 type BlockProps = {
   field: Field;
@@ -293,6 +313,90 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
               {option}
             </label>
           ))}
+        </div>
+        {problem}
+      </fieldset>
+    );
+  }
+
+  if (field.type === "scale" || field.type === "rating") {
+    const { values } = scaleOf(field);
+    const stars = field.type === "rating";
+    return (
+      <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
+        <legend className="mb-2 text-sm font-medium">
+          {label}
+          {mark}
+        </legend>
+        {help}
+        <div className={stars ? styles.stars : styles.scale}>
+          {values.map((n) => (
+            <label key={n} data-on={stars ? Number(n) <= Number(text) || undefined : undefined}>
+              <input type="radio" name={id} className="sr-only" aria-label={stars ? `${n} of ${values.length} stars` : undefined} checked={text === n} onChange={() => onChange(n)} />
+              {stars ? <Star size={28} strokeWidth={1.5} aria-hidden="true" /> : n}
+            </label>
+          ))}
+        </div>
+        {!stars && (field.minLabel || field.maxLabel) && (
+          <p className="mt-2 flex justify-between gap-4 text-sm text-dim">
+            <span>{field.minLabel}</span>
+            <span className="text-right">{field.maxLabel}</span>
+          </p>
+        )}
+        {problem}
+      </fieldset>
+    );
+  }
+
+  if (isGrid(field.type)) {
+    const many = field.type === "grid_checkbox";
+    const chosen = Array.isArray(value) ? value : [];
+    const rows = field.rows ?? [];
+    return (
+      <fieldset data-field={field.id} className={`${span} min-w-0`} aria-describedby={describedBy}>
+        <legend className="mb-2 text-sm font-medium">
+          {label}
+          {mark}
+        </legend>
+        {help}
+        <div className={styles.gridBox}>
+          <table className={styles.grid}>
+            <thead>
+              <tr>
+                <td />
+                {field.options.map((column) => (
+                  <th key={column} scope="col">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={row}>
+                  <th scope="row">{row}</th>
+                  {field.options.map((column) => {
+                    const key = gridKey(row, column);
+                    const others = many ? chosen.filter((v) => v !== key) : chosen.filter((v) => !field.options.some((c) => v === gridKey(row, c)));
+                    return (
+                      <td key={column}>
+                        <label>
+                          <input
+                            type={many ? "checkbox" : "radio"}
+                            name={`${id}-${i}`}
+                            className="tick"
+                            aria-label={key}
+                            checked={chosen.includes(key)}
+                            onChange={(e) => onChange(e.target.checked ? [...others, key] : others)}
+                          />
+                        </label>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
         {problem}
       </fieldset>

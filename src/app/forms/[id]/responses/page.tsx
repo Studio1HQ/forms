@@ -54,7 +54,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
 
   return (
     <DashboardFrame user={user} flush>
-      <FormBar id={form.id} title={form.doc.title} status={form.status} tab="responses" owner={owner} />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="responses" owner={owner} />
       <div className="w-full flex-1 px-5 py-10 sm:px-6">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>

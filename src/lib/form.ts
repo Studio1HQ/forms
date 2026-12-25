@@ -1,47 +1,74 @@
 import { z } from "zod";
-import { designOf, designSchema } from "./design";
+import { designOf, designSchema, isImageId } from "./design";
+import { videoPlayer } from "./video";
 
 export const FIELD_TYPES = [
   "short_text",
   "long_text",
+  "radio",
+  "checkboxes",
+  "select",
+  "scale",
+  "rating",
+  "grid_radio",
+  "grid_checkbox",
+  "date",
+  "time",
   "email",
   "phone",
   "url",
   "number",
-  "date",
-  "select",
-  "radio",
-  "checkboxes",
   "consent",
   "github_star",
   "referral_code",
   "section",
+  "text",
+  "image",
+  "video",
 ] as const;
 
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 export const FIELD_LABELS: Record<FieldType, string> = {
   short_text: "Short answer",
-  long_text: "Long answer",
+  long_text: "Paragraph",
+  radio: "Multiple choice",
+  checkboxes: "Checkboxes",
+  select: "Dropdown",
+  scale: "Linear scale",
+  rating: "Rating",
+  grid_radio: "Multiple choice grid",
+  grid_checkbox: "Checkbox grid",
+  date: "Date",
+  time: "Time",
   email: "Email",
   phone: "Phone",
   url: "Link",
   number: "Number",
-  date: "Date",
-  select: "Dropdown",
-  radio: "Single choice",
-  checkboxes: "Multiple choice",
   consent: "Agreement",
   github_star: "GitHub star check",
   referral_code: "Referral code",
   section: "Section",
+  text: "Title and description",
+  image: "Image",
+  video: "Video",
 };
 
 export const hasOptions = (type: FieldType) => type === "select" || type === "radio" || type === "checkboxes";
+export const isGrid = (type: FieldType) => type === "grid_radio" || type === "grid_checkbox";
+/** Text, pictures and videos between the questions. */
+export const isBlock = (type: FieldType) => type === "text" || type === "image" || type === "video";
+export const isQuestion = (type: FieldType) => type !== "section" && !isBlock(type);
+/** Too wide to share a row with another question. */
+const FULL_WIDTH: FieldType[] = ["long_text", "github_star", "consent", "checkboxes", "scale", "rating", "grid_radio", "grid_checkbox"];
+export const canBeHalf = (type: FieldType) => isQuestion(type) && !FULL_WIDTH.includes(type);
+
+/** One choice in a grid. The answer to a grid is a list of these. */
+export const gridKey = (row: string, column: string) => `${row}: ${column}`;
 
 /**
- * Every property is required and flat, with "" meaning "not set". The AI's structured
- * output uses this same shape, so generated and hand-built forms are identical.
+ * Flat, with "" meaning "not set". The AI's structured output uses this same shape, so generated and
+ * hand-built forms are identical. The optional properties are missing on forms made before they existed.
  */
 export const fieldSchema = z.object({
   id: z.string().max(60),
@@ -54,7 +81,18 @@ export const fieldSchema = z.object({
   repo: z.string().max(200),
   showIfField: z.string().max(60),
   showIfValue: z.string().max(200),
+  /** Grids: the questions down the side. Their columns are in "options". */
+  rows: z.array(z.string().max(200)).max(30).optional(),
+  /** Linear scale: 0 or 1 up to 2 to 10. Rating: "max" is the number of stars. */
+  min: z.number().optional(),
+  max: z.number().optional(),
+  minLabel: z.string().max(60).optional(),
+  maxLabel: z.string().max(60).optional(),
+  /** Image: the id of an uploaded picture. Video: its link. */
+  media: z.string().max(500).optional(),
 });
+
+export const MAX_FIELDS = 80;
 
 export const formDocSchema = z.object({
   title: z.string().max(200),
@@ -63,7 +101,7 @@ export const formDocSchema = z.object({
   submitLabel: z.string().max(60),
   successTitle: z.string().max(200),
   successMessage: z.string().max(1000),
-  fields: z.array(fieldSchema).max(80),
+  fields: z.array(fieldSchema).max(MAX_FIELDS),
   /** Missing on forms that keep the standard look. Read it with designOf. */
   design: designSchema.optional(),
   /** The button after someone submits. Shown only when the owner's plan has it. */
@@ -114,12 +152,54 @@ export function newField(type: FieldType, id: string): Field {
     type,
     label: type === "github_star" ? "GitHub username" : type === "referral_code" ? "Referral code" : "",
     help: "",
-    required: type !== "section" && type !== "referral_code",
+    required: isQuestion(type) && type !== "referral_code",
     half: false,
-    options: hasOptions(type) ? ["Option 1", "Option 2"] : [],
+    options: hasOptions(type) ? ["Option 1", "Option 2"] : isGrid(type) ? ["Column 1", "Column 2"] : [],
     repo: "",
     showIfField: "",
     showIfValue: "",
+    ...(isGrid(type) && { rows: ["Row 1", "Row 2"] }),
+    ...(type === "scale" && { min: 1, max: 5 }),
+    ...(type === "rating" && { max: 5 }),
+  };
+}
+
+const between = (value: number | undefined, low: number, high: number, usual: number) =>
+  Number.isFinite(value) ? Math.min(high, Math.max(low, Math.round(value!))) : usual;
+
+/** The numbers someone can choose on a scale or rating. */
+export function scaleOf(field: Field) {
+  const min = field.type === "rating" ? 1 : between(field.min, 0, 1, 1);
+  const max = field.type === "rating" ? between(field.max, 3, 10, 5) : between(field.max, 2, 10, 5);
+  return { min, max, values: Array.from({ length: max - min + 1 }, (_, i) => String(min + i)) };
+}
+
+const unique = (list: string[]) => [...new Set(list.map((o) => o.trim()).filter(Boolean))];
+
+/** What only some kinds of question have, checked and without leftovers from an earlier type. */
+function extras(field: Field): Partial<Field> {
+  const { type, media = "" } = field;
+  const { min, max } = scaleOf(field);
+  return {
+    ...(isGrid(type) && { rows: unique(field.rows ?? []) }),
+    ...(type === "scale" && { min, max, minLabel: field.minLabel?.trim() ?? "", maxLabel: field.maxLabel?.trim() ?? "" }),
+    ...(type === "rating" && { max }),
+    ...(type === "image" && { media: isImageId(media) ? media : "" }),
+    ...(type === "video" && { media: videoPlayer(media) ? media.trim() : "" }),
+  };
+}
+
+/** Carries over what the AI and coding agents don't handle: pictures, the design and the last button. */
+export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
+  const { design, doneLink } = current;
+  return {
+    ...(design && { design }),
+    ...(doneLink && { doneLink }),
+    ...next,
+    fields: next.fields.map((field) => {
+      const media = field.media || current.fields.find((f) => f.id === field.id && f.type === field.type)?.media;
+      return media ? { ...field, media } : field;
+    }),
   };
 }
 
@@ -145,18 +225,19 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
       source &&
       (source.type === "consent" ||
         (hasOptions(source.type) && source.options.some((o) => o.trim() === wantedValue && wantedValue)));
+    const { id, type } = field;
     return {
-      ...field,
+      id,
+      type,
       label: field.label.trim(),
       help: field.help.trim(),
-      required: field.type === "section" ? false : field.required,
-      half: ["section", "long_text", "github_star", "consent", "checkboxes"].includes(field.type) ? false : field.half,
-      options: hasOptions(field.type)
-        ? [...new Set(field.options.map((o) => o.trim()).filter(Boolean))]
-        : [],
+      required: isQuestion(type) && field.required,
+      half: canBeHalf(type) && field.half,
+      options: hasOptions(type) || isGrid(type) ? unique(field.options) : [],
       repo: field.type === "github_star" ? parseRepo(field.repo) : "",
       showIfField: conditional ? target : "",
       showIfValue: conditional ? wantedValue || "Yes" : "",
+      ...extras(field),
     };
   });
 
@@ -177,11 +258,16 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
 /** Problems that must be fixed before a form can go live. */
 export function publishProblems(doc: FormDoc): string[] {
   const problems: string[] = [];
-  if (!doc.fields.some((f) => f.type !== "section")) problems.push("Add at least one question.");
+  if (!doc.fields.some((f) => isQuestion(f.type))) problems.push("Add at least one question.");
   for (const field of doc.fields) {
     const name = field.label || FIELD_LABELS[field.type];
-    if (!field.label) problems.push(`Add a label to the "${FIELD_LABELS[field.type]}" question.`);
+    if (field.type === "image" && !field.media) problems.push("Choose a picture for the empty image block, or remove it.");
+    if (field.type === "video" && !field.media) problems.push("Add a YouTube or Vimeo link to the empty video block, or remove it.");
+    if (field.type === "text" && !field.label && !field.help) problems.push("Write something in the empty text block, or remove it.");
+    if (isBlock(field.type)) continue;
+    if (!field.label) problems.push(field.type === "section" ? "Give every section a title." : `Write a question for "${FIELD_LABELS[field.type]}".`);
     if (hasOptions(field.type) && field.options.length === 0) problems.push(`Add options to "${name}".`);
+    if (isGrid(field.type) && !(field.options.length && field.rows?.length)) problems.push(`Add rows and columns to "${name}".`);
     if (field.type === "github_star" && !field.repo) problems.push(`Choose the repository to star for "${name}".`);
   }
   if (doc.fields.filter((f) => f.type === "github_star").length > 1) {
@@ -234,6 +320,13 @@ function checkValue(field: Field, value: AnswerValue): string | null {
   if (field.type === "checkboxes") {
     return (value as string[]).every((v) => field.options.includes(v)) ? null : "Choose from the listed options.";
   }
+  if (isGrid(field.type)) {
+    const chosen = value as string[];
+    const perRow = (field.rows ?? []).map((row) => chosen.filter((v) => field.options.some((column) => v === gridKey(row, column))).length);
+    if (perRow.reduce((sum, n) => sum + n, 0) < chosen.length) return "Choose from the listed options.";
+    if (field.type === "grid_radio" && perRow.some((n) => n > 1)) return "Choose one answer in each row.";
+    return field.required && perRow.includes(0) ? "Answer every row." : null;
+  }
   const text = value as string;
   if (text.length > (field.type === "long_text" ? 10_000 : 500)) return "This answer is too long.";
   switch (field.type) {
@@ -247,6 +340,11 @@ function checkValue(field: Field, value: AnswerValue): string | null {
       return Number.isFinite(Number(text)) ? null : "Enter a number.";
     case "date":
       return z.iso.date().safeParse(text).success ? null : "Enter a valid date.";
+    case "time":
+      return /^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? null : "Enter a valid time.";
+    case "scale":
+    case "rating":
+      return scaleOf(field).values.includes(text) ? null : "Choose one of the numbers.";
     case "select":
     case "radio":
       return field.options.includes(text) ? null : "Choose one of the listed options.";
@@ -264,26 +362,33 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
   const answers: Answers = {};
   for (const field of doc.fields) {
     const value = raw[field.id];
+    if (!isQuestion(field.type)) continue;
     if (field.type === "consent") answers[field.id] = value === true;
-    else if (field.type === "checkboxes") {
+    else if (field.type === "checkboxes" || isGrid(field.type)) {
       answers[field.id] = Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === "string"))] : [];
     } else if (field.type === "github_star") {
       answers[field.id] = typeof value === "string" ? value.trim().replace(/^@/, "") : "";
     } else if (field.type === "referral_code") {
       answers[field.id] = typeof value === "string" ? cleanCode(value) : "";
-    } else if (field.type !== "section") answers[field.id] = typeof value === "string" ? value.trim() : "";
+    } else answers[field.id] = typeof value === "string" ? value.trim() : "";
   }
 
   const errors: Record<string, string> = {};
   const stored: StoredAnswer[] = [];
   for (const field of visibleFields(doc, answers)) {
-    if (field.type === "section") continue;
+    if (!isQuestion(field.type)) continue;
     const value = answers[field.id];
     const empty = value === "" || value === false || (Array.isArray(value) && value.length === 0);
     if (empty) {
       if (field.required) {
         errors[field.id] =
-          field.type === "consent" ? "You need to agree to this to continue." : hasOptions(field.type) ? "Choose an option." : "This is required.";
+          field.type === "consent"
+            ? "You need to agree to this to continue."
+            : isGrid(field.type)
+              ? "Answer every row."
+              : hasOptions(field.type) || field.type === "scale" || field.type === "rating"
+                ? "Choose an option."
+                : "This is required.";
       }
     } else {
       const problem = checkValue(field, value);

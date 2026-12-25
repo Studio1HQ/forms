@@ -1,86 +1,99 @@
 "use client";
 
-import { useRef } from "react";
-import { FIELD_LABELS, FIELD_TYPES, hasOptions, newField, type Field, type FieldType } from "@/lib/form";
+import { ArrowDown, ArrowUp, Circle, Columns2, Copy, Split, Square, Trash2, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, newField, scaleOf, type Field, type FieldType } from "@/lib/form";
+import { videoPlayer } from "@/lib/video";
+import { AnswerGhost } from "./answer-ghost";
+import styles from "./editor.module.css";
+import { IconButton } from "./icon-button";
+import { PictureButton } from "./picture-button";
+import { SilverIcon } from "./silver";
 
 type Props = {
+  formId: string;
   field: Field;
   earlier: Field[];
+  /** On sections, once a form has more than one: "Section 2 of 3". */
+  tab?: string;
   open: boolean;
   onOpen: () => void;
-  onClose: () => void;
   onChange: (field: Field) => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  /** The ways to add something below, beside the open card. */
+  adders: ReactNode;
 };
 
-const FULL_WIDTH: FieldType[] = ["section", "long_text", "github_star", "consent", "checkboxes"];
-const QUESTION_TYPES = FIELD_TYPES.filter((t) => t !== "section");
+const QUESTION_TYPES = FIELD_TYPES.filter(isQuestion);
+const UNTITLED: Partial<Record<FieldType, string>> = { section: "Untitled section", text: "Untitled title", image: "", video: "" };
+const TITLES: Partial<Record<FieldType, string>> = { section: "Section title", text: "Title", image: "Image title", video: "Video title" };
 
-/** One question or section. Click to edit it in place. */
-export function FieldCard({ field, earlier, open, onOpen, onClose, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove }: Props) {
+/** One question, section, text, picture or video. Click to edit it in place. */
+export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders }: Props) {
   const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
-  const isSection = field.type === "section";
+  const { type } = field;
+  const question = isQuestion(type);
+  const heading = type === "section" || type === "text";
   const sources = earlier.filter((f) => hasOptions(f.type) || f.type === "consent");
   const source = sources.find((f) => f.id === field.showIfField);
+  const [asksIf, setAsksIf] = useState(false);
   const choices = (f: Field) => (f.type === "consent" ? ["Yes"] : f.options.filter(Boolean));
 
-  if (!open) {
-    const details = [
-      isSection ? "" : FIELD_LABELS[field.type],
-      isSection ? field.help : "",
-      field.options.filter(Boolean).join(", "),
-      field.type === "github_star" ? field.repo || "No repository chosen" : "",
-      source ? `Shown if "${source.label}" is ${field.showIfValue}` : "",
-    ].filter(Boolean);
-    return (
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`block w-full text-left ${isSection ? "border-b border-line px-1 pt-10 pb-3 hover:border-ink" : "rounded-xl border border-hair p-5 hover:border-line"}`}
-      >
-        <span className={`block break-words ${isSection ? "text-xl font-medium tracking-tight" : ""}`}>
-          {field.label || (isSection ? "Untitled section" : "Untitled question")}
-          {field.required && !isSection && " *"}
-        </span>
-        {details.length > 0 && <span className="mt-1 line-clamp-2 block text-sm text-dim">{details.join(". ")}</span>}
-      </button>
-    );
+  function changeType(next: FieldType) {
+    const fresh = newField(next, field.id);
+    set({
+      type: next,
+      options: hasOptions(next) || isGrid(next) ? (field.options.some(Boolean) ? field.options : fresh.options) : field.options,
+      rows: isGrid(next) ? (field.rows ?? fresh.rows) : undefined,
+      min: fresh.min,
+      max: fresh.max,
+    });
   }
 
-  return (
-    <div className="space-y-4 rounded-xl border border-ink bg-panel p-5 text-sm">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <label className={isSection ? "block sm:col-span-2" : "block"}>
-          <span className="mb-2 block">{isSection ? "Section title" : "Question"}</span>
-          <input className="control" autoFocus maxLength={300} value={field.label} onChange={(e) => set({ label: e.target.value })} />
-        </label>
-        {!isSection && (
-          <label className="block">
-            <span className="mb-2 block">Type</span>
-            <select
-              className="control"
-              value={field.type}
-              onChange={(e) => {
-                const type = e.target.value as FieldType;
-                set({ type, options: field.options.length ? field.options : newField(type, "").options });
-              }}
-            >
-              {QUESTION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {FIELD_LABELS[t]}
-                </option>
-              ))}
-            </select>
-          </label>
+  const card = open ? (
+    <div data-card data-open className={`${styles.card} space-y-4 text-sm`}>
+      <div className={question ? "grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]" : ""}>
+        {question ? (
+          <input className="control" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(e) => set({ label: e.target.value })} />
+        ) : (
+          <input
+            className={`${styles.plain} ${heading ? "text-xl font-medium tracking-tight" : "text-base"}`}
+            autoFocus
+            aria-label={TITLES[type]}
+            placeholder={TITLES[type]}
+            maxLength={300}
+            value={field.label}
+            onChange={(e) => set({ label: e.target.value })}
+          />
+        )}
+        {question && (
+          <select className="control" aria-label="Type" value={type} onChange={(e) => changeType(e.target.value as FieldType)}>
+            {QUESTION_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {FIELD_LABELS[t]}
+              </option>
+            ))}
+          </select>
         )}
       </div>
 
-      {hasOptions(field.type) && <Options options={field.options} onChange={(options) => set({ options })} />}
+      {type !== "image" && type !== "video" && (
+        <textarea className={styles.plain} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} />
+      )}
 
-      {field.type === "github_star" && (
+      {hasOptions(type) && <Options name="Option" type={type} options={field.options} onChange={(options) => set({ options })} />}
+      {isGrid(type) && (
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Options name="Row" options={field.rows ?? []} onChange={(rows) => set({ rows })} />
+          <Options name="Column" type={type === "grid_radio" ? "radio" : "checkboxes"} options={field.options} onChange={(options) => set({ options })} />
+        </div>
+      )}
+      {(type === "scale" || type === "rating") && <Range field={field} set={set} />}
+
+      {type === "github_star" && (
         <label className="block">
           <span className="mb-2 block">Repository people must star</span>
           {/* Saved when you leave the box, so half-typed names aren't looked up on GitHub. */}
@@ -94,14 +107,25 @@ export function FieldCard({ field, earlier, open, onOpen, onClose, onChange, onM
           />
         </label>
       )}
-      {field.type === "referral_code" && <p className="text-dim">Create the codes on the Referrals tab.</p>}
+      {type === "referral_code" && <p className="text-dim">Create the codes under Share, in Referrals.</p>}
 
-      <label className="block">
-        <span className="mb-2 block">{isSection ? "Description" : "Help text"}</span>
-        <input className="control" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} />
-      </label>
+      {type === "image" && (
+        <>
+          <AnswerGhost field={field} />
+          <div className="flex flex-wrap items-center gap-2">
+            <PictureButton formId={formId} label={field.media ? "Change picture" : "Upload a picture"} name="Picture" onUpload={(media) => set({ media })} />
+          </div>
+        </>
+      )}
+      {type === "video" && (
+        <>
+          <input type="url" className="control" aria-label="Video link" placeholder="YouTube or Vimeo link" maxLength={500} value={field.media ?? ""} onChange={(e) => set({ media: e.target.value })} />
+          {field.media && !videoPlayer(field.media) && <p className="text-bad">Use a link to a YouTube or Vimeo video.</p>}
+          {videoPlayer(field.media ?? "") && <iframe className={styles.video} src={videoPlayer(field.media!)} title={field.label || "Video"} loading="lazy" allowFullScreen />}
+        </>
+      )}
 
-      {sources.length > 0 && (
+      {sources.length > 0 && (source || asksIf) && (
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="mb-2 block">Show only if</span>
@@ -134,44 +158,84 @@ export function FieldCard({ field, earlier, open, onOpen, onClose, onChange, onM
         </div>
       )}
 
-      {!isSection && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <label className="flex gap-2">
-            <input type="checkbox" className="tick" checked={field.required} onChange={(e) => set({ required: e.target.checked })} />
+      <div className={styles.footer}>
+        <IconButton Icon={ArrowUp} name="Move up" disabled={!onMoveUp} onClick={onMoveUp} />
+        <IconButton Icon={ArrowDown} name="Move down" disabled={!onMoveDown} onClick={onMoveDown} />
+        <span className="flex-1" />
+        {sources.length > 0 && <IconButton Icon={Split} name="Show only if" aria-pressed={Boolean(source) || asksIf} disabled={Boolean(source)} onClick={() => setAsksIf(!asksIf)} />}
+        {canBeHalf(type) && <IconButton Icon={Columns2} name="Half width" aria-pressed={field.half} onClick={() => set({ half: !field.half })} />}
+        <IconButton Icon={Copy} name="Duplicate" onClick={onDuplicate} />
+        <IconButton Icon={Trash2} name="Delete" onClick={onRemove} />
+        {question && (
+          <label className={styles.required}>
             Required
+            <input type="checkbox" role="switch" className={styles.switch} checked={field.required} onChange={(e) => set({ required: e.target.checked })} />
           </label>
-          {!FULL_WIDTH.includes(field.type) && (
-            <label className="flex gap-2">
-              <input type="checkbox" className="tick" checked={field.half} onChange={(e) => set({ half: e.target.checked })} />
-              Half width
-            </label>
-          )}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2 border-t border-hair pt-4">
-        <button type="button" className="pill" disabled={!onMoveUp} onClick={onMoveUp}>
-          Move up
-        </button>
-        <button type="button" className="pill" disabled={!onMoveDown} onClick={onMoveDown}>
-          Move down
-        </button>
-        <button type="button" className="pill" onClick={onDuplicate}>
-          Duplicate
-        </button>
-        <button type="button" className="pill text-bad" onClick={onRemove}>
-          Remove
-        </button>
-        <button type="button" className="pill pill-solid ml-auto" onClick={onClose}>
-          Done
-        </button>
+        )}
       </div>
+    </div>
+  ) : (
+    <button type="button" data-card onClick={onOpen} className={styles.card}>
+      {(field.label || UNTITLED[type] !== "") && (
+        <span className={`block ${heading ? "text-xl font-medium tracking-tight" : ""}`}>
+          {field.label || (UNTITLED[type] ?? "Untitled question")}
+          {field.required && question && <span className={styles.star}> *</span>}
+        </span>
+      )}
+      {!field.label && (type === "image" || type === "video") && <span className="sr-only">{FIELD_LABELS[type]}</span>}
+      {field.help && <span className="mt-1 block text-sm whitespace-pre-line text-dim">{field.help}</span>}
+      <AnswerGhost field={field} />
+      {source && (
+        <span className="mt-3 flex items-center gap-2 text-sm text-dim">
+          <SilverIcon Icon={Split} size={16} />
+          Shown if “{source.label}” is {field.showIfValue}
+        </span>
+      )}
+    </button>
+  );
+
+  return (
+    <div className={`${styles.item} ${tab ? styles.tabbed : ""}`}>
+      {tab && <span className={styles.tab}>{tab}</span>}
+      {card}
+      {open && adders}
     </div>
   );
 }
 
-function Options({ options, onChange }: { options: string[]; onChange: (options: string[]) => void }) {
+/** The ends of a scale, or the number of stars. */
+function Range({ field, set }: { field: Field; set: (patch: Partial<Field>) => void }) {
+  const { min, max } = scaleOf(field);
+  const pick = (name: string, value: number, from: number, to: number, onPick: (n: number) => void) => (
+    <select className="control" aria-label={name} value={value} onChange={(e) => onPick(Number(e.target.value))}>
+      {Array.from({ length: to - from + 1 }, (_, i) => (
+        <option key={i}>{from + i}</option>
+      ))}
+    </select>
+  );
+  if (field.type === "rating") {
+    return (
+      <div className="flex max-w-44 items-center gap-3">
+        Stars
+        {pick("Stars", max, 3, 10, (n) => set({ max: n }))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3">
+      {pick("Lowest number", min, 0, 1, (n) => set({ min: n }))}
+      <input className="control" aria-label="Lowest label" placeholder="Label" maxLength={60} value={field.minLabel ?? ""} onChange={(e) => set({ minLabel: e.target.value })} />
+      {pick("Highest number", max, 2, 10, (n) => set({ max: n }))}
+      <input className="control" aria-label="Highest label" placeholder="Label" maxLength={60} value={field.maxLabel ?? ""} onChange={(e) => set({ maxLabel: e.target.value })} />
+    </div>
+  );
+}
+
+type OptionsProps = { name: "Option" | "Row" | "Column"; type?: FieldType; options: string[]; onChange: (options: string[]) => void };
+
+function Options({ name, type, options, onChange }: OptionsProps) {
   const list = useRef<HTMLDivElement>(null);
+  const Mark = type === "radio" ? Circle : type === "checkboxes" ? Square : null;
 
   function addAt(index: number, values = [""]) {
     onChange([...options.slice(0, index), ...values, ...options.slice(index)]);
@@ -179,14 +243,18 @@ function Options({ options, onChange }: { options: string[]; onChange: (options:
   }
 
   return (
-    <fieldset>
-      <legend className="mb-2">Options</legend>
-      <div ref={list} className="space-y-2">
+    <fieldset className="min-w-0">
+      <legend className={name === "Option" ? "sr-only" : "mb-2"}>{name}s</legend>
+      <div ref={list} className="space-y-1">
         {options.map((option, i) => (
-          <div key={i} className="flex gap-2">
+          <div key={i} className="flex items-center gap-2.5">
+            <span className="grid w-5 flex-none place-items-center text-muted tabular-nums" aria-hidden="true">
+              {Mark ? <SilverIcon Icon={Mark} /> : `${i + 1}.`}
+            </span>
             <input
-              className="control"
-              aria-label={`Option ${i + 1}`}
+              className={styles.plain}
+              aria-label={`${name} ${i + 1}`}
+              placeholder={`${name} ${i + 1}`}
               maxLength={200}
               value={option}
               onChange={(e) => onChange(options.map((o, n) => (n === i ? e.target.value : o)))}
@@ -203,20 +271,12 @@ function Options({ options, onChange }: { options: string[]; onChange: (options:
                 addAt(i + 1, lines);
               }}
             />
-            <button
-              type="button"
-              className="pill min-h-10"
-              aria-label={`Remove option ${i + 1}`}
-              disabled={options.length === 1}
-              onClick={() => onChange(options.filter((_, n) => n !== i))}
-            >
-              Remove
-            </button>
+            <IconButton Icon={X} name={`Remove ${name.toLowerCase()} ${i + 1}`} disabled={options.length === 1} onClick={() => onChange(options.filter((_, n) => n !== i))} />
           </div>
         ))}
       </div>
-      <button type="button" className="pill mt-3" onClick={() => addAt(options.length)}>
-        Add option
+      <button type="button" className="mt-2 ml-7.5 py-1.5 text-dim hover:text-ink" onClick={() => addAt(options.length)}>
+        Add {name.toLowerCase()}
       </button>
     </fieldset>
   );

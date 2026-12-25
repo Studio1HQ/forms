@@ -1,7 +1,7 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { hasOptions, type Field, type FormDoc } from "./form";
+import { gridKey, hasOptions, isGrid, isQuestion, scaleOf, type Field, type FormDoc } from "./form";
 
 export type Bar = { label: string; count: number };
 export type Question = { id: string; label: string; answered: number } & (
@@ -50,8 +50,8 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
     return (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as T[];
   };
   const mine = sql`submissions.form_id = ${formId} and ${source}`;
-  const questions = doc.fields.filter((f) => f.type !== "section" && f.type !== "referral_code");
-  const counted = (f: Field) => hasOptions(f.type) || f.type === "consent" || f.type === "number";
+  const questions = doc.fields.filter((f) => isQuestion(f.type) && f.type !== "referral_code");
+  const counted = (f: Field) => hasOptions(f.type) || isGrid(f.type) || ["consent", "number", "scale", "rating"].includes(f.type);
   const ids = (fields: Field[]) => sql`(${sql.join([sql`''`, ...fields.map((f) => sql`${f.id}`)], sql`, `)})`;
   const given = sql`a.item->'value' not in ('""'::jsonb, '[]'::jsonb)`;
 
@@ -112,18 +112,20 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
       if (field.type === "consent") {
         return { ...base, kind: "bars", several: false, bars: [{ label: "Agreed", count: countOf("true") }, { label: "Didn't agree", count: countOf("false") }] };
       }
-      if (hasOptions(field.type)) {
+      if (hasOptions(field.type) || isGrid(field.type)) {
+        const options = isGrid(field.type) ? (field.rows ?? []).flatMap((row) => field.options.map((column) => gridKey(row, column))) : field.options;
         // Options that were renamed or removed still show if someone picked them.
-        const old = own.map((v) => v.value).filter((v) => !field.options.includes(v));
-        return { ...base, kind: "bars", several: field.type === "checkboxes", bars: [...field.options, ...old].map((label) => ({ label, count: countOf(label) })) };
+        const old = own.map((v) => v.value).filter((v) => !options.includes(v));
+        return { ...base, kind: "bars", several: field.type === "checkboxes" || field.type === "grid_checkbox", bars: [...options, ...old].map((label) => ({ label, count: countOf(label) })) };
       }
-      const numbers = field.type === "number" ? own.map((v) => ({ value: Number(v.value), count: v.count })).filter((v) => Number.isFinite(v.value)) : [];
+      const scale = field.type === "scale" || field.type === "rating";
+      const numbers = scale || field.type === "number" ? own.map((v) => ({ value: Number(v.value), count: v.count })).filter((v) => Number.isFinite(v.value)) : [];
       if (numbers.length) {
         const amount = numbers.reduce((sum, v) => sum + v.count, 0);
         return {
           ...base,
           kind: "numbers",
-          bars: numberBars(numbers),
+          bars: scale ? scaleOf(field).values.map((label) => ({ label, count: countOf(label) })) : numberBars(numbers),
           average: numbers.reduce((sum, v) => sum + v.value * v.count, 0) / amount,
           lowest: Math.min(...numbers.map((v) => v.value)),
           highest: Math.max(...numbers.map((v) => v.value)),

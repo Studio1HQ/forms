@@ -1,25 +1,31 @@
 "use client";
 
+import { CaseSensitive, CirclePlus, FileInput, Image as Picture, Rows2, SquarePlay, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { api } from "@/lib/client";
 import { designOf, type Design } from "@/lib/design";
-import { newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
+import { MAX_FIELDS, newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
 import { planOf } from "@/lib/plans";
+import { useHistory } from "@/lib/use-history";
+import { AddBar } from "./add-bar";
 import { Banner } from "./art";
 import { DeleteDialog } from "./delete-dialog";
 import { DesignPanel } from "./design-panel";
 import { DonePanel } from "./done-panel";
+import styles from "./editor.module.css";
 import { FieldCard } from "./field-card";
-import { FormBar } from "./form-bar";
+import { FormBar, type EditorTab, type FormStatus } from "./form-bar";
 import { FormStage } from "./form-stage";
 import { FormView } from "./form-view";
+import { IconButton } from "./icon-button";
+import { ImportQuestions } from "./import-questions";
 import { Popup } from "./popup";
-import type { FormStatus } from "./status-label";
 
 type Props = {
   id: string;
   slug: string;
+  initialTab: EditorTab;
   initialDoc: FormDoc;
   initialStatus: FormStatus;
   initialSuggestions: string[];
@@ -27,18 +33,33 @@ type Props = {
   plan: string;
 };
 
+const ADDERS: { type: FieldType | "import"; name: string; Icon: LucideIcon }[] = [
+  { type: "short_text", name: "Add question", Icon: CirclePlus },
+  { type: "import", name: "Import questions", Icon: FileInput },
+  { type: "text", name: "Add title and description", Icon: CaseSensitive },
+  { type: "image", name: "Add image", Icon: Picture },
+  { type: "video", name: "Add video", Icon: SquarePlay },
+  { type: "section", name: "Add section", Icon: Rows2 },
+];
+
+/** True when only words changed, not which questions there are. */
+const sameFields = (a: FormDoc, b: FormDoc) => a.fields.length === b.fields.length && a.fields.every((f, i) => f.id === b.fields[i].id && f.type === b.fields[i].type);
+
+/** Stands for the title card among the questions' ids. */
+const TITLE = "";
+
 const SAVE_DELAY = 900;
 const newId = (type: FieldType) => `${type}_${Math.random().toString(36).slice(2, 8)}`;
 
-export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions, githubSignIn, plan }: Props) {
+export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initialSuggestions, githubSignIn, plan }: Props) {
   const router = useRouter();
   const url = `/api/forms/${id}`;
-  const [doc, setDoc] = useState(initialDoc);
+  const { now: doc, change: setDoc, undo, redo, canUndo, canRedo } = useHistory(initialDoc, sameFields);
   const [savedDoc, setSavedDoc] = useState(initialDoc);
   const [rejectedDoc, setRejectedDoc] = useState<FormDoc | null>(null);
   const [status, setStatus] = useState(initialStatus);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [view, setView] = useState<"edit" | "design">("edit");
+  const [selected, setSelected] = useState<string | null>(TITLE);
+  const [view, setView] = useState<"questions" | "design">(initialTab === "design" ? "design" : "questions");
   const [suggestions, setSuggestions] = useState(initialSuggestions);
   const [instruction, setInstruction] = useState("");
   const [beforeAi, setBeforeAi] = useState<FormDoc | null>(null);
@@ -47,7 +68,8 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
   const [error, setError] = useState("");
   const [aiError, setAiError] = useState("");
   const [deleting, setDeleting] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [settings, setSettings] = useState(initialTab === "settings");
   const unsaved = useRef<FormDoc | null>(null);
   const dirty = doc !== savedDoc;
 
@@ -96,6 +118,32 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  useEffect(() => {
+    // Text fields have their own undo.
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || asking || (e.target as HTMLElement).closest("input, textarea, select, dialog")) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  /** Reloading comes back to the same tab. Settings opens over the page. */
+  function openTab(tab: EditorTab) {
+    if (tab === "settings") return setSettings(true);
+    setView(tab);
+    window.history.replaceState(null, "", `/forms/${id}${tab === "design" ? "?view=design" : ""}`);
+  }
+
+  function closeSettings() {
+    setSettings(false);
+    openTab(view);
+  }
+
   /** The preview shows what is saved, so the last edits go first. The tab opens right away, or browsers block it. */
   async function openPreview(event: MouseEvent<HTMLAnchorElement>) {
     if (!dirty) return;
@@ -127,32 +175,20 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
   function updateField(next: Field) {
     const before = doc.fields.find((f) => f.id === next.id)!;
     // Renaming an option carries over to the questions that depend on it.
-    const renames = new Map(
-      before.options.length === next.options.length
-        ? before.options.flatMap((o, i) => (o && o !== next.options[i] ? [[o, next.options[i]] as const] : []))
-        : [],
-    );
-    setFields(
-      doc.fields.map((f) =>
-        f.id === next.id
-          ? next
-          : f.showIfField === next.id && renames.has(f.showIfValue)
-            ? { ...f, showIfValue: renames.get(f.showIfValue)! }
-            : f,
-      ),
-    );
+    const renames = new Map(before.options.length === next.options.length ? before.options.flatMap((o, i) => (o && o !== next.options[i] ? [[o, next.options[i]] as const] : [])) : []);
+    setFields(doc.fields.map((f) => (f.id === next.id ? next : f.showIfField === next.id && renames.has(f.showIfValue) ? { ...f, showIfValue: renames.get(f.showIfValue)! } : f)));
   }
 
-  function insertAfter(index: number, field: Field) {
-    setFields([...doc.fields.slice(0, index + 1), field, ...doc.fields.slice(index + 1)]);
-    setSelected(field.id);
+  /** Puts them below the selected card and opens the last one. Below the title means first. */
+  function insert(added: Field[], after = doc.fields.findIndex((f) => f.id === selected)) {
+    if (doc.fields.length + added.length > MAX_FIELDS) return setError(`A form can have up to ${MAX_FIELDS} questions and sections.`);
+    const at = after + 1;
+    const last = added[added.length - 1];
+    setFields([...doc.fields.slice(0, at), ...added, ...doc.fields.slice(at)]);
+    setSelected(last.id);
+    requestAnimationFrame(() => document.querySelector("[data-card][data-open]")?.scrollIntoView({ block: "nearest" }));
   }
-
-  /** Adds below the selected card, or at the end. */
-  function add(type: FieldType) {
-    const at = doc.fields.findIndex((f) => f.id === selected);
-    insertAfter(at === -1 ? doc.fields.length - 1 : at, newField(type, newId(type)));
-  }
+  const copyOf = (field: Field): Field => ({ ...field, id: newId(field.type) });
 
   function move(index: number, by: number) {
     const fields = [...doc.fields];
@@ -173,59 +209,44 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
     maxLength,
     onChange: (e: { target: { value: string } }) => setDoc({ ...doc, [key]: e.target.value }),
   });
-  const has = (type: FieldType) => doc.fields.some((f) => f.type === type);
   const preview = normalizeDoc(doc);
   const design = designOf(doc);
   const setDesign = (change: Partial<Design>) => setDoc((now) => ({ ...now, design: { ...designOf(now), ...change } }));
 
-  // Under the question being edited, or floating at the bottom when none is open.
-  const isOpen = doc.fields.some((f) => f.id === selected);
-  const addBar = (
-    <div className={`mx-auto flex w-fit flex-wrap justify-center gap-2 rounded-3xl border border-line bg-surface p-2 ${isOpen ? "" : "sticky bottom-4 shadow-lg"}`}>
-      <button type="button" className="pill pill-solid" onClick={() => add("short_text")}>
-        Add question
-      </button>
-      <button type="button" className="pill" onClick={() => add("section")}>
-        Add section
-      </button>
-      {!has("github_star") && (
-        <button type="button" className="pill" onClick={() => add("github_star")}>
-          Add GitHub star check
-        </button>
-      )}
-      {!has("referral_code") && (
-        <button type="button" className="pill" onClick={() => add("referral_code")}>
-          Add referral code
-        </button>
-      )}
-    </div>
+  // Questions before the first section are a page of their own.
+  const pages = doc.fields.filter((f) => f.type === "section").length;
+  const lead = pages > 0 && doc.fields[0].type !== "section" ? 1 : 0;
+  const tabOf = (index: number) =>
+    doc.fields[index].type === "section" && pages + lead > 1 ? `Section ${lead + doc.fields.slice(0, index + 1).filter((f) => f.type === "section").length} of ${pages + lead}` : undefined;
+
+  const adders = (
+    <AddBar>
+      {ADDERS.map(({ type, name, Icon }) => (
+        <IconButton key={type} Icon={Icon} name={name} side="left" disabled={asking} onClick={() => (type === "import" ? setImporting(true) : insert([newField(type, newId(type))]))} />
+      ))}
+    </AddBar>
   );
 
   return (
     <>
-      <FormBar id={id} title={preview.title} status={status} tab="questions">
-        <span role="status" className="mr-2 text-sm text-dim">
-          {saving ? "Saving…" : !dirty ? "Saved" : doc === rejectedDoc ? "Not saved" : ""}
-        </span>
-        <button type="button" className={`pill ${view === "design" ? "pill-solid" : ""}`} aria-pressed={view === "design"} onClick={() => setView(view === "design" ? "edit" : "design")}>
-          Design
-        </button>
-        <a href={`/forms/${id}/preview`} target="_blank" className="pill" onClick={openPreview}>
-          Preview
-        </a>
-        <button type="button" className="pill" aria-haspopup="dialog" disabled={asking} onClick={() => setSettings(true)}>
-          Settings
-        </button>
-        {status === "live" ? (
-          <a href={`/f/${slug}`} target="_blank" rel="noreferrer" className="pill">
-            Open form
-          </a>
-        ) : (
-          <button type="button" className="pill pill-solid" disabled={saving || asking} onClick={() => save(doc, "live")}>
-            {status === "draft" ? "Publish" : "Reopen"}
-          </button>
-        )}
-      </FormBar>
+      <FormBar
+        id={id}
+        slug={slug}
+        title={doc.title}
+        status={status}
+        tab={settings ? "settings" : view}
+        editor={{
+          saved: saving ? "saving" : !dirty ? "saved" : doc === rejectedDoc ? "failed" : "pending",
+          busy: asking || saving,
+          locked: asking,
+          undo: canUndo && !asking ? undo : undefined,
+          redo: canRedo && !asking ? redo : undefined,
+          onRename: (title) => setDoc({ ...doc, title }),
+          onTab: openTab,
+          onPreview: openPreview,
+          onStatus: (next) => save(doc, next),
+        }}
+      />
       <p role="alert" className="border-b border-hair px-5 py-3 text-sm text-bad empty:hidden sm:px-8">
         {error}
       </p>
@@ -233,7 +254,7 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
       {view === "design" ? (
         <div className="flex flex-1 flex-col lg:flex-row">
           <div className="border-b border-hair lg:w-72 lg:flex-none lg:border-r lg:border-b-0">
-            <DesignPanel formId={id} design={design} onChange={setDesign} />
+            <DesignPanel formId={id} title={preview.title} design={design} onChange={setDesign} />
           </div>
           <div className="m-3 flex min-w-0 flex-1 overflow-clip rounded-2xl border border-hair">
             <FormStage design={design} branded={!planOf(plan).unbranded}>
@@ -242,112 +263,123 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
           </div>
         </div>
       ) : (
-        <div className="mx-auto w-full max-w-[44rem] flex-1 px-5 py-8">
-          <h1 className="sr-only">Edit {preview.title}</h1>
-          <section className="mb-8">
-            <form
-              className="flex items-end gap-2 rounded-2xl border border-line bg-panel p-3 focus-within:border-ink"
-              onSubmit={(e) => {
-                e.preventDefault();
-                askAi(instruction);
-              }}
-            >
-              <label htmlFor="instruction" className="sr-only">
-                Change this form with AI
-              </label>
-              <textarea
-                id="instruction"
-                rows={2}
-                maxLength={4000}
-                placeholder="Ask AI to change this form"
-                className="block w-full resize-none bg-transparent px-1 text-base placeholder:text-muted sm:text-sm focus:outline-none"
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    askAi(instruction);
-                  }
+        <div
+          data-theme="light"
+          className={styles.canvas}
+          onMouseDown={(e) => {
+            // The grey around the cards closes the open one.
+            if (!(e.target as HTMLElement).closest("[data-card], [data-keep]")) setSelected(null);
+          }}
+        >
+          <div className={styles.layout}>
+            <h1 className="sr-only">Edit {preview.title}</h1>
+            <section className="mb-6" data-keep>
+              <form
+                className="flex items-end gap-2 rounded-2xl border border-line bg-surface p-3 focus-within:border-ink"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  askAi(instruction);
                 }}
-              />
-              <button className="pill pill-solid" disabled={!instruction.trim() || asking}>
-                {asking ? "Updating…" : "Update"}
-              </button>
-            </form>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {beforeAi && (
-                <button
-                  type="button"
-                  className="pill pill-solid"
-                  disabled={asking}
-                  onClick={() => {
-                    setDoc(beforeAi);
-                    setBeforeAi(null);
+              >
+                <label htmlFor="instruction" className="sr-only">
+                  Change this form with AI
+                </label>
+                <textarea
+                  id="instruction"
+                  rows={2}
+                  maxLength={4000}
+                  placeholder="Ask AI to change this form"
+                  className="block w-full resize-none bg-transparent px-1 text-base placeholder:text-muted sm:text-sm focus:outline-none"
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      askAi(instruction);
+                    }
                   }}
-                >
-                  Undo AI change
+                />
+                <button className="pill pill-solid" disabled={!instruction.trim() || asking}>
+                  {asking ? "Updating…" : "Update"}
                 </button>
-              )}
-              {suggestions.map((s) => (
-                <button key={s} type="button" className="pill h-auto text-left whitespace-normal" disabled={asking} onClick={() => askAi(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-            <p role="alert" className="mt-3 text-sm text-bad empty:hidden">
-              {aiError}
-            </p>
-          </section>
-
-          {/* Locked while the AI works, because its result replaces the whole form. */}
-          <fieldset disabled={asking} className="min-w-0 space-y-3">
-            {design.banner && (
-              <div className="overflow-hidden rounded-xl">
-                <Banner id={design.banner} />
+              </form>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {beforeAi && (
+                  <button
+                    type="button"
+                    className="pill pill-solid"
+                    disabled={asking}
+                    onClick={() => {
+                      setDoc(beforeAi);
+                      setBeforeAi(null);
+                    }}
+                  >
+                    Undo AI change
+                  </button>
+                )}
+                {suggestions.map((s) => (
+                  <button key={s} type="button" className="pill h-auto text-left whitespace-normal" disabled={asking} onClick={() => askAi(s)}>
+                    {s}
+                  </button>
+                ))}
               </div>
-            )}
-            <div className="rounded-xl border border-line bg-panel p-5">
-              <textarea
-                aria-label="Form title"
-                rows={1}
-                className="block field-sizing-content w-full resize-none border-b border-transparent bg-transparent pb-2 font-headline text-3xl font-medium tracking-tight hover:border-line focus:border-ink focus:outline-none"
-                {...text("title", 200)}
-                onChange={(e) => setDoc({ ...doc, title: e.target.value.replace(/\n/g, " ") })}
-              />
-              <textarea
-                aria-label="Introduction"
-                rows={3}
-                placeholder="Introduction"
-                className="mt-3 block field-sizing-content w-full resize-none border-b border-transparent bg-transparent pb-2 text-base sm:text-sm placeholder:text-muted hover:border-line focus:border-ink focus:outline-none"
-                {...text("intro", 3000)}
-              />
-            </div>
+              <p role="alert" className="mt-3 text-sm text-bad empty:hidden">
+                {aiError}
+              </p>
+            </section>
 
-            {doc.fields.map((field, i) => (
-              <Fragment key={field.id}>
+            {/* Locked while the AI works, because its result replaces the whole form. */}
+            <fieldset disabled={asking} className={styles.cards}>
+              {design.banner && (
+                <div className="overflow-hidden rounded-xl">
+                  <Banner id={design.banner} />
+                </div>
+              )}
+              <div className={styles.item} onFocus={() => setSelected(TITLE)}>
+                <div data-card data-open={selected === TITLE || undefined} className={styles.card} onClick={() => setSelected(TITLE)}>
+                  <textarea
+                    aria-label="Form title"
+                    rows={1}
+                    className={`${styles.plain} font-headline text-3xl font-medium tracking-tight`}
+                    {...text("title", 200)}
+                    onChange={(e) => setDoc({ ...doc, title: e.target.value.replace(/\n/g, " ") })}
+                  />
+                  <textarea aria-label="Introduction" rows={1} placeholder="Description" className={`${styles.plain} mt-4 text-base sm:text-sm`} {...text("intro", 3000)} />
+                </div>
+                {selected === TITLE && adders}
+              </div>
+
+              {doc.fields.map((field, i) => (
                 <FieldCard
+                  key={field.id}
+                  formId={id}
                   field={field}
                   earlier={doc.fields.slice(0, i)}
+                  tab={tabOf(i)}
                   open={selected === field.id}
                   onOpen={() => setSelected(field.id)}
-                  onClose={() => setSelected(null)}
                   onChange={updateField}
                   onMoveUp={i > 0 ? () => move(i, -1) : undefined}
                   onMoveDown={i < doc.fields.length - 1 ? () => move(i, 1) : undefined}
-                  onDuplicate={() => insertAfter(i, { ...field, id: newId(field.type) })}
-                  onRemove={() => setFields(doc.fields.filter((f) => f.id !== field.id))}
+                  adders={adders}
+                  onDuplicate={() => insert([copyOf(field)], i)}
+                  onRemove={() => {
+                    setFields(doc.fields.filter((f) => f.id !== field.id));
+                    setSelected(doc.fields[i - 1]?.id ?? TITLE);
+                  }}
                 />
-                {selected === field.id && addBar}
-              </Fragment>
-            ))}
-
-            {!isOpen && addBar}
-          </fieldset>
+              ))}
+            </fieldset>
+          </div>
         </div>
       )}
 
+      {importing && (
+        // Conditions point at questions that stay behind, so they aren't copied.
+        <ImportQuestions formId={id} onClose={() => setImporting(false)} onImport={(questions) => insert(questions.map((q) => ({ ...copyOf(q), showIfField: "", showIfValue: "" })))} />
+      )}
       {settings && (
-        <Popup title="Settings" onClose={() => setSettings(false)}>
+        <Popup title="Settings" onClose={closeSettings}>
           <label className="block">
             <span className="mb-2 block font-medium">Note above the button</span>
             <input className="control" {...text("note", 500)} />
@@ -369,16 +401,11 @@ export function Editor({ id, slug, initialDoc, initialStatus, initialSuggestions
             {error}
           </p>
           <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
-            {status === "live" && (
-              <button type="button" className="pill" disabled={saving} onClick={() => save(doc, "closed")}>
-                Stop taking responses
-              </button>
-            )}
             <button
               type="button"
               className="pill text-bad"
               onClick={() => {
-                setSettings(false);
+                closeSettings();
                 setDeleting(true);
               }}
             >

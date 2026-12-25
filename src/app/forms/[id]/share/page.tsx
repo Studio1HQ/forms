@@ -4,6 +4,7 @@ import { AdminList } from "@/components/admin-list";
 import { DashboardFrame } from "@/components/dashboard-frame";
 import { FormBar } from "@/components/form-bar";
 import { ShareForm } from "@/components/share-form";
+import { ShareTabs } from "@/components/share-tabs";
 import { listAdmins } from "@/lib/admins";
 import { requireUser } from "@/lib/auth";
 import { getOwnedForm, listReferrals } from "@/lib/forms";
@@ -18,8 +19,9 @@ export default async function Share({ params }: PageProps<"/forms/[id]/share">) 
   const [referrals, admins, origin] = await Promise.all([listReferrals(form.id), listAdmins(form.id), siteOrigin()]);
   return (
     <DashboardFrame user={user} flush>
-      <FormBar id={form.id} title={form.doc.title} status={form.status} tab="share" />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="share" />
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
+        <ShareTabs id={form.id} page="share" />
         <h1 className="display text-3xl">Share</h1>
         <ShareForm
           origin={origin}

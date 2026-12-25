@@ -21,6 +21,23 @@ export type Design = z.infer<typeof designSchema>;
 
 export const DEFAULT_DESIGN: Design = { theme: "dark", banner: "" };
 
+export const BANNER = { width: 1600, height: 400 };
+
+/** For pasting into an image tool. It says what a banner needs, so the result fits without cropping. */
+export function bannerPrompt(title: string, idea: string, theme: Design["theme"]): string {
+  return [
+    `Create a banner image for the top of an online form called "${title}".`,
+    idea.trim() && `What it shows: ${idea.trim().replace(/[.\s]+$/, "")}.`,
+    `Size: exactly ${BANNER.width} × ${BANNER.height} pixels, a wide 4:1 strip.`,
+    "Keep faces, logos and words in the middle, at least 100 pixels from every edge. Nothing important in the corners, because they are rounded.",
+    `It sits on a plain ${theme === "dark" ? "black" : "white"} page, so make it stand out against ${theme === "dark" ? "black" : "white"}.`,
+    "Clean, professional and sharp. No borders, buttons, watermarks or mock-up frames.",
+    "Export as PNG or JPG.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export const artHue = (id: string) => ARTS.find((a) => a.id === id)?.hue;
 
 /** A form's look, with anything unknown replaced. Forms saved before designs existed have none. */

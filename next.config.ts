@@ -10,6 +10,8 @@ const policy = (frameAncestors: string) =>
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     `connect-src 'self'${dev ? " ws:" : ""}`,
+    // Videos in forms. lib/video.ts makes links to these two only.
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

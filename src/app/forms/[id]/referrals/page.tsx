@@ -4,6 +4,7 @@ import { and, count, eq, isNull } from "drizzle-orm";
 import { DashboardFrame } from "@/components/dashboard-frame";
 import { FormBar } from "@/components/form-bar";
 import { ReferralManager } from "@/components/referral-manager";
+import { ShareTabs } from "@/components/share-tabs";
 import { getDb, schema } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { getOwnedForm, listReferrals } from "@/lib/forms";
@@ -23,8 +24,9 @@ export default async function Referrals({ params }: PageProps<"/forms/[id]/refer
 
   return (
     <DashboardFrame user={user} flush>
-      <FormBar id={form.id} title={form.doc.title} status={form.status} tab="referrals" />
-      <div className="mx-auto w-full max-w-4xl flex-1 px-5 py-10">
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="share" />
+      <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
+        <ShareTabs id={form.id} page="referrals" />
         <h1 className="display text-3xl">Referrals</h1>
         <p className="mt-4 mb-8 max-w-xl text-dim">
           Give each community its own code. Registrations count towards it when people open its link or type the code.

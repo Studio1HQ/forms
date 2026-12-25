@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { formDocSchema, normalizeDoc, type FormDoc } from "./form";
+import { formDocSchema, keepExtras, normalizeDoc, type FormDoc } from "./form";
 
 const SYSTEM = `You design forms for One Forms. You turn a request into one complete form.
 
@@ -18,14 +18,15 @@ Form copy
 
 Fields
 - id: short unique snake_case.
-- type: "short_text", "long_text", "email", "phone", "url", "number", "date", "select" (five or more options), "radio" (up to four options), "checkboxes" (several answers), "consent" (one agreement tick box; the label is the statement), "section" (not a question: starts a new step and gives it a title in label and an optional line in help), "github_star", "referral_code".
+- type: "short_text", "long_text", "email", "phone", "url", "number", "date", "time", "select" (five or more options), "radio" (up to four options), "checkboxes" (several answers), "scale" (a number from min to max, with minLabel and maxLabel naming the ends), "rating" (stars, up to max), "grid_radio" and "grid_checkbox" (the same options, asked for every row; one or several answers a row), "consent" (one agreement tick box; the label is the statement), "section" (not a question: starts a new step and gives it a title in label and an optional line in help), "github_star", "referral_code", "text" (not a question: a title in label and a paragraph in help), "image" and "video" (not questions; keep existing ones, but never add any, because you can't supply the media).
 - sections: everything after a section belongs to it until the next one. If there are sections, start the form with one. A section can have a condition, which hides all of it.
 - referral_code: asks for a code that tells the organiser which community sent the person. Use it, at most once and not required, when the request mentions referrals, invite codes, partners or communities. The organiser creates the codes separately, so never invent any.
 - github_star: asks for a GitHub username and verifies that the account has starred a repository. Use it, at most once, when the request mentions GitHub stars. Put the repository in "repo" as "owner/name" if the request names it; otherwise leave repo "" so the owner can fill it in. Do not add a second question for the same username.
 - help: a hint only when the label isn't enough, otherwise "".
 - required: true only if the response is useless without it.
 - half: true to place two short related fields side by side, such as first and last name. Always use it in consecutive pairs.
-- options: for select, radio and checkboxes; otherwise [].
+- options: for select, radio, checkboxes and the columns of a grid; otherwise [].
+- rows, min, max, minLabel, maxLabel, media: leave out where the type doesn't use them. min is 0 or 1, and max is at most 10.
 - repo: "" unless type is github_star.
 - showIfField and showIfValue: show this field only when an earlier select, radio or checkboxes field has exactly that option. Otherwise both "".
 
@@ -64,7 +65,7 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
       throw new AiError("The AI returned an incomplete form. Try again.");
     }
     const { form, suggestions } = response.parsed_output;
-    return { doc: { ...normalizeDoc(form), ...(current?.design && { design: current.design }), ...(current?.doneLink && { doneLink: current.doneLink }) }, suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
+    return { doc: normalizeDoc(current ? keepExtras(form, current) : form), suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
   } catch (error) {
     if (error instanceof AiError) throw error;
     console.error("Form generation failed:", error);

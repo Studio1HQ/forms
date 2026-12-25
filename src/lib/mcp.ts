@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ARTS, designSchema } from "./design";
 import { embedCode } from "./embed-code";
-import { FIELD_TYPES, normalizeDoc } from "./form";
+import { FIELD_TYPES, keepExtras, normalizeDoc } from "./form";
 import { createForm, createReferral, saveForm } from "./form-actions";
 import { getOwnedForm, listReferrals } from "./forms";
 
@@ -14,13 +14,19 @@ const field = z.object({
   type: z
     .enum(FIELD_TYPES)
     .describe(
-      "section starts a new step and is not a question. github_star checks that the person starred a repository. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options.",
+      "section starts a new step and is not a question. github_star checks that the person starred a repository. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
     ),
   label: z.string().max(300).describe("The question, or the section title."),
   help: z.string().max(500).default("").describe("Hint under the question, only if the label isn't enough."),
   required: z.boolean().default(true),
   half: z.boolean().default(false).describe("Half width. Use on two consecutive short fields, such as first and last name."),
-  options: z.array(z.string().max(200)).max(100).default([]),
+  options: z.array(z.string().max(200)).max(100).default([]).describe("Choices, or the columns of a grid."),
+  rows: z.array(z.string().max(200)).max(30).optional().describe("Grids only: the rows."),
+  min: z.number().optional().describe("scale only: 0 or 1."),
+  max: z.number().optional().describe("scale: 2 to 10. rating: 3 to 10 stars."),
+  minLabel: z.string().max(60).optional().describe("scale only: what the lowest number means."),
+  maxLabel: z.string().max(60).optional().describe("scale only: what the highest number means."),
+  media: z.string().max(500).optional().describe("video: a YouTube or Vimeo link. image: people upload pictures in the editor, so leave this out."),
   repo: z.string().max(200).default("").describe('github_star only: the repository to star, as "owner/name".'),
   showIfField: z.string().max(60).default("").describe("Show only if this earlier select, radio, checkboxes or consent field…"),
   showIfValue: z.string().max(200).default("").describe("…has exactly this answer."),
@@ -155,7 +161,7 @@ export function createMcpServer(userId: string, origin: string) {
       const form = await getOwnedForm(formId, userId);
       if (!form) return problem(NOT_FOUND);
       const given = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
-      const result = await saveForm(form, { doc: { ...form.doc, ...given } });
+      const result = await saveForm(form, { doc: keepExtras({ ...form.doc, ...given }, form.doc) });
       return "problem" in result ? problem(result.problem) : reply(summary({ ...form, ...result }));
     },
   );

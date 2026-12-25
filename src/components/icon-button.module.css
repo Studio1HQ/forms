@@ -1,0 +1,61 @@
+/* A round button that is only an icon. */
+.tool {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  color: var(--dim);
+}
+.tool:is(button, a):hover:not(:disabled),
+.tool[aria-current] {
+  background: var(--raised);
+  color: var(--ink);
+}
+.tool:is(button, a):hover:not(:disabled) svg,
+.tool:is([aria-current], [aria-pressed="true"]) svg {
+  stroke: var(--ink);
+}
+.tool:disabled {
+  opacity: 0.4;
+}
+/* The button's name, under it. */
+.tool::after {
+  content: attr(data-name) / "";
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 50%;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+@media (hover: hover) {
+  .tool:hover::after {
+    opacity: 1;
+    transition-delay: 300ms;
+  }
+}
+.tool:focus-visible::after {
+  opacity: 1;
+}
+.tool[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--ink);
+}
+.tool[data-side="left"]::after {
+  top: 50%;
+  right: calc(100% + 0.5rem);
+  left: auto;
+  translate: 0 -50%;
+}

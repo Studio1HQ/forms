@@ -1,55 +1,17 @@
 "use client";
 
-import { ImageUp } from "lucide-react";
-import { useRef, useState } from "react";
-import { ARTS, isImageId, type Design } from "@/lib/design";
+import { useState } from "react";
+import { ARTS, BANNER, bannerPrompt, isImageId, type Design } from "@/lib/design";
 import { Banner } from "./art";
-import styles from "./form.module.css";
+import { CopyButton } from "./copy-button";
+import { PictureButton } from "./picture-button";
 
-const WIDTH = 1600;
-const MAX_BYTES = 400_000;
-
-/** Crops to the banner's 4:1 shape and shrinks it here, so big photos upload fast. */
-async function toBanner(file: File): Promise<Blob | null> {
-  const image = await createImageBitmap(file).catch(() => null);
-  if (!image) return null;
-  const width = Math.min(WIDTH, image.width);
-  const height = Math.max(1, Math.round(width / 4));
-  const canvas = Object.assign(document.createElement("canvas"), { width, height });
-  const context = canvas.getContext("2d")!;
-  const scale = Math.max(width / image.width, height / image.height);
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, width, height);
-  context.drawImage(image, (width - image.width * scale) / 2, (height - image.height * scale) / 2, image.width * scale, image.height * scale);
-  for (const quality of [0.88, 0.7, 0.5]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= MAX_BYTES) return blob;
-  }
-  return null;
-}
-
-type Props = { formId: string; design: Design; onChange: (change: Partial<Design>) => void };
+type Props = { formId: string; title: string; design: Design; onChange: (change: Partial<Design>) => void };
 
 /** Black or white, and a banner. The typeface is the same on every form. */
-export function DesignPanel({ formId, design, onChange }: Props) {
-  const input = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-
-  async function upload(file: File) {
-    setUploading(true);
-    setError("");
-    const blob = await toBanner(file);
-    if (!blob) setError("This file can't be used as a banner. Choose a JPG, PNG or WebP picture.");
-    else {
-      const res = await fetch(`/api/forms/${formId}/banner`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob }).catch(() => null);
-      const data = await res?.json().catch(() => null);
-      if (res?.ok) onChange({ banner: data.id });
-      else setError(data?.error ?? "The picture didn't upload. Check your connection and try again.");
-    }
-    setUploading(false);
-  }
-
+export function DesignPanel({ formId, title, design, onChange }: Props) {
+  const [idea, setIdea] = useState("");
+  const prompt = bannerPrompt(title, idea, design.theme);
   const swatch = (chosen: boolean) =>
     `relative isolate block overflow-hidden rounded-lg outline-offset-2 ${chosen ? "outline-2 outline-ink" : "outline outline-line hover:outline-muted"}`;
 
@@ -83,33 +45,38 @@ export function DesignPanel({ formId, design, onChange }: Props) {
           </div>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={`pill ${styles.upload}`} disabled={uploading} onClick={() => input.current?.click()}>
-            <ImageUp size={16} aria-hidden="true" />
-            {uploading ? "Uploading…" : "Upload a picture"}
-          </button>
+          <PictureButton formId={formId} label="Upload a picture" name="Banner picture" shape={BANNER.width / BANNER.height} onUpload={(banner) => onChange({ banner })} />
           {design.banner && (
             <button type="button" className="pill" onClick={() => onChange({ banner: "" })}>
               Remove
             </button>
           )}
         </div>
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          aria-label="Banner picture"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) upload(file);
-          }}
-        />
-        <p className="mt-3 text-dim">Pictures are cropped to a wide strip. 1600 × 400 works best.</p>
-        <p role="alert" className="mt-2 text-bad empty:hidden">
-          {error}
+        <p className="mt-3 text-dim">
+          {BANNER.width} × {BANNER.height} pixels
         </p>
       </fieldset>
+
+      <section>
+        <h2 className="mb-3 font-medium">Make a banner with AI</h2>
+        <div className="overflow-hidden rounded-2xl border border-line focus-within:border-ink">
+          <textarea
+            aria-label="What the banner shows"
+            rows={2}
+            maxLength={500}
+            placeholder="Describe your banner"
+            className="block field-sizing-content min-h-16 w-full resize-none bg-transparent px-4 py-3 text-base placeholder:text-muted focus:outline-none sm:text-sm"
+            value={idea}
+            onChange={(e) => setIdea(e.target.value)}
+          />
+          <p tabIndex={0} role="group" aria-label="Prompt" className="max-h-40 overflow-y-auto border-t border-hair bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-dim [scrollbar-width:thin]">
+            {prompt}
+          </p>
+          <div className="flex justify-end border-t border-hair p-2">
+            <CopyButton text={prompt} label="Copy prompt" />
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -67,7 +67,7 @@ export default function Privacy() {
                 </tr>
                 <tr>
                   <th scope="row">You make forms</th>
-                  <td>The forms, banner pictures, referral codes, and a hashed copy of any key you create for a coding agent, with when it was last used.</td>
+                  <td>The forms, pictures you upload, referral codes, and a hashed copy of any key you create for a coding agent, with when it was last used.</td>
                 </tr>
                 <tr>
                   <th scope="row">You register interest</th>
@@ -75,7 +75,7 @@ export default function Privacy() {
                 </tr>
                 <tr>
                   <th scope="row">You answer a form</th>
-                  <td>Your answers, the time you sent them and the referral code you used. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
+                  <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. Form owners don&apos;t see your IP address.</td>
                 </tr>
                 <tr>
                   <th scope="row">You ask Studio1 for something</th>

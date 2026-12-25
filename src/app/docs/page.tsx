@@ -74,7 +74,7 @@ export default function Docs() {
           {
             id: "design",
             title: "Design",
-            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner.</p>,
+            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size.</p>,
           },
           {
             id: "stars",
@@ -84,7 +84,7 @@ export default function Docs() {
           {
             id: "referrals",
             title: "Referral codes",
-            body: <p>On a form&apos;s Referrals page, create a code for each community. Share its link, which ends in <code>?ref=CODE</code>, or give out the code to type in. A typed code wins over the link. Pausing a code stops new registrations from counting, and past ones keep their source.</p>,
+            body: <p>Open Share on a form, then Referrals. Create a code for each community. Share its link, which ends in <code>?ref=CODE</code>, or give out the code to type in. A typed code wins over the link. Pausing a code stops new registrations from counting, and past ones keep their source.</p>,
           },
           {
             id: "embed",

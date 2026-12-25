@@ -1,0 +1,227 @@
+/* The editor: cards on a pale page. */
+.canvas {
+  container-type: inline-size;
+  flex: 1;
+  width: 100%;
+  background: #f5f5f6;
+}
+.layout {
+  max-width: 45rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+.item {
+  position: relative;
+  min-width: 0;
+}
+/* Ways to add something, next to the card that is open. Under it where there is no room beside. */
+.beside {
+  display: grid;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+.adders {
+  display: flex;
+  scroll-margin: 4.5rem 0 1rem;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.875rem;
+  background: linear-gradient(180deg, #fff, #f3f4f6);
+  box-shadow: 0 4px 14px rgb(20 24 32 / 0.08);
+}
+@container (min-width: 52rem) {
+  .beside {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    bottom: 0;
+    left: calc(100% + 0.75rem);
+    display: block;
+    margin: 0;
+  }
+  .adders {
+    position: sticky;
+    top: 4.5rem;
+    flex-direction: column;
+  }
+}
+
+.cards {
+  display: grid;
+  gap: 0.75rem;
+}
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+button.card {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+button.card:hover {
+  border-color: var(--muted);
+}
+.card[data-open] {
+  border-color: #b4b9c1;
+  box-shadow:
+    0 0 0 3px rgb(180 185 193 / 0.22),
+    0 10px 28px rgb(20 24 32 / 0.07);
+}
+.card :global(.control):focus {
+  border-color: #8b9099;
+  outline: 3px solid rgb(180 185 193 / 0.35);
+}
+.tabbed .card {
+  border-top-left-radius: 0;
+}
+.tab {
+  display: block;
+  width: fit-content;
+  padding: 0.375rem 0.875rem;
+  border-radius: 0.625rem 0.625rem 0 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: linear-gradient(180deg, #f4f5f7, #e3e5e9);
+  color: #4a4e55;
+  font-size: 0.8125rem;
+}
+.tabbed:not(:first-child) {
+  margin-top: 1rem;
+}
+/* Text that is edited where it stands. */
+.plain {
+  display: block;
+  width: 100%;
+  padding-bottom: 0.375rem;
+  border-bottom: 1px solid var(--hair);
+  background: transparent;
+  field-sizing: content;
+  resize: none;
+}
+.plain::placeholder {
+  color: var(--muted);
+}
+.plain:hover {
+  border-color: var(--line);
+}
+.plain:focus {
+  border-color: #8b9099;
+  outline: none;
+}
+.star {
+  color: var(--bad);
+}
+/* What the answer will look like. */
+.ghost {
+  display: block;
+  margin-top: 0.875rem;
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+.line {
+  display: block;
+  width: min(100%, 20rem);
+  padding-bottom: 0.375rem;
+  border-bottom: 1px dotted var(--muted);
+}
+.line[data-long] {
+  width: 100%;
+}
+.choice {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+}
+.choice + .choice {
+  margin-top: 0.5rem;
+}
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  align-items: center;
+}
+.media {
+  display: block;
+  max-width: 100%;
+  max-height: 22rem;
+  margin-inline: auto;
+  border-radius: 0.5rem;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 7rem;
+  border-radius: 0.5rem;
+  background: #f5f5f6;
+  color: var(--dim);
+}
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #000;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  margin-inline: -0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hair);
+}
+.required {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-left: 0.5rem;
+  padding: 0.375rem 0.5rem 0.375rem 1rem;
+  border-left: 1px solid var(--hair);
+  cursor: pointer;
+}
+.switch {
+  position: relative;
+  width: 2.125rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: #c6c6ca;
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.switch::before {
+  content: "";
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 120ms;
+}
+.switch:checked {
+  background: var(--ink);
+}
+.switch:checked::before {
+  translate: 0.875rem 0;
+}
+.source {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.source:hover {
+  background: var(--raised);
+}

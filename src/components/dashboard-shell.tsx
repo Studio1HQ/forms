@@ -9,7 +9,7 @@ import { api } from "@/lib/client";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
-import type { FormStatus } from "./status-label";
+import type { FormStatus } from "./form-bar";
 import { Wordmark } from "./wordmark";
 
 type FormLink = { id: string; title: string; status: FormStatus; responses: number };
