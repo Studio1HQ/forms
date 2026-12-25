@@ -45,7 +45,9 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
     : request;
 
   try {
-    const client = new Anthropic({ timeout: 110_000, maxRetries: 1 });
+    // A key that isn't tied to one workspace is refused unless the request names the workspace to use.
+    const workspace = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
+    const client = new Anthropic({ timeout: 110_000, maxRetries: 1, ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}) });
     const response = await client.beta.messages.parse({
       model: "claude-opus-5-6",
       max_tokens: 16_000,

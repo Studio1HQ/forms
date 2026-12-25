@@ -59,6 +59,8 @@ npm run cf:deploy
 
 - The Worker reaches Postgres through Hyperdrive (`one-forms-db`, named in `wrangler.json`), so it needs no `DATABASE_URL`. Query caching is off there. Keep it off, or people see old data.
 - Keys are secrets, added one at a time: `npx wrangler secret put GOOGLE_CLIENT_ID`. `APP_SECRET`, `TEAM_CODE` and the Google and GitHub keys are already set. `npx wrangler secret list` shows which.
+- AI form writing needs `ANTHROPIC_API_KEY`. If that key isn't tied to one workspace, Claude refuses it until `ANTHROPIC_WORKSPACE_ID` (the `wrkspc_...` ID from the Claude Console) is set as well.
+- When AI writing fails, the reason is in the Worker's logs: search for "Form generation failed" under Observability in the Cloudflare dashboard.
 - The GitHub keys belong to the OAuth app "One Forms" on the Studio1HQ GitHub account. It lists two redirect URIs: `/api/github/callback` and `/api/github/callback/login`.
 - The Google keys belong to the client "One Forms web" in the Google Cloud project "One Forms" (Studio1's Google account). Its redirect URI is `/api/auth/callback/google`, and the app is published, so any Google account can reach the sign-in screen. One Forms itself still only lets Studio1 emails in.
 - `APP_URL` and the domain are in `wrangler.json`.
