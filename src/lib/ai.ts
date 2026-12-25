@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { stakesOf, stepUp, tierFor, TIERS, type Tier } from "./ai-models";
 import { formDocSchema, keepExtras, normalizeDoc, type FormDoc } from "./form";
 
 const SYSTEM = `You edit forms for One Forms. You get an existing form and a change to make, and return the whole form with that change applied.
@@ -49,28 +50,41 @@ function read({ stop_reason, content }: Anthropic.Beta.BetaMessage) {
   }
 }
 
-/** Changes a form as asked. New forms come from templates.ts, without AI. */
-export async function editForm(request: string, current: FormDoc): Promise<{ doc: FormDoc; suggestions: string[] }> {
+/**
+ * Changes a form as asked. New forms come from templates.ts, without AI.
+ * The plan of the person asking and the size of the change decide which model does it: see ai-models.ts.
+ */
+export async function editForm(request: string, current: FormDoc, plan: string): Promise<{ doc: FormDoc; suggestions: string[] }> {
   const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined })}\n</form>\n\nChange requested:\n${request}`;
+  const stakes = stakesOf(request, current);
+  const first = tierFor(plan, stakes);
 
   try {
     // A key that isn't tied to one workspace is refused unless the request names the workspace to use.
     const workspace = process.env.ANTHROPIC_WORKSPACE_ID?.trim();
     const client = new Anthropic({ timeout: 110_000, maxRetries: 1, ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}) });
-    const ask = () => client.beta.messages.create({
-      model: "claude-opus-5-6",
-      max_tokens: 16_000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      system: SYSTEM,
-      messages: [{ role: "user", content }],
-      output_config: { effort: "medium", format: betaZodOutputFormat(outputSchema) },
-    });
-    let response = await ask();
+    const ask = async (tier: Tier) => {
+      const { model, effort } = TIERS[tier];
+      const answer = await client.beta.messages.create({
+        model,
+        max_tokens: 16_000,
+        // A declined request is retried by the API on another model. Claude Haiku has no such retry and refuses a request that asks for one.
+        ...(tier === "quick" ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+        system: SYSTEM,
+        messages: [{ role: "user", content }],
+        output_config: { effort, format: betaZodOutputFormat(outputSchema) },
+      });
+      // One line for each request. What an AI edit really costs is worked out from these.
+      console.log(`AI edit: ${stakes} change, ${plan} plan, ${answer.model}, ${answer.usage.input_tokens} tokens in, ${answer.usage.output_tokens} out, ${answer.stop_reason}`);
+      return answer;
+    };
+    let response = await ask(first);
     let written = read(response);
-    // Rarely, an answer doesn't have the shape that was asked for. Asking again usually works.
-    if (!written && (response.stop_reason === "end_turn" || response.stop_reason === "schema_enforcement_failed")) {
-      response = await ask();
+    // Rarely, an answer doesn't have the shape that was asked for, and the quick model can decline what a larger one would do.
+    // Either way the next better model gets one try.
+    const misshapen = !written && (response.stop_reason === "end_turn" || response.stop_reason === "schema_enforcement_failed");
+    if (misshapen || (first === "quick" && response.stop_reason === "refusal")) {
+      response = await ask(stepUp(first));
       written = read(response);
     }
     if (response.stop_reason === "refusal") {

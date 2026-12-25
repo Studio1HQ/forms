@@ -151,7 +151,18 @@ Every view of a live form is stored in `form_views` and shown on the form's Insi
 
 ### Organizations
 
-Create an organization in Settings, then add people by email or invite link. Everyone in it can see responses, change its forms and publish them.
+Create an organization in Settings, then add people by email or invite link. Each person has one of four roles:
+
+| Role | Can do |
+| --- | --- |
+| Viewer | See the organization's forms and responses, and export them |
+| Editor | Also put forms in, change them and publish them |
+| Admin | Also add and remove people, set roles, and delete or take out any form |
+| Owner | Also rename or delete the organization, and choose its owners |
+
+`src/lib/roles.ts` is the one place that says who can do what; pages and API routes ask its `can()`. Whoever made a form can always change and delete it. An invite by email carries the role you pick. The invite link makes people viewers or editors, never more, because a link can be passed on. People who leave take the forms they made with them.
+
+A form's **viewers** (the Share page) are separate: people outside the organization who can only see that one form's responses. The code and the database still call them admins.
 
 ### Coding agents (MCP)
 
@@ -159,7 +170,9 @@ Create an organization in Settings, then add people by email or invite link. Eve
 
 ### Plans and credits
 
-Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. Each AI edit uses one, and a failed request gives it back. Starting a form is free. People in India see prices in rupees first, and anyone can switch to dollars.
+Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. Each AI edit uses one, and a failed request gives it back.
+
+Which Claude model makes an edit is set in `src/lib/ai-models.ts`. Small changes to an existing form go to a cheaper model, and building a form, long briefs and changes to the whole form go to the best one. People on the free plan get the better model for small changes too. If the cheaper model's answer can't be used, the next better one tries. Every edit logs its model and token counts as `AI edit: …`, which is what the real cost per credit is worked out from. Starting a form is free. People in India see prices in rupees first, and anyone can switch to dollars.
 
 Payments don't update accounts yet, and monthly credits aren't added automatically. After someone pays, and again each month, run:
 

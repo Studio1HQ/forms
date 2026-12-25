@@ -10,7 +10,7 @@ export async function GET() {
   try {
     // Reads every column the newest changes touch, so a missing migration shows up too.
     const db = await getDb();
-    await Promise.all([db.select().from(schema.users).limit(1), db.select().from(schema.sessions).limit(1), db.select().from(schema.views).limit(1), db.select({ version: schema.forms.version, responses: schema.forms.responses, org: schema.orgs.id }).from(schema.forms).leftJoin(schema.orgs, eq(schema.orgs.id, schema.forms.orgId)).limit(1)]);
+    await Promise.all([db.select().from(schema.users).limit(1), db.select().from(schema.sessions).limit(1), db.select().from(schema.views).limit(1), db.select({ version: schema.forms.version, responses: schema.forms.responses, linkRole: schema.orgs.inviteRole }).from(schema.forms).leftJoin(schema.orgs, eq(schema.orgs.id, schema.forms.orgId)).limit(1)]);
   } catch (error) {
     console.error("Health check failed:", error);
     const code = (error as { cause?: { code?: string } }).cause?.code;

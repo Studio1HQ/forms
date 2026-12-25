@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { isUuid, notEditableBy } from "./forms";
+import { isUuid, notVisibleTo } from "./forms";
 
 const { forms, formAdmins, users } = schema;
 const MOST = 50;
@@ -15,21 +15,21 @@ export async function listAdmins(formId: string) {
     .orderBy(asc(formAdmins.createdAt));
 }
 
-/** Other people's forms this person can see the responses of. */
+/** Other people's forms, outside this person's organizations, that they can see the responses of. */
 export async function sharedForms(userId: string) {
   return (await getDb())
     .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, responses: forms.responses })
     .from(formAdmins)
     .innerJoin(forms, eq(forms.id, formAdmins.formId))
-    .where(and(eq(formAdmins.userId, userId), notEditableBy(userId)))
+    .where(and(eq(formAdmins.userId, userId), notVisibleTo(userId)))
     .orderBy(desc(forms.updatedAt));
 }
 
-/** Returns a problem, or nothing once the person is an admin. */
+/** Returns a problem, or nothing once the person is one of the form's viewers. The code and the database call them admins. */
 export async function addAdmin(formId: string, userId: string) {
   const db = await getDb();
   const [{ total }] = await db.select({ total: count() }).from(formAdmins).where(eq(formAdmins.formId, formId));
-  if (total >= MOST) return `A form can have up to ${MOST} admins.`;
+  if (total >= MOST) return `A form can have up to ${MOST} viewers.`;
   await db.insert(formAdmins).values({ formId, userId }).onConflictDoNothing();
 }
 

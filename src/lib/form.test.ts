@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
 import { formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf } from "./responses";
+import { can, grantable, ROLES } from "./roles";
 import { askedIn, fillIn } from "./questions";
 import { TEMPLATES } from "./templates";
 import { videoPlayer } from "./video";
@@ -284,4 +286,36 @@ test("a form takes the name it is given", () => {
   assert.equal(title("hackathon", "hackathon"), TEMPLATES.hackathon.doc.title);
   assert.equal(title("blank", "gym locker keys"), "Gym locker keys");
   for (const text of ["", "blank form", "untitled form", "collect name, email"]) assert.equal(title("blank", text), "Untitled form", text);
+});
+
+test("an AI edit goes to a model that fits the plan and the size of the change", () => {
+  for (const tweak of ["Add a T-shirt size question", "Make the email optional", "Ask for dietary requirements", "Add a section for travel"]) {
+    assert.equal(stakesOf(tweak, hackathonTemplate), "small", tweak);
+  }
+  for (const job of ["Translate the form to Hindi", "Show the team name only if they have a team", "Rewrite every question in a friendlier tone", "Reorganize it into three pages", `Add these questions: ${"name, ".repeat(50)}`]) {
+    assert.equal(stakesOf(job, hackathonTemplate), "large", job);
+  }
+  // A form with nothing in it yet is being built, whatever the request says.
+  assert.equal(stakesOf("Add a phone question", { ...hackathonTemplate, fields: [] }), "large");
+
+  const tiers = (plan: string) => [tierFor(plan, "small"), tierFor(plan, "large")];
+  assert.deepEqual(tiers("free"), ["balanced", "best"]);
+  for (const plan of ["starter", "growth", "scale"]) assert.deepEqual(tiers(plan), ["quick", "best"], plan);
+  assert.deepEqual([stepUp("quick"), stepUp("balanced"), stepUp("best")], ["balanced", "best", "best"]);
+});
+
+test("each role in an organization can do what the one below it can, and more", () => {
+  const who = (action: Parameters<typeof can>[1]) => ROLES.filter((role) => can(role, action));
+  assert.deepEqual(who("seeForms"), ["owner", "admin", "editor", "viewer"]);
+  assert.deepEqual(who("editForms"), ["owner", "admin", "editor"]);
+  assert.deepEqual(who("manageForms"), ["owner", "admin"]);
+  assert.deepEqual(who("managePeople"), ["owner", "admin"]);
+  assert.deepEqual(who("manageOrg"), ["owner"]);
+  // Someone who isn't in the organization can do nothing in it.
+  assert.equal(can(undefined, "seeForms"), false);
+
+  // Only owners make owners. Editors and viewers give no roles at all.
+  assert.deepEqual(grantable("owner"), ["owner", "admin", "editor", "viewer"]);
+  assert.deepEqual(grantable("admin"), ["admin", "editor", "viewer"]);
+  assert.deepEqual([grantable("editor"), grantable("viewer"), grantable(undefined)], [[], [], []]);
 });

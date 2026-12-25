@@ -42,20 +42,20 @@ export function AdminList({ formId, origin, initialToken, initial }: Props) {
     if (!data) return;
     setAdmins((now) => now.filter((a) => a.id !== admin.id));
     setToken(data.token);
-    setNote(`${admin.name} was removed. The admin link is new, so the old one no longer works.`);
+    setNote(`${admin.name} was removed. The viewer link is new, so the old one no longer works.`);
   }
 
   async function renew() {
     const data = await send<{ token: string }>("PUT");
     if (!data) return;
     setToken(data.token);
-    setNote("The old admin link no longer works.");
+    setNote("The old viewer link no longer works.");
   }
 
   return (
     <section>
-      <h2 className="text-lg font-medium">Link for admins</h2>
-      <p className="mt-1 text-sm text-dim">Admins can see and export responses. They can&apos;t change the form.</p>
+      <h2 className="text-lg font-medium">Link for viewers</h2>
+      <p className="mt-1 text-sm text-dim">Viewers can see and export responses. They can&apos;t change the form.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 pl-4">
         <p className="min-w-0 flex-1 basis-48 truncate text-sm" title={link}>
           {link.replace(/^https?:\/\//, "")}
@@ -63,13 +63,13 @@ export function AdminList({ formId, origin, initialToken, initial }: Props) {
         <button type="button" className="pill" disabled={busy} onClick={renew}>
           New link
         </button>
-        <CopyButton text={link} label="Copy admin link" />
+        <CopyButton text={link} label="Copy viewer link" />
       </div>
       <form onSubmit={add} noValidate className="mt-4 flex flex-wrap gap-2">
         <input
           className="control min-w-0 flex-1 basis-56"
           type="email"
-          aria-label="Admin's email"
+          aria-label="Viewer's email"
           placeholder="Add someone by email"
           autoComplete="off"
           value={email}
@@ -78,7 +78,7 @@ export function AdminList({ formId, origin, initialToken, initial }: Props) {
           aria-describedby="admin-problem"
         />
         <button type={submitType} className="pill pill-solid min-h-10" disabled={busy || !email.trim()}>
-          Add admin
+          Add viewer
         </button>
       </form>
       <p id="admin-problem" role="alert" className="mt-2 text-sm text-bad empty:hidden">

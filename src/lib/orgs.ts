@@ -4,12 +4,12 @@ import { getDb, schema } from "@/db";
 import { MEMBERS_ONLY, mayEnter } from "./access";
 import { isUuid } from "./forms";
 import { MEMBER_DOMAIN } from "./members";
+import type { LinkRole, Role } from "./roles";
 
 const { forms, orgs, orgInvites, orgMembers, users } = schema;
 const MOST_PEOPLE = 200;
 const MOST_ORGS = 20;
 
-export type Role = "owner" | "member";
 
 /** Someone can sign up with an email that isn't theirs, unless only the team can sign up. */
 const provenEmail = (user: { emailVerified: boolean }) => MEMBERS_ONLY || user.emailVerified;
@@ -27,7 +27,7 @@ export async function listOrgs(userId: string) {
 export async function findOrg(id: string, userId: string) {
   if (!isUuid(id)) return null;
   const [row] = await (await getDb())
-    .select({ id: orgs.id, name: orgs.name, inviteToken: orgs.inviteToken, role: orgMembers.role })
+    .select({ id: orgs.id, name: orgs.name, inviteToken: orgs.inviteToken, inviteRole: orgs.inviteRole, role: orgMembers.role })
     .from(orgMembers)
     .innerJoin(orgs, eq(orgs.id, orgMembers.orgId))
     .where(and(eq(orgMembers.orgId, id), eq(orgMembers.userId, userId)));
@@ -48,12 +48,11 @@ export async function listMembers(orgId: string) {
     .from(orgMembers)
     .innerJoin(users, eq(users.id, orgMembers.userId))
     .where(eq(orgMembers.orgId, orgId))
-    .orderBy(desc(orgMembers.role), asc(orgMembers.createdAt));
+    .orderBy(sql`array_position(array['owner', 'admin', 'editor', 'viewer'], ${orgMembers.role})`, asc(orgMembers.createdAt));
 }
 
 export async function listInvites(orgId: string) {
-  const rows = await (await getDb()).select({ email: orgInvites.email }).from(orgInvites).where(eq(orgInvites.orgId, orgId)).orderBy(asc(orgInvites.createdAt));
-  return rows.map((row) => row.email);
+  return (await getDb()).select({ email: orgInvites.email, role: orgInvites.role }).from(orgInvites).where(eq(orgInvites.orgId, orgId)).orderBy(asc(orgInvites.createdAt));
 }
 
 export async function listOrgForms(orgId: string) {
@@ -84,28 +83,28 @@ async function isFull(orgId: string) {
 }
 const FULL = `An organization can have up to ${MOST_PEOPLE} people.`;
 
-/** Adds someone at once if they have an account. Otherwise they join when they first log in. */
-export async function addByEmail(orgId: string, email: string): Promise<{ problem: string } | { added: boolean }> {
+/** Adds someone at once if they have an account. Otherwise they join, with this role, when they first log in. */
+export async function addByEmail(orgId: string, email: string, role: Role): Promise<{ problem: string } | { added: boolean }> {
   if (!mayEnter(email)) return { problem: `Only @${MEMBER_DOMAIN} emails can have an account for now.` };
   if (await isFull(orgId)) return { problem: FULL };
   const db = await getDb();
   const [user] = await db.select({ id: users.id, emailVerified: users.emailVerified }).from(users).where(eq(users.email, email));
   if (user && provenEmail(user)) {
-    const added = await db.insert(orgMembers).values({ orgId, userId: user.id }).onConflictDoNothing().returning({ id: orgMembers.userId });
+    const added = await db.insert(orgMembers).values({ orgId, userId: user.id, role }).onConflictDoNothing().returning({ id: orgMembers.userId });
     return added.length ? { added: true } : { problem: "This person is already in the organization." };
   }
-  const invited = await db.insert(orgInvites).values({ orgId, email }).onConflictDoNothing().returning({ email: orgInvites.email });
+  const invited = await db.insert(orgInvites).values({ orgId, email, role }).onConflictDoNothing().returning({ email: orgInvites.email });
   return invited.length ? { added: false } : { problem: "This email is already invited." };
 }
 
-/** Runs at every login: puts people in the organizations that invited their email. */
+/** Runs at every login: puts people in the organizations that invited their email, with the role each one chose. */
 export async function claimInvites(userId: string) {
   const db = await getDb();
   const [user] = await db.select({ email: users.email, emailVerified: users.emailVerified }).from(users).where(eq(users.id, userId));
   if (!user || !provenEmail(user)) return;
-  const invites = await db.select({ orgId: orgInvites.orgId }).from(orgInvites).where(eq(orgInvites.email, user.email));
+  const invites = await db.select({ orgId: orgInvites.orgId, role: orgInvites.role }).from(orgInvites).where(eq(orgInvites.email, user.email));
   if (!invites.length) return;
-  await db.insert(orgMembers).values(invites.map(({ orgId }) => ({ orgId, userId }))).onConflictDoNothing();
+  await db.insert(orgMembers).values(invites.map(({ orgId, role }) => ({ orgId, userId, role }))).onConflictDoNothing();
   await db.delete(orgInvites).where(eq(orgInvites.email, user.email));
 }
 
@@ -115,18 +114,32 @@ export async function orgByToken(token: string) {
   return row ?? null;
 }
 
-/** For someone who opened the invite link. Returns a problem, or nothing once they are in. */
-export async function joinOrg(orgId: string, user: { id: string; email: string }) {
+/**
+ * For someone who opened the invite link. Returns a problem, or nothing once they are in.
+ * They get the role the link gives. An invite sent to their email can give more, but only once the email is proven
+ * to be theirs: anyone can sign up with an email that was invited as an admin.
+ */
+export async function joinOrg(orgId: string, user: { id: string }) {
   if (await findOrg(orgId, user.id)) return;
   const db = await getDb();
-  // Their own invite doesn't count towards the limit.
-  await db.delete(orgInvites).where(and(eq(orgInvites.orgId, orgId), eq(orgInvites.email, user.email)));
+  const [account] = await db.select({ email: users.email, emailVerified: users.emailVerified }).from(users).where(eq(users.id, user.id));
+  if (!account) return "Your session has ended. Log in again.";
+  // Their own invite doesn't count towards the limit. An unproven email leaves the invite for its real owner.
+  const [invite] = provenEmail(account)
+    ? await db.delete(orgInvites).where(and(eq(orgInvites.orgId, orgId), eq(orgInvites.email, account.email))).returning({ role: orgInvites.role })
+    : [];
   if (await isFull(orgId)) return FULL;
-  await db.insert(orgMembers).values({ orgId, userId: user.id }).onConflictDoNothing();
+  const [org] = await db.select({ role: orgs.inviteRole }).from(orgs).where(eq(orgs.id, orgId));
+  await db.insert(orgMembers).values({ orgId, userId: user.id, role: invite?.role ?? org.role }).onConflictDoNothing();
 }
 
 export async function renewInviteLink(orgId: string) {
   await (await getDb()).update(orgs).set({ inviteToken: sql`gen_random_uuid()` }).where(eq(orgs.id, orgId));
+}
+
+/** The role of people who join by link from now on. */
+export async function setInviteRole(orgId: string, role: LinkRole) {
+  await (await getDb()).update(orgs).set({ inviteRole: role }).where(eq(orgs.id, orgId));
 }
 
 export async function removeInvite(orgId: string, email: string) {
@@ -140,8 +153,15 @@ const leavesAnOwner = (orgId: string, userId: string) =>
   sql`exists (select 1 from org_members o where o.org_id = ${orgId} and o.role = 'owner' and o.user_id <> ${userId})`;
 const LAST_OWNER = "Make someone else an owner first.";
 
-export async function setRole(orgId: string, userId: string, role: Role) {
-  const changed = await (await getDb())
+const NOT_THEIRS = "Only an owner can change an owner.";
+
+/** An admin can't touch an owner: "byOwner" is false for them. Returns a problem, or nothing once it is done. */
+export async function setRole(orgId: string, userId: string, role: Role, byOwner: boolean) {
+  const db = await getDb();
+  const [now] = await db.select({ role: orgMembers.role }).from(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
+  if (!now) return "This person isn't in the organization.";
+  if (now.role === "owner" && !byOwner) return NOT_THEIRS;
+  const changed = await db
     .update(orgMembers)
     .set({ role })
     .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId), role === "owner" ? undefined : leavesAnOwner(orgId, userId)))
@@ -149,14 +169,17 @@ export async function setRole(orgId: string, userId: string, role: Role) {
   return changed.length ? undefined : LAST_OWNER;
 }
 
-/** People take the forms they made with them. */
-export async function removeMember(orgId: string, userId: string) {
+/** People take the forms they made with them. "byOwner" is also true for someone who is leaving. */
+export async function removeMember(orgId: string, userId: string, byOwner: boolean) {
   const db = await getDb();
   const gone = await db
     .delete(orgMembers)
-    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId), leavesAnOwner(orgId, userId)))
+    .where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId), leavesAnOwner(orgId, userId), byOwner ? undefined : ne(orgMembers.role, "owner")))
     .returning({ id: orgMembers.userId });
-  if (!gone.length) return LAST_OWNER;
+  if (!gone.length) {
+    const [still] = await db.select({ role: orgMembers.role }).from(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
+    return still?.role === "owner" && !byOwner ? NOT_THEIRS : LAST_OWNER;
+  }
   await db.update(forms).set({ orgId: null }).where(and(eq(forms.orgId, orgId), eq(forms.ownerId, userId)));
   await renewInviteLink(orgId);
 }

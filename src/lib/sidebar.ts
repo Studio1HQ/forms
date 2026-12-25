@@ -3,8 +3,9 @@ import { cache } from "react";
 import { desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { sharedForms } from "./admins";
-import { editableBy } from "./forms";
+import { visibleTo } from "./forms";
 import { listOrgs } from "./orgs";
+import { can, type Role } from "./roles";
 
 export type SidebarForm = { id: string; title: string; status: "draft" | "live" | "closed"; responses: number };
 export type Sidebar = {
@@ -20,13 +21,14 @@ export type Sidebar = {
  */
 export const loadSidebar = cache(async (userId: string): Promise<Sidebar> => {
   const { forms } = schema;
-  const editable = (await getDb())
+  // Their own forms, and those of their organizations, viewers included.
+  const visible = (await getDb())
     .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, ownerId: forms.ownerId, orgId: forms.orgId, responses: forms.responses })
     .from(forms)
-    .where(editableBy(userId))
+    .where(visibleTo(userId))
     .orderBy(desc(forms.updatedAt));
-  const [rows, orgs, shared] = await Promise.all([editable, listOrgs(userId), sharedForms(userId)]);
-  const list = (orgId: string | null, role?: string) =>
-    rows.filter((row) => row.orgId === orgId).map(({ id, title, status, responses, ownerId }) => ({ id, title, status, responses, canDelete: ownerId === userId || role === "owner" }));
+  const [rows, orgs, shared] = await Promise.all([visible, listOrgs(userId), sharedForms(userId)]);
+  const list = (orgId: string | null, role?: Role) =>
+    rows.filter((row) => row.orgId === orgId).map(({ id, title, status, responses, ownerId }) => ({ id, title, status, responses, canDelete: ownerId === userId || can(role, "manageForms") }));
   return { groups: [{ id: "", name: "Your forms", forms: list(null) }, ...orgs.map(({ id, name, role }) => ({ id, name, forms: list(id, role) }))], shared };
 });

@@ -8,6 +8,7 @@ import { listAdmins } from "@/lib/admins";
 import { listReferrals } from "@/lib/forms";
 import { openEditableForm } from "@/lib/open-form";
 import { listOrgs } from "@/lib/orgs";
+import { can } from "@/lib/roles";
 import { siteOrigin } from "@/lib/origin";
 
 export const metadata: Metadata = { title: "Share" };
@@ -28,7 +29,8 @@ export default async function Share({ params }: PageProps<"/forms/[id]/share">) 
           live={form.status === "live"}
           codes={referrals.filter((r) => r.active).map(({ name, code }) => ({ name, code }))}
         >
-          {own && <OrgPicker formId={form.id} current={form.orgId} orgs={orgs} />}
+          {/* A viewer can't put forms in an organization, but can still take their own out of it. */}
+          {own && <OrgPicker formId={form.id} current={form.orgId} orgs={orgs.filter((org) => can(org.role, "editForms") || org.id === form.orgId)} />}
           <AdminList formId={form.id} origin={origin} initialToken={form.adminToken} initial={admins} />
         </ShareForm>
       </div>

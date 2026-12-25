@@ -124,7 +124,7 @@ export default function Privacy() {
           title: "Who else handles data",
           body: (
             <>
-              <p>We share data only with the services that run One Forms, and only what each one needs. The owner of a form can also make other account holders its admins, who can then read and export its responses. Someone who puts a form in an organization gives everyone in that organization the same access, and lets them change the form. People in an organization see each other&apos;s name and email.</p>
+              <p>We share data only with the services that run One Forms, and only what each one needs. The owner of a form can also make other account holders its viewers, who can then read and export its responses. Someone who puts a form in an organization gives everyone in that organization the same access, and lets its editors, admins and owners change the form. People in an organization see each other&apos;s name and email.</p>
               <table>
                 <thead>
                   <tr>

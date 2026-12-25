@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { api } from "@/lib/client";
+import { can, grantable, LINK_ROLES, ROLE_ABOUT, ROLE_NAMES, ROLES, type LinkRole, type Role } from "@/lib/roles";
 import { useSubmitType } from "@/lib/use-ready";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CopyButton } from "./copy-button";
 import styles from "./dashboard.module.css";
 import { SilverIcon, type IconName } from "./silver";
 
-type Role = "owner" | "member";
 type Person = { id: string; name: string; email: string; role: Role };
+type Invite = { email: string; role: Role };
 type OrgForm = { id: string; title: string; status: "draft" | "live" | "closed"; ownerId: string; owner: string };
 
 const STATUS = { draft: "Draft", live: "Published", closed: "Closed" };
@@ -114,9 +115,15 @@ function Rename({ url, initial }: { url: string; initial: string }) {
   );
 }
 
-type PeopleProps = { url: string; org: string; me: string; manage: boolean; people: Person[]; invites: string[]; link?: string };
+type PeopleProps = { url: string; org: string; me: string; role: Role; people: Person[]; invites: Invite[]; link?: string; linkRole: LinkRole };
 
-function People({ url, org, me, manage, people, invites, link = "" }: PeopleProps) {
+const RoleOptions = ({ roles }: { roles: readonly Role[] }) => roles.map((role) => <option key={role} value={role}>{ROLE_NAMES[role]}</option>);
+
+function People({ url, org, me, role, people, invites, link = "", linkRole }: PeopleProps) {
+  const manage = can(role, "managePeople");
+  // The roles this person can give. Only an owner can give, or change, the owner role.
+  const give = grantable(role);
+  const [as, setAs] = useState<Role>("viewer");
   const submitType = useSubmitType();
   const { busy, error, send } = useSend();
   const [email, setEmail] = useState("");
@@ -127,9 +134,10 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
   async function add(event: FormEvent) {
     event.preventDefault();
     setNote("");
-    const done = await send<{ added: boolean }>(members, "POST", { email });
+    const done = await send<{ added: boolean }>(members, "POST", { email, role: as });
     if (!done) return;
-    setNote(done.added ? `${email.trim()} was added.` : `${email.trim()} joins with their first login. Send them the invite.`);
+    const what = ROLE_NAMES[as].toLowerCase();
+    setNote(done.added ? `${email.trim()} was added as ${what}.` : `${email.trim()} joins as ${what} with their first login. Send them the invite.`);
     setEmail("");
   }
 
@@ -149,6 +157,9 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <select className="control w-auto" aria-label="Role" value={as} onChange={(e) => setAs(e.target.value as Role)}>
+            <RoleOptions roles={give} />
+          </select>
           <button type={submitType} className="pill pill-solid min-h-10" disabled={busy || !email.trim()}>
             Add
           </button>
@@ -169,11 +180,10 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
               </b>
               <span>{person.email}</span>
             </p>
-            {manage ? (
+            {give.includes(person.role) ? (
               <div>
                 <select className="control" aria-label={`Role of ${person.name}`} disabled={busy} value={person.role} onChange={(e) => send(members, "PATCH", { userId: person.id, role: e.target.value })}>
-                  <option value="owner">Owner</option>
-                  <option value="member">Member</option>
+                  <RoleOptions roles={give} />
                 </select>
                 {person.id !== me && (
                   <button type="button" className="pill" aria-label={`Remove ${person.name}`} disabled={busy} onClick={() => setRemoving(person)}>
@@ -182,16 +192,16 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
                 )}
               </div>
             ) : (
-              <span>{person.role === "owner" ? "Owner" : "Member"}</span>
+              <span>{ROLE_NAMES[person.role]}</span>
             )}
           </li>
         ))}
-        {invites.map((to) => (
+        {invites.map(({ email: to, role: invited }) => (
           <li key={to}>
             <Avatar name={to} email={to} />
             <p>
               <b>{to}</b>
-              <span>Invited</span>
+              <span>Invited as {ROLE_NAMES[invited].toLowerCase()}</span>
             </p>
             {manage && (
               <div>
@@ -206,6 +216,17 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
           </li>
         ))}
       </ul>
+      <details className="mt-4 text-sm">
+        <summary className="cursor-pointer text-dim">What each role can do</summary>
+        <dl className="mt-2 grid gap-2">
+          {ROLES.map((each) => (
+            <div key={each}>
+              <dt className="font-medium">{ROLE_NAMES[each]}</dt>
+              <dd className="text-dim">{ROLE_ABOUT[each]}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       {manage && (
         <>
           <Heading icon="link" tone="#1c7ed6">
@@ -227,6 +248,12 @@ function People({ url, org, me, manage, people, invites, link = "" }: PeopleProp
             </button>
             <CopyButton text={link} label="Copy invite link" />
           </div>
+          <label className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            People who join with the link become
+            <select className="control w-auto" disabled={busy} value={linkRole} onChange={(e) => send(`${url}/link`, "PATCH", { role: e.target.value })}>
+              <RoleOptions roles={LINK_ROLES} />
+            </select>
+          </label>
         </>
       )}
       {removing && (
@@ -299,13 +326,14 @@ function OrgForms({ url, me, manage, forms, mine }: { url: string; me: string; m
   );
 }
 
-type Props = Omit<PeopleProps, "url" | "org" | "manage"> & { org: { id: string; name: string; role: Role }; forms: OrgForm[]; mine: { id: string; title: string }[] };
+type Props = Omit<PeopleProps, "url" | "org" | "role"> & { org: { id: string; name: string; role: Role }; forms: OrgForm[]; mine: { id: string; title: string }[] };
 
-export function OrgSettings({ org, me, people, invites, link, forms, mine }: Props) {
+export function OrgSettings({ org, me, people, invites, link, linkRole, forms, mine }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState<"leave" | "delete" | null>(null);
   const url = `/api/orgs/${org.id}`;
-  const manage = org.role === "owner";
+  // Renaming and deleting the organization.
+  const manage = can(org.role, "manageOrg");
   const done = () => {
     router.replace("/settings/organization");
     router.refresh();
@@ -316,8 +344,8 @@ export function OrgSettings({ org, me, people, invites, link, forms, mine }: Pro
       <Heading icon="people" tone="#6741d9">
         People
       </Heading>
-      <People url={url} org={org.name} me={me} manage={manage} people={people} invites={invites} link={link} />
-      <OrgForms url={url} me={me} manage={manage} forms={forms} mine={mine} />
+      <People url={url} org={org.name} me={me} role={org.role} people={people} invites={invites} link={link} linkRole={linkRole} />
+      <OrgForms url={url} me={me} manage={can(org.role, "manageForms")} forms={forms} mine={mine} />
       <div className="mt-10 flex flex-wrap gap-2 border-t border-hair pt-5">
         {(people.length > 1 || !manage) && (
           <button type="button" className="pill" onClick={() => setAsking("leave")}>

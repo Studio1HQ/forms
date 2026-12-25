@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!(await allow("ai", user.id, 40, 3600))) return fail(429, "You've reached the hourly AI limit. Try again later.");
   try {
     const { instruction, doc } = parsed.data;
-    const result = await withCredit(user.id, () => editForm(instruction, doc));
+    const result = await withCredit(user.id, () => editForm(instruction, doc, user.plan));
     if (!result) return fail(402, NO_CREDITS);
     const db = await getDb();
     await db.update(schema.forms).set({ suggestions: result.suggestions }).where(eq(schema.forms.id, form.id));

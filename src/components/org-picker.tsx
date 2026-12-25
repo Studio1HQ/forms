@@ -25,7 +25,7 @@ export function OrgPicker({ formId, current, orgs }: Props) {
   return (
     <section>
       <h2 className="text-lg font-medium">Organization</h2>
-      <p className="mt-1 text-sm text-dim">Everyone in it can see responses, change the form and publish it.</p>
+      <p className="mt-1 text-sm text-dim">Everyone in it can see the form and its responses. Its editors, admins and owners can change and publish it.</p>
       {orgs.length > 0 ? (
         <select className="control mt-3 max-w-sm" aria-label="Organization" disabled={busy} value={current ?? ""} onChange={(e) => move(e.target.value)}>
           <option value="">None</option>

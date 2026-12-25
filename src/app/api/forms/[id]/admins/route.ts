@@ -8,7 +8,7 @@ import { allow, fail, isSameOrigin, readJson } from "@/lib/http";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** Admins themselves can't manage who else is one. */
+/** A form's viewers, which the code calls admins, can't manage who else is one. */
 async function editable(request: Request, { params }: Context) {
   if (!isSameOrigin(request)) return { stop: fail(403, "Request blocked.") };
   const user = await getUser();
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: Context) {
   if (email === user.email) return fail(400, "You can open this form already.");
   if (!(await allow("admins", user.id, 60, 3600))) return fail(429, "Too many attempts. Try again in an hour.");
   const [found] = await (await getDb()).select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
-  if (!found) return fail(404, "No account uses this email yet. Send them the admin link instead.");
+  if (!found) return fail(404, "No account uses this email yet. Send them the viewer link instead.");
   if (await getEditableForm(form.id, found.id)) return fail(400, "This person can open the form already.");
   const problem = await addAdmin(form.id, found.id);
   return problem ? fail(422, problem) : Response.json({ admins: await listAdmins(form.id) });

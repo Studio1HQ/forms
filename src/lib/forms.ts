@@ -4,10 +4,11 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, isReferralCode } from "./form";
 import { planOf } from "./plans";
+import { can, EDITING_ROLES, type Role } from "./roles";
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
-type Row = { form: typeof schema.forms.$inferSelect; admins: string[]; org: string | null; members: { id: string; role: "owner" | "member" }[] };
+type Row = { form: typeof schema.forms.$inferSelect; admins: string[]; org: string | null; members: { id: string; role: Role }[] };
 
 /** A form with everyone who may open it. Whoever calls this decides who may see it. */
 export const loadForm = cache(async (id: string): Promise<Row | null> => {
@@ -25,14 +26,16 @@ export const loadForm = cache(async (id: string): Promise<Row | null> => {
   return row ?? null;
 });
 
-/** What this person may do with a form. Null means that for them it doesn't exist. */
+/**
+ * What this person may do with a form. Null means that for them it doesn't exist.
+ * Whoever made it can do everything. In its organization, lib/roles.ts decides. A form's own viewers only see responses.
+ */
 export function accessTo(row: Row | null, userId: string) {
   if (!row) return null;
   const own = row.form.ownerId === userId;
   const role = row.members.find((member) => member.id === userId)?.role;
-  const canEdit = own || Boolean(role);
-  if (!canEdit && !row.admins.includes(userId)) return null;
-  return { form: row.form, org: row.org, own, canEdit, canDelete: own || role === "owner" };
+  if (!own && !can(role, "seeForms") && !row.admins.includes(userId)) return null;
+  return { form: row.form, org: row.org, own, canEdit: own || can(role, "editForms"), canDelete: own || can(role, "manageForms") };
 }
 
 /** For anything about responses, which a form's admins can see too. */
@@ -44,15 +47,22 @@ export async function getEditableForm(id: string, userId: string) {
   return found?.canEdit ? found.form : null;
 }
 
-/**
- * Matches the forms this person can change. Written so that Postgres finds them through the indexes on owner_id and
- * org_id, instead of reading every form on the site. For other people's forms in no organization it is null, not
- * false, so the opposite is notEditableBy.
- */
-export const editableBy = (userId: string) =>
-  sql`(forms.owner_id = ${userId} or forms.org_id = any (array(select m.org_id from org_members m where m.user_id = ${userId})))`;
+const orgsOf = (userId: string, editing: boolean) =>
+  sql`select m.org_id from org_members m where m.user_id = ${userId}${editing ? sql` and m.role in (${sql.join(EDITING_ROLES.map((role) => sql`${role}`), sql`, `)})` : sql``}`;
 
-export const notEditableBy = (userId: string) => sql`(${editableBy(userId)} is not true)`;
+/**
+ * Matches the forms this person can change: their own, and those of the organizations where their role allows it.
+ * Written so that Postgres finds them through the indexes on owner_id and org_id, instead of reading every form on the site.
+ */
+export const editableBy = (userId: string) => sql`(forms.owner_id = ${userId} or forms.org_id = any (array(${orgsOf(userId, true)})))`;
+
+/**
+ * Matches the forms this person can open: the same, and those of the organizations where they are a viewer.
+ * For other people's forms in no organization it is null, not false, so the opposite is notVisibleTo.
+ */
+export const visibleTo = (userId: string) => sql`(forms.owner_id = ${userId} or forms.org_id = any (array(${orgsOf(userId, false)})))`;
+
+export const notVisibleTo = (userId: string) => sql`(${visibleTo(userId)} is not true)`;
 
 export const getFormBySlug = cache(async (slug: string) => {
   const db = await getDb();

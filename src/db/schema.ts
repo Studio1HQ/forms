@@ -1,5 +1,7 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { FormDoc, StoredAnswer } from "@/lib/form";
+// A relative path, because drizzle-kit reads this file too and doesn't know "@/".
+import { LINK_ROLES, ROLES } from "../lib/roles";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -92,6 +94,8 @@ export const orgs = pgTable("orgs", {
   name: text("name").notNull(),
   /** The secret in the link that adds people. Changing it stops the old link. */
   inviteToken: uuid("invite_token").notNull().defaultRandom().unique(),
+  /** The role of people who join with that link. */
+  inviteRole: text("invite_role", { enum: LINK_ROLES }).notNull().default("viewer"),
   createdAt: createdAt(),
 });
 
@@ -100,8 +104,8 @@ export const orgMembers = pgTable(
   {
     orgId: uuid("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
     userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-    /** Owners also manage the people and the organization itself. */
-    role: text("role", { enum: ["owner", "member"] }).notNull().default("member"),
+    /** What they can do is in lib/roles.ts. */
+    role: text("role", { enum: ROLES }).notNull().default("viewer"),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.userId] }), index("org_members_user_idx").on(t.userId)],
@@ -113,6 +117,8 @@ export const orgInvites = pgTable(
   {
     orgId: uuid("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
+    /** The role they get when they join. */
+    role: text("role", { enum: ROLES }).notNull().default("viewer"),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.orgId, t.email] }), index("org_invites_email_idx").on(t.email)],
