@@ -56,6 +56,12 @@ Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that
 
 `/api/mcp` is an MCP server (streamable HTTP). People create a key at `/mcp`, which also shows the setup for each agent. Agents can create, read, change and publish forms and create referral codes. They can't read responses. Set `APP_URL` in production so the links they return are correct.
 
+## Who can get in
+
+Only Studio1 members and people they invite can create an account. Everyone else sees "Request access". Members find the requests under Settings, and send each person a sign-up link that works only with their email. `.env.example` explains `TEAM_CODE`, the members' own link, and `OPEN_SIGNUP`, which opens the site to everyone.
+
+While developing, anything typed on the login screen gets in.
+
 ## Google and GitHub sign-in
 
 Create an app at each provider and put its keys in `.env.local`. `.env.example` has the links and callback addresses. A button only appears on the live site once its keys are set.

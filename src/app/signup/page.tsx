@@ -11,8 +11,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/signup" },
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const next = (await searchParams).next === "mcp" ? "mcp" : undefined;
+type Query = { next?: string | string[]; invite?: string | string[] };
+
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  const { next: wanted, invite } = await searchParams;
+  const next = wanted === "mcp" ? "mcp" : undefined;
   if (await getUser()) redirect(nextPath(next));
-  return <AuthScreen initialMode="signup" next={next} providers={shownProviders()} />;
+  return <AuthScreen initialMode="signup" next={next} invite={typeof invite === "string" ? invite : undefined} providers={shownProviders()} />;
 }

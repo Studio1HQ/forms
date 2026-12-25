@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeft, CircleQuestionMark, CircleUserRound, CreditCard, KeyRound, LogOut, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
+import { ChevronLeft, CircleQuestionMark, CircleUserRound, CreditCard, KeyRound, LogOut, PanelLeft, Search, Settings, SquarePen, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/client";
+import { isMember } from "@/lib/members";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
@@ -22,6 +23,7 @@ const ICONS = {
   profile: CircleUserRound,
   password: KeyRound,
   plans: CreditCard,
+  requests: UserPlus,
   search: Search,
   sidebar: PanelLeft,
   logout: LogOut,
@@ -47,6 +49,7 @@ const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
   { href: "/settings/password", label: "Password", icon: "password" },
   { href: "/settings/plans", label: "Plans", icon: "plans" },
 ];
+const REQUESTS = { href: "/settings/requests", label: "Access requests", icon: "requests" } as const;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const detail = (form: FormLink) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : plural(form.responses, "response"));
@@ -125,7 +128,7 @@ export function DashboardShell({
               </button>
             </div>
             <nav className={styles.nav} aria-label="Settings">
-              {SETTINGS.map(({ href, label, icon }) => (
+              {[...SETTINGS, ...(isMember(user.email) ? [REQUESTS] : [])].map(({ href, label, icon }) => (
                 <Link key={href} href={href} className={styles.row} aria-current={path === href ? "page" : undefined}>
                   <Icon name={icon} /> {label}
                 </Link>

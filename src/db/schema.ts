@@ -101,6 +101,18 @@ export const submissions = pgTable(
   ],
 );
 
+/** People outside Studio1 who asked for an account. */
+export const accessRequests = pgTable("access_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  company: text("company").notNull(),
+  purpose: text("purpose").notNull(),
+  /** Set once a member has invited them. */
+  inviteHash: text("invite_hash"),
+  createdAt: createdAt(),
+});
+
 export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),

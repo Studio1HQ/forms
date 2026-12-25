@@ -17,7 +17,7 @@ export const FAQ = [
   },
   {
     q: "How do I make a form with AI?",
-    a: "Sign up, describe the form in one or two sentences and press Enter. One Forms writes the title, sections and questions. Edit anything you want to change, then publish the form and share its link.",
+    a: "Log in, describe the form in one or two sentences and press Enter. One Forms writes the title, sections and questions. Edit anything you want to change, then publish the form and share its link.",
   },
   {
     q: "Can I make a hackathon registration form?",

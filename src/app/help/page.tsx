@@ -1,3 +1,4 @@
+import { JOIN } from "@/lib/access";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Header } from "@/components/header";
@@ -21,7 +22,7 @@ export default function Help() {
             <p className="mt-2 text-dim">{a}</p>
           </section>
         ))}
-        <Link href="/signup" className="pill pill-solid mt-12">
+        <Link href={JOIN.path} className="pill pill-solid mt-12">
           Make a form
         </Link>
       </main>

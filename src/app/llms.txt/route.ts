@@ -1,3 +1,4 @@
+import { JOIN } from "@/lib/access";
 import { DESCRIPTION, FAQ, siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ ${FAQ.map(({ q, a }) => `## ${q}\n\n${a}`).join("\n\n")}
 
 - [Home](${siteUrl}/): describe a form and create it
 - [How One Forms works](${siteUrl}/help): questions and answers
-- [Sign up](${siteUrl}/signup): create an account
+- [${JOIN.label}](${siteUrl}${JOIN.path}): get an account
 - [Studio1](https://www.studio1hq.com): the company that makes One Forms
 `;
   return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });

@@ -2,8 +2,9 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { mayJoin } from "./access";
 import { startSession } from "./auth";
 import { appOrigin } from "./github";
 import { nextPath } from "./next-path";
@@ -104,12 +105,16 @@ async function fetchPerson(provider: Provider, code: string, verifier: string, r
   return { id: String(me.id), name: me.name || me.login, email: main?.email ?? "", verified: main?.verified === true };
 }
 
+class NotInvited extends Error {}
+
 /** The One Forms account for this person, created the first time. */
 async function findOrCreate(provider: Provider, person: Person): Promise<string> {
   const db = await getDb();
   const t = schema.users;
   const { column } = SETUP[provider];
   const email = person.email.trim().toLowerCase();
+  const [existing] = await db.select({ id: t.id }).from(t).where(or(eq(t[column], person.id), eq(t.email, email)));
+  if (!existing && !(await mayJoin(email))) throw new NotInvited();
   return db.transaction(async (tx) => {
     const [known] = await tx.select({ id: t.id }).from(t).where(eq(t[column], person.id));
     if (known) return known.id;
@@ -151,8 +156,11 @@ export async function finishSignIn(provider: Provider, request: Request): Promis
         problem = "";
       } else problem = "unverified";
     } catch (error) {
-      console.error(`${provider} sign-in failed:`, error);
-      problem = "unavailable";
+      if (error instanceof NotInvited) problem = "invite";
+      else {
+        console.error(`${provider} sign-in failed:`, error);
+        problem = "unavailable";
+      }
     }
   }
   redirect(problem ? `/login?problem=${problem}${next ? `&next=${next}` : ""}` : nextPath(next));

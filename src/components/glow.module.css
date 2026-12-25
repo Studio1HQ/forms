@@ -243,6 +243,11 @@
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
+.cardNote {
+  margin-top: 0.625rem;
+  color: #c4c0c6;
+  font-size: 0.875rem;
+}
 .switch {
   display: grid;
   grid-template-columns: 1fr 1fr;

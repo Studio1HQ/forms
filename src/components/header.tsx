@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { JOIN } from "@/lib/access";
 import { getUser } from "@/lib/auth";
 import { LogoutButton } from "./logout-button";
 import { Wordmark } from "./wordmark";
@@ -24,8 +25,8 @@ export async function Header() {
             <Link href="/login" className="pill">
               Log in
             </Link>
-            <Link href="/signup" className="pill pill-solid">
-              Sign up
+            <Link href={JOIN.path} className="pill pill-solid">
+              {JOIN.label}
             </Link>
           </>
         )}
