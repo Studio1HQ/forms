@@ -1,0 +1,85 @@
+import "server-only";
+import { z } from "zod";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { formDocSchema, normalizeDoc, type FormDoc } from "./form";
+
+const SYSTEM = `You design forms for One Forms. You turn a request into one complete form.
+
+Ask for what the request needs and leave out questions that nobody would act on. Order questions from easy to demanding, and split forms with more than about six questions into sections.
+
+Form copy
+- title: a short instruction or name, such as "Register for the spring hackathon". No full stop.
+- intro: one or two short plain paragraphs separated by a blank line. Use only facts from the request; never invent dates, prizes, places or names.
+- note: a short caveat shown above the button, or "".
+- submitLabel: one to three words saying what happens, such as "Register".
+- successTitle and successMessage: shown after submitting. Promise only what the request says will happen.
+- Write in the language of the request, in sentence case.
+
+Fields
+- id: short unique snake_case.
+- type: "short_text", "long_text", "email", "phone", "url", "number", "date", "select" (five or more options), "radio" (up to four options), "checkboxes" (several answers), "consent" (one agreement tick box; the label is the statement), "section" (not a question: starts a new step and gives it a title in label and an optional line in help), "github_star", "referral_code".
+- sections: everything after a section belongs to it until the next one. If there are sections, start the form with one. A section can have a condition, which hides all of it.
+- referral_code: asks for a code that tells the organiser which community sent the person. Use it, at most once and not required, when the request mentions referrals, invite codes, partners or communities. The organiser creates the codes separately, so never invent any.
+- github_star: asks for a GitHub username and verifies that the account has starred a repository. Use it, at most once, when the request mentions GitHub stars. Put the repository in "repo" as "owner/name" if the request names it; otherwise leave repo "" so the owner can fill it in. Do not add a second question for the same username.
+- help: a hint only when the label isn't enough, otherwise "".
+- required: true only if the response is useless without it.
+- half: true to place two short related fields side by side, such as first and last name. Always use it in consecutive pairs.
+- options: for select, radio and checkboxes; otherwise [].
+- repo: "" unless type is github_star.
+- showIfField and showIfValue: show this field only when an earlier select, radio or checkboxes field has exactly that option. Otherwise both "".
+
+When you are given an existing form, return the whole form with the requested change applied. Keep every id and everything the request doesn't mention exactly as it was.
+
+Suggestions
+Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
+
+const outputSchema = z.object({ form: formDocSchema.omit({ design: true }), suggestions: z.array(z.string().max(120)).max(5) });
+
+export class AiError extends Error {}
+
+export async function writeForm(request: string, current?: FormDoc): Promise<{ doc: FormDoc; suggestions: string[] }> {
+  const content = current
+    ? `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined })}\n</form>\n\nChange requested:\n${request}`
+    : request;
+
+  try {
+    const client = new Anthropic({ timeout: 110_000, maxRetries: 1 });
+    const response = await client.beta.messages.parse({
+      model: "claude-opus-5-6",
+      max_tokens: 16_000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: SYSTEM,
+      messages: [{ role: "user", content }],
+      output_config: { effort: "medium", format: betaZodOutputFormat(outputSchema) },
+    });
+    if (response.stop_reason === "refusal") {
+      throw new AiError("The AI declined this request. Try describing the form differently.");
+    }
+    if (response.stop_reason === "max_tokens") {
+      throw new AiError("That form is too long to write in one go. Ask for fewer questions, then add more.");
+    }
+    if (response.stop_reason !== "end_turn" || !response.parsed_output) {
+      throw new AiError("The AI returned an incomplete form. Try again.");
+    }
+    const { form, suggestions } = response.parsed_output;
+    return { doc: { ...normalizeDoc(form), ...(current?.design && { design: current.design }) }, suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
+  } catch (error) {
+    if (error instanceof AiError) throw error;
+    console.error("Form generation failed:", error);
+    if (error instanceof Anthropic.AuthenticationError) {
+      throw new AiError("The Claude API key was rejected. Check ANTHROPIC_API_KEY on the server.");
+    }
+    if (error instanceof Anthropic.RateLimitError) {
+      throw new AiError("The AI is busy right now. Wait a minute, then try again.");
+    }
+    if (error instanceof Anthropic.APIConnectionError) {
+      throw new AiError("Couldn't reach the AI. Check the connection and try again.");
+    }
+    if (error instanceof Error && /authentication|api ?key|credential/i.test(error.message)) {
+      throw new AiError("AI isn't set up yet. Add ANTHROPIC_API_KEY to .env.local and restart the server.");
+    }
+    throw new AiError("The AI couldn't write this form. Try again.");
+  }
+}

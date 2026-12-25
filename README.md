@@ -1,0 +1,77 @@
+# One Forms
+
+Describe a form in a prompt, edit it, share the link and collect validated responses in Postgres.
+
+## Run it
+
+Needs Node 22 or later.
+
+```bash
+npm install
+cp .env.example .env.local   # then add ANTHROPIC_API_KEY
+npm run dev
+```
+
+With `DATABASE_URL` empty, the app runs an embedded Postgres saved in `.data/`. Templates and manual editing work without an API key.
+
+## GitHub star check
+
+Add a "GitHub star check" question and choose a repository. The server checks the respondent's public stars on submit and accepts one response per GitHub account.
+
+- By default people type a username, so they could type someone else's. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` to require GitHub sign-in instead.
+- Set `GITHUB_TOKEN` before a real event. Without it GitHub allows 60 checks an hour.
+- A confirmed star is remembered for 10 minutes, so checking and then submitting asks GitHub once.
+- Only a person's 1,000 most recent stars are searched.
+
+## Sections and referrals
+
+- A section starts a new step in the published form. If a section has a condition, all its questions are hidden until the condition is met.
+- Each form has a Referrals tab. Create a code per community, then share its link (`/f/<form>?ref=CODE`) or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting; past registrations keep their source.
+- Edits save automatically, including on a live form.
+
+## Design, embedding and responses
+
+- **Design** in the editor sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres. The typeface is the same on every form.
+- **Share** has the link and the code for other websites: a button that opens the form over the page, or the form inside the page. `public/embed.js` does the work. Only `/embed/<form>` may be framed by other sites; `next.config.ts` sets that.
+- **Responses** shows a summary with charts, a table and a CSV export. Days are counted in UTC.
+- Emailing everyone who registered ("Send a blast") is announced in the app but not built yet. Its limits per plan are in `src/lib/plans.ts`.
+
+## Go live
+
+1. Create a Postgres database and set `DATABASE_URL`, `APP_URL` and the keys in `.env.example`.
+2. Run `npm run db:migrate` with `DATABASE_URL` set.
+3. Run `npm run build` and `npm start`, or deploy to a Next.js host.
+
+Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that sets it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Tests validation and form rules |
+| `npm run typecheck` / `npm run lint` | Static checks |
+| `npm run db:generate` | Writes a migration after changing `src/db/schema.ts` |
+
+## Coding agents (MCP)
+
+`/api/mcp` is an MCP server (streamable HTTP). People create a key at `/mcp`, which also shows the setup for each agent. Agents can create, read, change and publish forms and create referral codes. They can't read responses. Set `APP_URL` in production so the links they return are correct.
+
+## Google and GitHub sign-in
+
+Create an app at each provider and put its keys in `.env.local`. `.env.example` has the links and callback addresses. A button only appears on the live site once its keys are set.
+
+## If something doesn't load
+
+Open `/api/health`. It says whether the database can be reached and whether it needs `npm run db:migrate`.
+
+## Plans and credits
+
+Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. Each AI request uses one, and a failed request gives it back.
+
+Prices are in rupees and dollars. People in India see rupees first, and anyone can switch.
+
+Put your payment links in the `PAY_…_INR` and `PAY_…_USD` variables. Payments don't change accounts by themselves yet, and monthly credits aren't added automatically. After someone pays, and again each month:
+
+```sql
+update users set plan = 'starter', credits = credits + 175 where email = 'person@example.com';
+```

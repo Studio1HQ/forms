@@ -1,0 +1,35 @@
+import Link from "next/link";
+import { getUser } from "@/lib/auth";
+import { LogoutButton } from "./logout-button";
+import { Wordmark } from "./wordmark";
+
+export async function Header() {
+  const user = await getUser();
+  return (
+    <header className="flex h-16 items-center justify-between gap-4 px-4 sm:px-8">
+      <Link href={user ? "/dashboard" : "/"}>
+        <Wordmark className="text-[#f4f1ea]" />
+      </Link>
+      <nav className="flex items-center gap-1.5 max-[22rem]:[&_.pill]:px-3 sm:gap-2">
+        {user ? (
+          <>
+            <span className="mr-2 hidden text-sm text-dim sm:block">{user.email}</span>
+            <Link href="/mcp" className="pill">
+              Try MCP
+            </Link>
+            <LogoutButton />
+          </>
+        ) : (
+          <>
+            <Link href="/login" className="pill">
+              Log in
+            </Link>
+            <Link href="/signup" className="pill pill-solid">
+              Sign up
+            </Link>
+          </>
+        )}
+      </nav>
+    </header>
+  );
+}

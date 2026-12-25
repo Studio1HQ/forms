@@ -1,0 +1,48 @@
+import "server-only";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { designOf } from "@/lib/design";
+import { findReferral, getFormBySlug } from "@/lib/forms";
+import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
+import styles from "./form.module.css";
+import { FormSheet } from "./form-sheet";
+import { FormView } from "./form-view";
+
+type Query = Record<string, string | string[] | undefined>;
+
+export async function formMetadata(slug: string): Promise<Metadata> {
+  const form = await getFormBySlug(slug);
+  if (!form || form.status === "draft") return { title: "Form not found" };
+  const title = form.doc.title;
+  const description = form.doc.intro.slice(0, 200) || undefined;
+  return { title: { absolute: title }, description, openGraph: { title, description }, robots: { index: false } };
+}
+
+/** A published form, on its own page or inside another site. */
+export async function PublicForm({ slug, query, embed = false }: { slug: string; query: Query; embed?: boolean }) {
+  const form = await getFormBySlug(slug);
+  if (!form || form.status === "draft") notFound();
+
+  if (form.status === "closed") {
+    return (
+      <FormSheet design={designOf(form.doc)} embed={embed}>
+        <div className={styles.done}>
+          <h1 className={styles.title}>{form.doc.title}</h1>
+          <p>This form has closed and no longer takes responses.</p>
+        </div>
+      </FormSheet>
+    );
+  }
+
+  const referral = typeof query.ref === "string" ? await findReferral(form.id, query.ref) : null;
+  return (
+    <FormView
+      doc={form.doc}
+      slug={form.slug}
+      embed={embed}
+      github={{ signIn: githubSignInEnabled(), login: await provenGithubLogin() }}
+      referral={referral?.code}
+      notice={query.github === "failed" ? "GitHub sign-in didn't finish. Try again." : undefined}
+    />
+  );
+}

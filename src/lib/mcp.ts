@@ -1,0 +1,203 @@
+import "server-only";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { count, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, schema } from "@/db";
+import { ARTS, designSchema } from "./design";
+import { embedCode } from "./embed-code";
+import { FIELD_TYPES, normalizeDoc } from "./form";
+import { createForm, createReferral, saveForm } from "./form-actions";
+import { getOwnedForm, listReferrals } from "./forms";
+
+const field = z.object({
+  id: z.string().max(60).default("").describe("Short unique snake_case id. Needed if another field's condition refers to this one."),
+  type: z
+    .enum(FIELD_TYPES)
+    .describe(
+      "section starts a new step and is not a question. github_star checks that the person starred a repository. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options.",
+    ),
+  label: z.string().max(300).describe("The question, or the section title."),
+  help: z.string().max(500).default("").describe("Hint under the question, only if the label isn't enough."),
+  required: z.boolean().default(true),
+  half: z.boolean().default(false).describe("Half width. Use on two consecutive short fields, such as first and last name."),
+  options: z.array(z.string().max(200)).max(100).default([]),
+  repo: z.string().max(200).default("").describe('github_star only: the repository to star, as "owner/name".'),
+  showIfField: z.string().max(60).default("").describe("Show only if this earlier select, radio, checkboxes or consent field…"),
+  showIfValue: z.string().max(200).default("").describe("…has exactly this answer."),
+});
+
+const texts = {
+  title: z.string().min(1).max(200),
+  intro: z.string().max(3000).describe("Shown beside the form. Separate paragraphs with a blank line."),
+  note: z.string().max(500).describe("Short caveat above the button."),
+  submitLabel: z.string().max(60).describe('Button text, such as "Register".'),
+  successTitle: z.string().max(200),
+  successMessage: z.string().max(1000),
+};
+const arts = ARTS.map((a) => `"${a.id}" (${a.name.toLowerCase()})`).join(", ");
+const design = designSchema
+  .extend({
+    background: designSchema.shape.background.describe(`Art: ${arts}. Or "plain", or a colour such as "#1f6feb".`),
+    banner: designSchema.shape.banner.describe(`Strip across the top: ${arts}, or "" for none. People upload their own picture in the editor.`),
+  })
+  .describe("How the form looks. Leave it out for the standard dark look.");
+const fields = z.array(field).min(1).max(80).describe("Questions and sections, in order.");
+const formId = z.string().describe("The form's id, from create_form or list_forms.");
+
+const reply = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] });
+const problem = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
+const NOT_FOUND = "There is no form with that id in this account. Use list_forms to see the ids.";
+
+/** One server per request, limited to what this person owns. */
+export function createMcpServer(userId: string, origin: string) {
+  const server = new McpServer(
+    { name: "one-forms", version: "1.0.0" },
+    {
+      instructions:
+        "One Forms makes web forms that validate answers and collect responses. create_form saves a draft. Show the person its edit link, and call publish_form only when they want it live. For a hackathon, consider sections, a github_star question and a referral_code question.",
+    },
+  );
+
+  const summary = (form: { id: string; slug: string; status: string; doc: { title: string; submitLabel: string } }) => ({
+    id: form.id,
+    title: form.doc.title,
+    status: form.status,
+    editUrl: `${origin}/forms/${form.id}`,
+    publicUrl: form.status === "live" ? `${origin}/f/${form.slug}` : null,
+    // HTML for the person's own site: a button that opens the form over the page, or the form itself.
+    ...(form.status === "live" && {
+      embedPopup: embedCode("popup", { origin, slug: form.slug, label: form.doc.submitLabel }),
+      embedInline: embedCode("inline", { origin, slug: form.slug, label: form.doc.submitLabel }),
+    }),
+  });
+
+  server.registerTool(
+    "create_form",
+    {
+      title: "Create a form",
+      description: "Creates a draft form. Nobody can answer it until publish_form is called.",
+      inputSchema: {
+        title: texts.title,
+        fields,
+        intro: texts.intro.default(""),
+        note: texts.note.default(""),
+        submitLabel: texts.submitLabel.default("Submit"),
+        successTitle: texts.successTitle.default(""),
+        successMessage: texts.successMessage.default(""),
+        design: design.optional(),
+      },
+      annotations: { destructiveHint: false, openWorldHint: false },
+    },
+    async (input) => reply(summary(await createForm(userId, normalizeDoc(input)))),
+  );
+
+  server.registerTool(
+    "list_forms",
+    {
+      title: "List forms",
+      description: "Lists this person's forms with their status and number of responses.",
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      const db = await getDb();
+      const { forms, submissions } = schema;
+      const rows = await db
+        .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: count(submissions.id) })
+        .from(forms)
+        .leftJoin(submissions, eq(submissions.formId, forms.id))
+        .where(eq(forms.ownerId, userId))
+        .groupBy(forms.id)
+        .orderBy(desc(forms.updatedAt))
+        .limit(100);
+      return reply(rows.map((row) => ({ ...summary(row), responses: row.responses })));
+    },
+  );
+
+  server.registerTool(
+    "get_form",
+    {
+      title: "Read a form",
+      description: "Returns a form's text, fields and referral codes. Call it before update_form.",
+      inputSchema: { formId },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input) => {
+      const form = await getOwnedForm(input.formId, userId);
+      if (!form) return problem(NOT_FOUND);
+      const referrals = await listReferrals(form.id);
+      return reply({
+        ...summary(form),
+        form: form.doc,
+        referrals: referrals.map(({ name, code, active, registrations }) => ({ name, code, active, registrations })),
+      });
+    },
+  );
+
+  server.registerTool(
+    "update_form",
+    {
+      title: "Change a form",
+      description:
+        "Changes only what is passed. If fields is passed it replaces all fields, so include the ones to keep, with their ids. Changes to a live form appear immediately.",
+      inputSchema: {
+        formId,
+        title: texts.title.optional(),
+        fields: fields.optional(),
+        intro: texts.intro.optional(),
+        note: texts.note.optional(),
+        submitLabel: texts.submitLabel.optional(),
+        successTitle: texts.successTitle.optional(),
+        successMessage: texts.successMessage.optional(),
+        design: design.optional(),
+      },
+      annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ formId, ...change }) => {
+      const form = await getOwnedForm(formId, userId);
+      if (!form) return problem(NOT_FOUND);
+      const given = Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined));
+      const result = await saveForm(form, { doc: { ...form.doc, ...given } });
+      return "problem" in result ? problem(result.problem) : reply(summary({ ...form, ...result }));
+    },
+  );
+
+  server.registerTool(
+    "publish_form",
+    {
+      title: "Publish a form",
+      description: "Makes the form public so people can answer it, and returns the link to share and HTML to embed the form in a website.",
+      inputSchema: { formId },
+      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (input) => {
+      const form = await getOwnedForm(input.formId, userId);
+      if (!form) return problem(NOT_FOUND);
+      const result = await saveForm(form, { status: "live" });
+      return "problem" in result ? problem(result.problem) : reply(summary({ ...form, ...result }));
+    },
+  );
+
+  server.registerTool(
+    "create_referral_code",
+    {
+      title: "Create a referral code",
+      description: "Creates a code and tracked link for one community, so its registrations can be counted.",
+      inputSchema: {
+        formId,
+        community: z.string().trim().min(1).max(80),
+        code: z.string().max(24).default("").describe("Leave empty to generate one."),
+      },
+      annotations: { destructiveHint: false, openWorldHint: false },
+    },
+    async (input) => {
+      const form = await getOwnedForm(input.formId, userId);
+      if (!form) return problem(NOT_FOUND);
+      const result = await createReferral(form.id, input.community, input.code);
+      if ("problem" in result) return problem(result.problem!);
+      const { name, code } = result.referral;
+      return reply({ community: name, code, link: `${origin}/f/${form.slug}?ref=${code}`, works: form.status === "live" ? "now" : "once the form is published" });
+    },
+  );
+
+  return server;
+}

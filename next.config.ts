@@ -1,0 +1,51 @@
+import type { NextConfig } from "next";
+
+const dev = process.env.NODE_ENV === "development";
+
+const policy = (frameAncestors: string) =>
+  [
+    "default-src 'self'",
+    // Next.js puts small scripts in the page itself.
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    `connect-src 'self'${dev ? " ws:" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `frame-ancestors ${frameAncestors}`,
+  ].join("; ");
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "Content-Security-Policy", value: policy("'none'") },
+        ],
+      },
+      // Forms are the only pages other sites may show inside theirs.
+      { source: "/embed/:slug", headers: [{ key: "Content-Security-Policy", value: policy("*") }] },
+    ];
+  },
+  // The badge covered buttons in the corners.
+  devIndicators: false,
+  serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingIncludes: { "/*": ["./drizzle/**/*"] },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

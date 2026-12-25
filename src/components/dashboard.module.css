@@ -1,0 +1,963 @@
+/* Black sidebar with silver icons, and a white rounded panel for the page itself. */
+.shell {
+  --silver: #c3c7cd;
+  position: relative;
+  isolation: isolate;
+  background: #000;
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+.sidebar {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 14.5rem;
+  font-size: 0.8125rem;
+  overflow: hidden;
+}
+/* The hero's art: the same disc, colours and grain, rising from the bottom.
+   On wide screens it belongs to the shell, so that it carries on behind the white panel's corner. */
+.shell::before,
+.shell::after,
+.sidebar::before,
+.sidebar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.shell::before,
+.sidebar::before {
+  bottom: -16rem;
+  left: -11rem;
+  width: 40rem;
+  height: 32rem;
+  transform: rotate(-18deg);
+  background:
+    radial-gradient(ellipse 15% 19% at 37% 27%, #fbf58c 0%, rgb(251 245 140 / 0.75) 35%, transparent 100%),
+    radial-gradient(ellipse 41% 41% at 46% 46%, #f9dcf6 0%, #f9dcf6 58%, rgb(249 220 246 / 0.6) 78%, transparent 100%),
+    radial-gradient(
+      closest-side,
+      #35d6d3 0%,
+      #35d6d3 70%,
+      #8fc9c0 77%,
+      #ff8d84 85%,
+      #ff7276 90%,
+      rgb(255 114 118 / 0.35) 95%,
+      transparent 100%
+    );
+}
+.shell::after,
+.sidebar::after {
+  inset: auto 0 0;
+  height: 20rem;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 0.625rem 0.75rem 1.125rem;
+}
+.top > a svg {
+  width: 84px;
+  height: 30px;
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.625rem;
+  color: var(--silver);
+}
+.icon:hover {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  margin: 0 0.625rem 0.625rem;
+  padding: 0 0.625rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.75rem;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.15));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  color: var(--silver);
+}
+.search:focus-within {
+  border-color: #8a8a8a;
+}
+.search svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: #fff;
+  outline: none;
+}
+.search input::placeholder {
+  color: #b0b0b0;
+}
+.search kbd {
+  color: #b0b0b0;
+  font: inherit;
+  font-size: 0.75rem;
+}
+.nav {
+  padding: 0 0.625rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 1.875rem;
+  padding: 0 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: #e6e6e6;
+  font-weight: 500;
+}
+.row:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.row[aria-current] {
+  border-color: rgb(255 255 255 / 0.1);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.17), rgb(255 255 255 / 0.09));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13);
+  color: #fff;
+}
+.row svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--silver);
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 0.625rem;
+  scrollbar-color: #333 transparent;
+  scrollbar-width: thin;
+}
+.list h2 {
+  padding: 0 0.625rem 0.375rem;
+  color: #a3a3a3;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+/* The delete button takes the place of the status while the row is in use. */
+.item {
+  position: relative;
+}
+.item button {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 0.5rem;
+  color: var(--silver);
+  opacity: 0;
+  transform: translateY(-50%);
+}
+.item button svg {
+  width: 15px;
+  height: 15px;
+}
+.item button:hover {
+  background: rgb(255 255 255 / 0.16);
+  color: #ff8a80;
+}
+.item:hover button,
+.item:focus-within button {
+  opacity: 1;
+}
+.item:hover .meta,
+.item:focus-within .meta {
+  visibility: hidden;
+}
+/* No hover on touch screens, so both are always there. */
+@media (hover: none) {
+  .item button {
+    opacity: 1;
+  }
+  .item .row {
+    padding-right: 2.25rem;
+  }
+  .item .meta {
+    visibility: visible !important;
+  }
+}
+.list p {
+  padding: 0 0.625rem;
+  color: #a3a3a3;
+}
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  color: #a3a3a3;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.account {
+  margin: 5rem 0.625rem 0.625rem;
+  padding: 0.625rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgb(14 13 15 / 0.8), rgb(8 8 9 / 0.88));
+  /* No outer shadow: the sidebar would cut it off and leave a line beside the panel. */
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+.account p {
+  margin: 0.5rem 0.125rem;
+  font-weight: 500;
+}
+.account p + a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0b0b;
+  font-weight: 500;
+}
+.account p + a:hover {
+  background: #ececec;
+}
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: #fff;
+  color: #0b0b0b;
+  font-size: 0.625rem;
+  font-weight: 600;
+}
+.profile {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.profile:hover .who {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.who small {
+  display: block;
+  overflow: hidden;
+  color: #c9c6cc;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.who {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13);
+  color: #fff;
+}
+.person .icon svg {
+  width: 15px;
+  height: 15px;
+}
+.person .icon:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0.375rem 0.375rem 0.375rem 0;
+  overflow-y: auto;
+  padding: 3.5rem 1.5rem 2rem;
+  border-radius: 1.125rem;
+}
+/* Centre short pages, and let long ones scroll from the top. */
+.main::before,
+.main::after {
+  content: "";
+  flex: 1;
+}
+.open {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  color: #6b7076;
+}
+.open:hover {
+  background: #f0f0f0;
+  color: #171717;
+}
+/* Pages about one form bring their own bar and spacing. */
+.flush {
+  align-items: stretch;
+  padding: 0;
+}
+.flush::before,
+.flush::after {
+  content: none;
+}
+.flush .open {
+  position: fixed;
+  z-index: 11;
+  top: 0.875rem;
+  left: 0.875rem;
+}
+.shell[data-sidebar="closed"] .flush > header {
+  padding-left: 3.5rem;
+}
+.main:not(.flush) h1,
+.settings h1,
+.plans h1 {
+  font-family: var(--font-headline);
+}
+.main:not(.flush) h1 {
+  margin-bottom: 1.5rem;
+  font-size: 2.125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-align: center;
+}
+
+.prompt,
+.setup {
+  width: 100%;
+  max-width: 44rem;
+}
+.prompt form,
+.box {
+  border: 1px solid #e6e6e6;
+  border-radius: 1.375rem;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+.prompt form {
+  padding: 0.875rem 0.75rem 0.625rem 1rem;
+}
+.prompt form:focus-within {
+  border-color: #a6a6a6;
+}
+.prompt textarea {
+  max-height: 12rem;
+  min-height: 3rem;
+  field-sizing: content;
+  font-size: 0.9375rem;
+}
+.prompt textarea::placeholder {
+  color: #737373;
+}
+.prompt form > div {
+  margin-top: 0.25rem;
+}
+.prompt form button {
+  min-height: 2.25rem;
+  border-radius: 999px;
+}
+.prompt [data-plus],
+.prompt form button[data-empty] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  padding: 0;
+  background: transparent;
+  color: #6b7076;
+}
+.prompt [data-plus] {
+  margin-left: -0.5rem;
+}
+.prompt [data-plus]:hover {
+  background: #f0f0f0;
+}
+.prompt form button:not([data-plus], [data-empty]),
+.boxFoot button {
+  background: #171717;
+  color: #fff;
+}
+.prompt form button:not([data-plus], [data-empty]):hover,
+.boxFoot button:hover:not(:disabled) {
+  background: #3a3a3a;
+}
+.prompt [data-ideas] {
+  margin-top: 0.875rem;
+}
+.prompt [data-ideas] button {
+  min-height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid #e6e6e6;
+  background: #fff;
+  color: #525252;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.prompt [data-ideas] button:hover {
+  background: #f5f5f5;
+}
+.main [role="alert"] {
+  color: #b42318;
+}
+
+/* Ways to start. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  width: 100%;
+  max-width: 62rem;
+  margin-top: 2.5rem;
+}
+.cards > button {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.5rem 1.125rem;
+  border: 1px solid #e6e6e6;
+  border-radius: 1.25rem;
+  background: #fff;
+  text-align: left;
+  transition: border-color 160ms;
+}
+.cards > button:hover {
+  border-color: #a6a6a6;
+}
+.cards strong {
+  padding: 0.875rem 0.625rem 0.25rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.cards strong + span {
+  padding: 0 0.625rem;
+  color: #606060;
+}
+.art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 9rem;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background: #f5f5f6;
+}
+.sheet {
+  display: grid;
+  gap: 0.5rem;
+  width: 66%;
+  height: 7.25rem;
+  align-content: start;
+  padding: 0.875rem;
+  border: 1px solid #e3e3e5;
+  border-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: #fff;
+  font-size: 0.75rem;
+}
+.sheet b {
+  font-weight: 500;
+}
+.sheet i {
+  height: 1.125rem;
+  border-radius: 0.3125rem;
+  background: #f0f0f1;
+}
+.check,
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: #6b7076;
+  font-size: 0.6875rem;
+}
+.check {
+  color: #14733f;
+}
+.tiles {
+  display: flex;
+  align-self: center;
+}
+.tiles span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  margin: 0 -0.1875rem;
+  border: 1px solid #e3e3e5;
+  border-radius: 0.875rem;
+  background: #fff;
+}
+.tiles span:nth-child(even) {
+  transform: translateY(-0.625rem);
+}
+.problem {
+  margin-top: 0.75rem;
+}
+.problem:empty {
+  display: none;
+}
+
+/* Settings: a rail of icons, then the settings menu. */
+.split {
+  flex-direction: row;
+  width: 17.5rem;
+}
+.rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 3.25rem;
+  padding: 0.75rem 0;
+  border-right: 1px solid rgb(255 255 255 / 0.12);
+  background: #000;
+}
+.rail .icon:first-child {
+  margin-bottom: 0.5rem;
+}
+.rail .icon[aria-current] {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0.13));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.sub {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.subTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.625rem 0.75rem 0.75rem;
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.back svg {
+  color: var(--silver);
+}
+.sub .account {
+  margin-top: auto;
+}
+.sub .person {
+  padding: 0;
+  border: 0;
+}
+
+.settings {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 3rem;
+}
+.settings h1 {
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.settings h2 {
+  margin-top: 2.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.settings h2 + p {
+  color: var(--dim);
+}
+.panel {
+  margin-top: 0.75rem;
+  border: 1px solid var(--hair);
+  border-radius: 1.125rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+}
+.fields {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.fields label > span {
+  display: block;
+  font-weight: 500;
+}
+.fields .control {
+  margin: 0.375rem 0;
+  border-radius: 0.625rem;
+}
+.fields p:empty {
+  display: none;
+}
+.fields button {
+  justify-self: start;
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+.line span {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.line small {
+  display: block;
+  color: var(--dim);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.fields + .line {
+  border-top: 1px solid var(--hair);
+}
+a.line:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Plans. */
+.plans {
+  width: 100%;
+  max-width: 88rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 2rem;
+}
+.plansTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.plans h1 {
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.plansTop button {
+  min-height: 2.125rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  color: var(--dim);
+  font-weight: 500;
+}
+.plansTop button[aria-pressed="true"] {
+  background: #ececed;
+  color: var(--ink);
+}
+.tag {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.tag[data-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.plansTop .tag {
+  margin-left: 0.25rem;
+}
+.plans > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+  gap: 0.625rem;
+}
+.plans > ul > li {
+  padding: 1.5rem;
+  border: 1px solid var(--hair);
+  border-radius: 1.25rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.07);
+}
+.plans h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 1.375rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.plans p {
+  color: var(--dim);
+}
+.plans h2 + p {
+  min-height: 2.625rem;
+  margin-top: 0.375rem;
+}
+.plans > p {
+  margin-top: 1.25rem;
+}
+.plans .price {
+  margin: 1.125rem 0;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.price span {
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.choose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3a3a3c, #171717 45%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 2px 5px rgb(0 0 0 / 0.22);
+  color: #fff;
+  font-weight: 500;
+}
+.choose:hover {
+  background: #3a3a3c;
+}
+.choose[data-current] {
+  border: 1px solid var(--line);
+  background: none;
+  box-shadow: none;
+  color: var(--dim);
+}
+.plans li ul {
+  margin-top: 1.125rem;
+}
+.plans li li {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+}
+.plans li li svg {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--dim);
+}
+.plans li li .tag {
+  display: inline-block;
+  white-space: nowrap;
+}
+.plans li li + li {
+  border-top: 1px solid var(--hair);
+}
+
+/* Connecting a coding agent. */
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.agents button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: #525252;
+  font-size: 0.8125rem;
+}
+.agents button:hover {
+  background: #f5f5f5;
+}
+.agents button[aria-pressed="true"] {
+  border-color: #e0e0e0;
+  background: #f5f5f5;
+  color: #171717;
+}
+/* Every logo in the same silver, darker here so that it shows on white. */
+.agents img,
+.tiles img {
+  filter: brightness(0) invert(0.5);
+}
+.box pre {
+  max-height: 20rem;
+  overflow: auto;
+  padding: 1rem 1.125rem;
+  font-family: inherit;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.boxFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.625rem 0.625rem 1.125rem;
+}
+.boxFoot p {
+  color: #606060;
+  font-size: 0.8125rem;
+}
+.keys {
+  max-height: 9rem;
+  overflow-y: auto;
+  margin-top: 0.75rem;
+  padding: 0 1.125rem;
+  font-size: 0.8125rem;
+  scrollbar-width: thin;
+}
+.keys li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+}
+.keys .meta {
+  color: #606060;
+}
+.keys button {
+  min-height: 2rem;
+  margin-left: auto;
+  color: #606060;
+}
+.keys button:hover {
+  color: #171717;
+}
+
+@media (max-width: 48rem) {
+  .shell[data-sidebar="auto"] .flush > header {
+    padding-left: 3.5rem;
+  }
+  /* Bigger targets for fingers. */
+  .row {
+    min-height: 2.5rem;
+  }
+  .person .icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 10;
+    inset: 0 auto 0 0;
+    width: min(17rem, 86vw);
+    background: #000;
+  }
+  .main {
+    margin-left: 0.375rem;
+    padding-inline: 1rem;
+  }
+  .prompt textarea,
+  .search input {
+    font-size: 1rem;
+  }
+  .main:not(.flush) h1 {
+    font-size: 1.625rem;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split {
+    width: min(18.5rem, 90vw);
+  }
+  .shell::before,
+  .shell::after {
+    display: none;
+  }
+  .shade {
+    position: fixed;
+    z-index: 9;
+    inset: 0;
+    background: rgb(0 0 0 / 0.6);
+  }
+  /* Until someone opens it, the sidebar stays out of the way on phones. */
+  .shell[data-sidebar="auto"] .sidebar,
+  .shell[data-sidebar="auto"] .shade {
+    display: none;
+  }
+}
+@media (min-width: 48.01rem) {
+  .sidebar::before,
+  .sidebar::after,
+  .shade,
+  .shell[data-sidebar="auto"] .open {
+    display: none;
+  }
+  .shell[data-sidebar="closed"] .main {
+    margin-left: 0.375rem;
+  }
+}
+.shell[data-sidebar="closed"]::before,
+.shell[data-sidebar="closed"]::after,
+.shell[data-sidebar="closed"] .sidebar,
+.shell[data-sidebar="closed"] .shade,
+.shell[data-sidebar="open"] .open {
+  display: none;
+}

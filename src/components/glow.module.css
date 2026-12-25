@@ -1,0 +1,397 @@
+.panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0.5rem;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  background: #2b2827;
+}
+
+/* One glowing disc: coral rim, cyan band, lilac centre set off to the left, yellow highlight. */
+.glow {
+  position: absolute;
+  z-index: -2;
+  /* On pages longer than the screen, stay behind the first screen. */
+  top: min(50%, 50vh);
+  left: 51%;
+  width: max(108vw, 165vh);
+  height: max(74vw, 128vh);
+  transform: translate(-50%, -50%) rotate(-18deg);
+  background:
+    radial-gradient(ellipse 15% 19% at 37% 27%, #fbf58c 0%, rgb(251 245 140 / 0.75) 35%, transparent 100%),
+    radial-gradient(ellipse 41% 41% at 46% 46%, #f9dcf6 0%, #f9dcf6 58%, rgb(249 220 246 / 0.6) 78%, transparent 100%),
+    radial-gradient(
+      closest-side,
+      #35d6d3 0%,
+      #35d6d3 70%,
+      #8fc9c0 77%,
+      #ff8d84 85%,
+      #ff7276 90%,
+      rgb(255 114 118 / 0.35) 95%,
+      transparent 100%
+    );
+}
+
+.grain {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2rem;
+  color: #0b0b0b;
+  text-align: center;
+}
+
+.titleTop,
+.titleBelow {
+  display: block;
+}
+.titleTop {
+  font-size: clamp(2.25rem, 5.8vw, 5.25rem);
+  font-weight: 580;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.titleBelow {
+  margin-top: 0.35em;
+  font-size: clamp(1.375rem, 2.7vw, 2.5rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.lead {
+  max-width: 33rem;
+  margin: 1.75rem 0 2.25rem;
+  font-size: 1.0625rem;
+  text-wrap: balance;
+}
+
+/* Black glass, shared by the writing area and the login card.
+   No backdrop-filter: Chrome draws it in tiles, which left a visible seam. */
+.prompt form,
+.card {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 1.75rem;
+  background: linear-gradient(180deg, rgb(14 13 15 / 0.8), rgb(8 8 9 / 0.88));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 24px 60px rgb(30 8 36 / 0.34);
+  color: #fff;
+}
+
+.prompt {
+  width: 100%;
+  max-width: 42rem;
+  text-align: left;
+}
+.prompt form {
+  padding: 1.25rem;
+  transition: border-color 160ms;
+}
+.prompt form:focus-within {
+  border-color: rgb(255 255 255 / 0.45);
+}
+.prompt textarea {
+  font-size: 1.125rem;
+}
+.prompt textarea::placeholder {
+  color: #b3adb6;
+}
+.prompt form button {
+  min-height: 2.75rem;
+  border-radius: 999px;
+}
+.prompt [data-plus],
+.prompt form button[data-empty] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  padding: 0;
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  color: #fff;
+}
+.prompt form button[data-empty] {
+  color: rgb(255 255 255 / 0.5);
+}
+.prompt [data-plus]:hover {
+  background: rgb(255 255 255 / 0.25);
+}
+.prompt form button:not([data-plus], [data-empty]) {
+  background: #fff;
+  color: #0b0b0b;
+}
+.prompt form :focus-visible {
+  outline-color: #fff;
+}
+.prompt p[role="alert"] {
+  color: #8f0f0f;
+}
+.content :focus-visible {
+  outline-color: #0b0b0b;
+}
+
+/* The signed-in email would sit on the coral rim, where it can't be read. */
+.panel > header span {
+  display: none;
+}
+
+/* On portrait screens the glow reaches the corners, so the logo needs to be dark. */
+@media (max-aspect-ratio: 1 / 1) {
+  .panel > header svg {
+    color: #0b0b0b;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 2rem 1.5rem;
+}
+.maker {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  gap: 0.5rem;
+  color: #f4f1ea;
+  font-size: 0.875rem;
+}
+.maker:hover {
+  opacity: 0.75;
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .footer {
+    justify-content: center;
+  }
+  .maker {
+    color: #0b0b0b;
+  }
+}
+
+/* The MCP link above the headline. */
+.announce {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 1.75rem;
+  padding: 0.4375rem 0.875rem;
+  border-radius: 999px;
+  /* Engraved: shaded inside the top edge, light caught on the bottom one. */
+  background: linear-gradient(180deg, rgb(70 20 80 / 0.13), rgb(70 20 80 / 0.05));
+  box-shadow:
+    inset 0 2px 5px rgb(60 15 70 / 0.3),
+    inset 0 0 0 1px rgb(60 15 70 / 0.1),
+    0 1.5px 0 rgb(255 255 255 / 0.85);
+  color: #0b0b0b;
+  font-size: 0.8125rem;
+  transition: background-color 160ms;
+}
+.announce:hover {
+  background-color: rgb(70 20 80 / 0.07);
+}
+.mcp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 500;
+}
+.logos {
+  display: flex;
+  align-items: center;
+  gap: 0.5625rem;
+  padding-left: 0.625rem;
+  border-left: 1px solid rgb(60 15 70 / 0.22);
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.5);
+}
+.logos [data-mono] {
+  filter: brightness(0);
+}
+
+
+/* Log in and sign up, in black glass. */
+.card {
+  width: 100%;
+  max-width: 25rem;
+  padding: 1.75rem;
+  text-align: left;
+}
+.content .card :focus-visible {
+  outline-color: #fff;
+}
+.cardTitle {
+  font-size: 1.875rem;
+  font-weight: 580;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  margin: 1.25rem 0;
+  padding: 0.25rem;
+  border-radius: 999px;
+}
+.switch,
+.card input {
+  background: rgb(0 0 0 / 0.42);
+  box-shadow:
+    inset 0 2px 5px rgb(0 0 0 / 0.65),
+    inset 0 -1px 0 rgb(255 255 255 / 0.12);
+}
+.switch button {
+  min-height: 2.25rem;
+  border-radius: 999px;
+  color: #c4c0c6;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.switch button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.17);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  color: #fff;
+}
+.social {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.5rem;
+  margin-bottom: 1.125rem;
+}
+.social button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0b0b;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.social button:hover:not(:disabled) {
+  background: #e4e4e6;
+}
+.card form {
+  display: grid;
+  gap: 1rem;
+}
+.card label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.card label span {
+  color: #b9b4bc;
+  font-weight: 400;
+}
+.card label span[data-problem="true"],
+.card p[role="alert"] {
+  color: #ff9d94;
+}
+.card p[role="alert"] {
+  font-size: 0.875rem;
+}
+.card p[role="alert"]:empty {
+  display: none;
+}
+.card input {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 0.75rem;
+  color: #fff;
+}
+.card input:focus {
+  border-color: rgb(255 255 255 / 0.75);
+  outline: none;
+}
+.card input[aria-invalid="true"] {
+  border-color: #ff9d94;
+}
+/* Keep browser-filled values on the dark glass. */
+.card input:autofill {
+  box-shadow: inset 0 0 0 3rem #19171b;
+  -webkit-text-fill-color: #fff;
+}
+.card form > button {
+  height: 2.875rem;
+  margin-top: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2f6bf2, #1d56dc);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.card form > button:hover:not(:disabled) {
+  background: #1a4dc6;
+}
+
+/* Short screens: tighten the card so it never scrolls. */
+@media (max-height: 740px) {
+  .content:has(.card) {
+    padding-block: 0 1rem;
+  }
+  .card {
+    padding: 1.25rem 1.5rem;
+  }
+  .card form {
+    gap: 0.625rem;
+  }
+  .card label {
+    margin-bottom: 0.25rem;
+  }
+  .switch {
+    margin: 0.75rem 0;
+  }
+  .social {
+    margin-bottom: 0.75rem;
+  }
+  .social button {
+    height: 2.375rem;
+  }
+  .card input,
+  .card form > button {
+    height: 2.5rem;
+  }
+}
+
+/* Short screens: tighten the landing page too. */
+@media (max-height: 740px) {
+  .announce {
+    margin-bottom: 1rem;
+  }
+  .content:has(.prompt) {
+    padding-block: 0 0.5rem;
+  }
+  .footer {
+    padding-bottom: 1rem;
+  }
+}

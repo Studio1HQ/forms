@@ -1,0 +1,122 @@
+"use client";
+
+import { Bot, ChartColumn, CircleCheck, Coins, LayoutList, Megaphone, Palette, Share2, Sparkles, Star, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { CURRENCIES, FREE_FEATURES, PLANS, money, yearly, type Currency, type Period, type Plan } from "@/lib/plans";
+import styles from "./dashboard.module.css";
+
+const LABELS: Record<Currency, string> = { INR: "₹ INR", USD: "$ USD" };
+
+function remember(currency: Currency) {
+  document.cookie = `currency=${currency}; path=/; max-age=31536000; samesite=lax`;
+}
+
+const ICONS: Record<(typeof FREE_FEATURES)[number]["icon"], LucideIcon> = {
+  sections: LayoutList,
+  design: Palette,
+  charts: ChartColumn,
+  star: Star,
+  referrals: Share2,
+  agent: Bot,
+};
+
+function Feature({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <li>
+      <Icon size={17} aria-hidden="true" />
+      <span>{children}</span>
+    </li>
+  );
+}
+
+type Props = { current: string; initialCurrency: Currency; links: Record<string, string> };
+
+export function PlanPicker({ current, initialCurrency, links }: Props) {
+  const [period, setPeriod] = useState<Period>("monthly");
+  const [currency, setCurrency] = useState(initialCurrency);
+  const router = useRouter();
+  const price = (plan: Plan) => (period === "yearly" ? yearly(plan.price[currency]) : plan.price[currency]);
+
+  function pick(next: Currency) {
+    setCurrency(next);
+    remember(next);
+    router.refresh(); // The sidebar shows a price too.
+  }
+
+  return (
+    <div className={styles.plans}>
+      <div className={styles.plansTop}>
+        <h1>Plans starting at {money(PLANS[1].price[currency], currency)}</h1>
+        <div className={styles.switches}>
+          <div role="group" aria-label="Currency">
+            {CURRENCIES.map((code) => (
+              <button key={code} type="button" aria-pressed={currency === code} onClick={() => pick(code)}>
+                {LABELS[code]}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Pay">
+            <button type="button" aria-pressed={period === "monthly"} onClick={() => setPeriod("monthly")}>
+              Monthly
+            </button>
+            <button type="button" aria-pressed={period === "yearly"} onClick={() => setPeriod("yearly")}>
+              Yearly <span className={styles.tag}>1 month free</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <ul>
+        {PLANS.map((plan, i) => (
+          <li key={plan.id}>
+            <h2>
+              {plan.name}
+              {plan.id === current ? (
+                <span className={styles.tag} data-current>
+                  Current plan
+                </span>
+              ) : (
+                plan.id === "growth" && <span className={styles.tag}>Recommended</span>
+              )}
+            </h2>
+            <p>{plan.about}</p>
+            <p className={styles.price}>
+              {money(price(plan), currency)}
+              <span>/{period === "yearly" ? "yr" : "mo"}</span>
+            </p>
+            {plan.id === current ? (
+              <span className={styles.choose} data-current>
+                Your plan
+              </span>
+            ) : plan.id === "free" ? (
+              <span className={styles.choose} data-current>
+                Included
+              </span>
+            ) : (
+              <a className={styles.choose} href={links[`${plan.id}_${period}_${currency}`]}>
+                Choose {plan.name}
+              </a>
+            )}
+            <ul>
+              {i > 0 && <Feature icon={CircleCheck}>Everything in {PLANS[i - 1].name}</Feature>}
+              <Feature icon={Sparkles}>{i > 0 ? `${plan.credits.toLocaleString("en")} AI credits a month` : `${plan.credits} AI credits to start, once`}</Feature>
+              {i > 0 && (
+                <Feature icon={Coins}>{money(price(plan) / (plan.credits * (period === "yearly" ? 12 : 1)), currency, 2)} for each credit</Feature>
+              )}
+              <Feature icon={Megaphone}>
+                Blast: {plan.blast.toLocaleString("en")} emails a month <span className={styles.tag}>Coming soon</span>
+              </Feature>
+              {i === 0 &&
+                FREE_FEATURES.map(({ icon, text }) => (
+                  <Feature key={icon} icon={ICONS[icon]}>
+                    {text}
+                  </Feature>
+                ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p>Each time AI writes or changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits.</p>
+    </div>
+  );
+}

@@ -1,0 +1,21 @@
+import { DESCRIPTION, FAQ, siteUrl } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
+
+/** A plain summary for AI assistants. See https://llmstxt.org */
+export function GET() {
+  const text = `# One Forms
+
+> ${DESCRIPTION}
+
+${FAQ.map(({ q, a }) => `## ${q}\n\n${a}`).join("\n\n")}
+
+## Links
+
+- [Home](${siteUrl}/): describe a form and create it
+- [How One Forms works](${siteUrl}/help): questions and answers
+- [Sign up](${siteUrl}/signup): create an account
+- [Studio1](https://www.studio1hq.com): the company that makes One Forms
+`;
+  return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8" } });
+}
