@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
-import { getDb, schema } from "@/db";
+import { getDb, onWorkers, schema } from "@/db";
 
 export const fail = (status: number, error: string, extra: object = {}) =>
   Response.json({ error, ...extra }, { status });
@@ -28,8 +28,12 @@ export async function readJson(request: Request, maxBytes = 200_000): Promise<un
   }
 }
 
+// On Cloudflare the visitor can put anything at the start of x-forwarded-for, but not in cf-connecting-ip.
 export const clientIp = (request: Request) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0].trim() || request.headers.get("x-real-ip") || "local";
+  (onWorkers && request.headers.get("cf-connecting-ip")) ||
+  request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+  request.headers.get("x-real-ip") ||
+  "local";
 
 /** Counters that have run out say nothing any more, so they don't stay in the database. */
 export const clearCounters = async () => (await getDb()).delete(schema.rateLimits).where(lt(schema.rateLimits.resetAt, sql`now()`));

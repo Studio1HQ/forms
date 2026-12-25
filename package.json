@@ -10,12 +10,16 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts"
+    "test": "tsx --test src/lib/form.test.ts src/lib/retry.test.ts",
+    "cf:build": "node scripts/cf-build.mjs",
+    "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
+    "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@opennextjs/cloudflare": "^1.21.2",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.96.0",
@@ -36,6 +40,7 @@
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.177.0"
   }
 }

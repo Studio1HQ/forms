@@ -1,0 +1,9 @@
+# Cloudflare serves these files itself, without running the app, so their headers are set here.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/agents/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/studio1-*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*
+  X-Content-Type-Options: nosniff

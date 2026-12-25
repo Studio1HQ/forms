@@ -44,7 +44,25 @@ Add a "GitHub star check" question and choose a repository. The server checks th
 2. Run `npm run db:migrate` with `DATABASE_URL` set.
 3. Run `npm run build` and `npm start`, or deploy to a Next.js host.
 
-Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that sets it.
+Rate limits use the `x-forwarded-for` header, so run the app behind a proxy that sets it. On Cloudflare they use `cf-connecting-ip`.
+
+## Deploy to Cloudflare
+
+The site runs as a Worker called `one-forms` on the Studio1 Cloudflare account, at https://forms.studio1hq.com. Every push to `main` builds and deploys it (Workers Builds: `npm run cf:build`, then `npx wrangler deploy`).
+
+To deploy from this computer instead:
+
+```bash
+npx wrangler login   # choose the Studio1 account
+npm run cf:deploy
+```
+
+- The Worker reaches Postgres through Hyperdrive (`one-forms-db`, named in `wrangler.json`), so it needs no `DATABASE_URL`. Query caching is off there. Keep it off, or people see old data.
+- Keys are secrets, added one at a time: `npx wrangler secret put GOOGLE_CLIENT_ID`. `APP_SECRET` is already set.
+- `APP_URL` and the domain are in `wrangler.json`.
+- `.env.local` is never uploaded. `scripts/cf-build.mjs` sets it aside during the build, because the adapter would copy it into the Worker.
+- `npm run cf:preview` runs the Worker on this computer. Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to a Postgres address first, and put `APP_URL=http://localhost:8787` and `APP_SECRET` in `.dev.vars`.
+- Each request opens its own database connection (`src/db/index.ts`): a Worker can't reuse one from an earlier request.
 
 ## Commands
 

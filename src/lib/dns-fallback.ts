@@ -9,8 +9,10 @@ type Done = (error: NodeJS.ErrnoException | null, address?: string | dns.LookupA
 type Lookup = (host: string, options: dns.LookupOptions, done: Done) => void;
 
 const store = globalThis as unknown as { __dnsFallback?: boolean };
+// Cloudflare Workers look names up themselves and have no dns.Resolver.
+const onWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 
-if (!store.__dnsFallback) {
+if (!store.__dnsFallback && !onWorkers) {
   store.__dnsFallback = true;
   const normal = dns.lookup as unknown as Lookup;
   const resolver = new dns.Resolver({ timeout: 2000, tries: 2 });

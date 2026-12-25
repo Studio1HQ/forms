@@ -84,8 +84,7 @@ const before = createAuthMiddleware(async (ctx) => {
   }
 });
 
-async function create() {
-  const db = await getDb();
+function create(db: Awaited<ReturnType<typeof getDb>>) {
   return betterAuth({
     appName: "One Forms",
     baseURL: origin,
@@ -179,15 +178,20 @@ async function create() {
   });
 }
 
-let instance: ReturnType<typeof create> | undefined;
+const instances = new WeakMap<object, ReturnType<typeof create>>();
 
-/** Better Auth, on the same Drizzle connection as the rest of the site. */
-export function getAuth() {
-  instance ??= create().catch((error) => {
-    instance = undefined;
-    throw error;
-  });
-  return instance;
+/**
+ * Better Auth, on the same Drizzle connection as the rest of the site.
+ * One per connection: on Cloudflare every request has its own, elsewhere there is only one.
+ */
+export async function getAuth() {
+  const db = await getDb();
+  let auth = instances.get(db);
+  if (!auth) {
+    auth = create(db);
+    instances.set(db, auth);
+  }
+  return auth;
 }
 
 export const getUser = cache(async () => {

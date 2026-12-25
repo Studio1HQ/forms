@@ -12,8 +12,10 @@ type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 const store = globalThis as unknown as { __db?: Promise<Db>; __url?: string; __migrated?: { journal: string; done: Promise<void> } };
 const migrationsFolder = path.join(process.cwd(), "drizzle");
 
-async function connect(): Promise<Db> {
-  const url = process.env.DATABASE_URL;
+/** True inside a Cloudflare Worker, false in Node ("next dev", "next start", Vercel). */
+export const onWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+
+async function connect(url = process.env.DATABASE_URL): Promise<Db> {
   if (url) {
     const [{ drizzle }, { default: postgres }] = await Promise.all([
       import("drizzle-orm/postgres-js"),
@@ -23,7 +25,7 @@ async function connect(): Promise<Db> {
     return drizzle(retrying(postgres(url, { prepare: false, max: 5, connect_timeout: 8, idle_timeout: 30 })), { schema }) as unknown as Db;
   }
 
-  if (process.env.VERCEL) {
+  if (process.env.VERCEL || onWorkers) {
     throw new Error("DATABASE_URL is required when deployed: the embedded database does not persist there.");
   }
 
@@ -68,7 +70,26 @@ async function wake(db: Db) {
   }
 }
 
+/**
+ * On Cloudflare a connection belongs to the request that opened it, and using it from another request fails.
+ * So each request gets its own, through Hyperdrive, which keeps the real connections to Postgres open.
+ */
+const perRequest = new WeakMap<object, Promise<Db>>();
+
+async function openForRequest(): Promise<Db> {
+  const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+  const { env, ctx } = getCloudflareContext() as unknown as { env: { HYPERDRIVE?: { connectionString: string } }; ctx: object };
+  let db = perRequest.get(ctx);
+  if (!db) {
+    db = connect(env.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL);
+    perRequest.set(ctx, db);
+    db.catch(() => perRequest.delete(ctx));
+  }
+  return db;
+}
+
 export async function getDb(): Promise<Db> {
+  if (onWorkers) return openForRequest();
   const db = await open();
   if (process.env.DATABASE_URL && Date.now() - lastContact > 20_000) {
     waking ??= wake(db).finally(() => (waking = undefined));
