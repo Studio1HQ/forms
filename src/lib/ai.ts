@@ -68,9 +68,14 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
     return { doc: normalizeDoc(current ? keepExtras(form, current) : form), suggestions: suggestions.map((s) => s.trim()).filter(Boolean).slice(0, 3) };
   } catch (error) {
     if (error instanceof AiError) throw error;
-    console.error("Form generation failed:", error);
+    // Cloudflare's logs keep an error's stack but drop its message, so the status and message are logged as text.
+    const reason = error instanceof Anthropic.APIError ? `${error.status} ${error.type ?? ""} ${error.message}` : error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    console.error(`Form generation failed: ${reason}`, error);
     if (error instanceof Anthropic.AuthenticationError) {
       throw new AiError("The Claude API key was rejected. Check ANTHROPIC_API_KEY on the server.");
+    }
+    if (error instanceof Anthropic.PermissionDeniedError) {
+      throw new AiError("The Claude API key isn't allowed to make this request. Check its workspace, model access and limits in the Claude Console.");
     }
     if (error instanceof Anthropic.RateLimitError) {
       throw new AiError("The AI is busy right now. Wait a minute, then try again.");
@@ -78,8 +83,9 @@ export async function writeForm(request: string, current?: FormDoc): Promise<{ d
     if (error instanceof Anthropic.APIConnectionError) {
       throw new AiError("Couldn't reach the AI. Check the connection and try again.");
     }
-    if (error instanceof Error && /authentication|api ?key|credential/i.test(error.message)) {
-      throw new AiError("AI isn't set up yet. Add ANTHROPIC_API_KEY to .env.local and restart the server.");
+    // No answer from the API at all: the SDK found no key to send.
+    if (!(error instanceof Anthropic.APIError) && error instanceof Error && /authentication|api ?key|credential/i.test(error.message)) {
+      throw new AiError("AI isn't set up yet. Add ANTHROPIC_API_KEY on the server, then restart or redeploy.");
     }
     throw new AiError("The AI couldn't write this form. Try again.");
   }
