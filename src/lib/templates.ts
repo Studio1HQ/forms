@@ -12,7 +12,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
 
   hackathon: make(
     "Register for the hackathon",
-    "Build something over one weekend with a team of up to four. Tell us who you are and what you want to work on.\n\nTo register, star our repository on GitHub first. We check it when you submit.",
+    "Build something over one weekend with a team of up to four. Tell us who you are and what you want to work on.\n\nAlong the way we ask you to star our repository on GitHub, and check it for you.",
     "Register",
     ["You're registered", "We'll email you to confirm your place."],
     ["Add a T-shirt size question", "Ask for dietary requirements", "Ask for a portfolio link"],
@@ -22,7 +22,9 @@ export const TEMPLATES: Record<TemplateId, Template> = {
       email(),
       f("short_text", "organisation", "College or company", half),
       f("select", "experience", "Experience level", { ...half, options: ["First hackathon", "One to three hackathons", "More than three hackathons"] }),
-      f("github_star", "github", "GitHub username", { help: "Star the repository, then check your username here." }),
+      // Its own page: nobody is asked to star anything before they have said who they are.
+      section("star", "Star our repository"),
+      f("github_star", "github", "GitHub username", { help: "Type your username or paste a link to your profile." }),
       section("team_section", "Your team"),
       choice("team", "Are you joining with a team?", ["Yes", "No, find me one"]),
       f("short_text", "team_name", "Team name", { showIfField: "team", showIfValue: "Yes" }),

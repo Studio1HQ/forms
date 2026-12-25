@@ -148,6 +148,16 @@ export const isReferralCode = (value: string) => /^[A-Z0-9](?:[A-Z0-9-]{1,22}[A-
 
 export const isGithubUsername = (value: string) => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(value);
 
+/** Accepts a GitHub username, "@name", or a github.com link to the profile or to anything of theirs. Returns "" when it is neither. */
+export function parseGithubUser(input: string): string {
+  const name = input
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "")
+    .replace(/^@/, "")
+    .split(/[/?#]/)[0];
+  return isGithubUsername(name) ? name : "";
+}
+
 export function newField(type: FieldType, id: string): Field {
   return {
     id,
@@ -192,7 +202,7 @@ function extras(field: Field): Partial<Field> {
   };
 }
 
-/** Carries over what the AI and coding agents don't handle: pictures, the design and the last button. */
+/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button and GitHub sign-in on a star check. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
   const { doneLink } = current;
   // A banner keeps its height and position until it is swapped for another.
@@ -202,8 +212,11 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
     ...next,
     ...("theme" in design && { design: design as Design }),
     fields: next.fields.map((field) => {
-      const media = field.media || current.fields.find((f) => f.id === field.id && f.type === field.type)?.media;
-      return media ? { ...field, media } : field;
+      const before = current.fields.find((f) => f.id === field.id && f.type === field.type);
+      const media = field.media || before?.media;
+      // A star check keeps asking for GitHub sign-in unless the change says to stop.
+      const signIn = field.signIn ?? before?.signIn;
+      return media || signIn ? { ...field, ...(media && { media }), ...(signIn && { signIn }) } : field;
     }),
   };
 }
@@ -354,7 +367,7 @@ function checkValue(field: Field, value: AnswerValue): string | null {
     case "radio":
       return field.options.includes(text) ? null : "Choose one of the listed options.";
     case "github_star":
-      return isGithubUsername(text) ? null : "Enter a GitHub username, without the @.";
+      return isGithubUsername(text) ? null : "Enter a GitHub username or a link to a GitHub profile.";
     case "referral_code":
       return isReferralCode(text) ? null : "This code isn't valid. Check it, or leave it empty.";
     default:
@@ -372,7 +385,8 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
     else if (field.type === "checkboxes" || isGrid(field.type)) {
       answers[field.id] = Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === "string"))] : [];
     } else if (field.type === "github_star") {
-      answers[field.id] = typeof value === "string" ? value.trim().replace(/^@/, "") : "";
+      // A profile link is stored as its username. Anything else stays as typed, and is refused below.
+      answers[field.id] = typeof value === "string" ? parseGithubUser(value) || value.trim() : "";
     } else if (field.type === "referral_code") {
       answers[field.id] = typeof value === "string" ? cleanCode(value) : "";
     } else answers[field.id] = typeof value === "string" ? value.trim() : "";

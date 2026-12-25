@@ -32,7 +32,7 @@ const KNOWN: Known[] = [
   k("employee number", /\bemployee (?:id|number|code)\b/, "employee_number", { type: "short_text", label: "Employee number" }, true),
   k("student number", /\b(?:student (?:id|number)|roll (?:no|number))\b/, "student_number", { type: "short_text", label: "Student number" }, true),
   k("LinkedIn profile", /\blinked ?in\b/, "linkedin_profile profile", { type: "url", label: "LinkedIn profile", ...optional }, true),
-  k("GitHub star check", /\bgithub stars?\b|\bstarr?(?:ed|ing)?\b[^,.]*\b(?:repo|repository|github)\b/, "github_star", { type: "github_star", label: "GitHub username", help: "Star the repository, then check your username here." }),
+  k("GitHub star check", /\bgithub stars?\b|\bstarr?(?:ed|ing)?\b[^,.]*\b(?:repo|repository|github)\b/, "github_star", { type: "github_star", label: "GitHub username", help: "Type your username or paste a link to your profile." }),
   k("GitHub profile", /\bgithub\b(?! stars?\b)(?! repo)/, "github_star github_profile code_repository", { type: "url", label: "GitHub profile", ...optional }, true),
   k("portfolio", /\b(?:portfolio|work samples?)\b/, "portfolio profile link_to_recent_work", { type: "url", label: "Portfolio", ...optional }),
   k("resume", /\b(?:resum[eé]s?|cvs?)\b/, "resume resume_or_profile_link", { type: "url", label: "Link to your resume" }),

@@ -52,14 +52,14 @@ export async function findRepo(repo: string): Promise<{ status: "ok"; name: stri
 
 /**
  * Reads the user's public stars, newest first. Someone who has just starred the
- * repository is found by the first request.
+ * repository is found by the first request, so a check that follows "not starred" reads only that one.
  */
-export async function checkStar(username: string, repo: string): Promise<StarResult> {
+export async function checkStar(username: string, repo: string, newestOnly = false): Promise<StarResult> {
   const wanted = repo.toLowerCase();
   const key = `${username.toLowerCase()} ${wanted}`;
   if ((confirmed.get(key) ?? 0) > Date.now()) return "starred";
   try {
-    for (const { size, page } of REQUESTS) {
+    for (const { size, page } of newestOnly ? REQUESTS.slice(0, 1) : REQUESTS) {
       const res = await github(
         `/users/${encodeURIComponent(username)}/starred?sort=created&direction=desc&per_page=${size}&page=${page}`,
       );
@@ -86,9 +86,9 @@ export async function checkStar(username: string, repo: string): Promise<StarRes
 export function starMessage(result: StarResult, username: string, repo: string): string {
   switch (result) {
     case "starred":
-      return `${username} has starred ${repo}.`;
+      return `${username} has already starred ${repo}.`;
     case "not_starred":
-      return `${username} hasn't starred ${repo} yet. Star it on GitHub, then check again.`;
+      return `${username} hasn't starred ${repo} yet. Star it on GitHub, then come back: it is checked again for you.`;
     case "no_user":
       return `There is no GitHub user called ${username}.`;
     case "unavailable":

@@ -184,6 +184,62 @@ button > .banner,
 .sheet :global(.tick) {
   margin-top: 0.0625rem;
 }
+/* The username box of a star check, with "github.com/" before what people type. */
+.sheet .handle {
+  display: flex;
+  align-items: center;
+  cursor: text;
+}
+.sheet .handle:focus-within {
+  border-color: var(--quiet);
+  outline: 3px solid var(--ring);
+}
+.sheet .handle:has([aria-invalid="true"]) {
+  border-color: var(--bad);
+}
+.handle span {
+  color: var(--quiet);
+}
+.handle input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  background: none;
+  outline: none;
+}
+/* Under it: whether the repository is starred, and what to do when it isn't. */
+.task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+}
+.task > svg {
+  flex: none;
+  color: var(--quiet);
+}
+.task > p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task[data-result="starred"] > svg {
+  color: var(--good);
+}
+.task[data-result]:not([data-result="starred"], [data-result="not_starred"]) > svg {
+  color: var(--bad);
+}
+/* The buttons get a line of their own, so they stay together at every width. */
+.taskActions {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 0.5rem;
+}
 .choices {
   display: grid;
   gap: 0.5rem;
@@ -337,6 +393,13 @@ button > .banner,
 }
 .actions button {
   min-height: 2.375rem;
+}
+/* Which page of the form this is, at the far end of the buttons. */
+.progress {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 .primary,
 .primary:hover:not(:disabled) {

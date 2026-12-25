@@ -230,6 +230,11 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
           <button type={submitType} className={`pill ${styles.primary}`} data-quiet={!ready || undefined} disabled={sending}>
             {sending ? "Sending…" : last ? doc.submitLabel : "Next"}
           </button>
+          {steps.length > 1 && (
+            <p className={styles.progress}>
+              Page {current + 1} of {steps.length}
+            </p>
+          )}
         </div>
       </form>
     </FormSheet>

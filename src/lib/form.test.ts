@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bannerPrompt } from "./design";
-import { formDocSchema, keepExtras, newField, normalizeDoc, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf } from "./responses";
@@ -26,6 +26,17 @@ test("parseRepo accepts names and links and rejects everything else", () => {
   assert.equal(parseRepo("https://github.com/vercel/next.js/tree/main?tab=x"), "vercel/next.js");
   assert.equal(parseRepo("github.com/a/b.git"), "a/b");
   for (const bad of ["", "vercel", "https://evil.com/a/b", "a/..", "a b/c"]) assert.equal(parseRepo(bad), "", bad);
+});
+
+test("a GitHub username can be typed as a name, with an @, or as a link", () => {
+  for (const typed of ["octocat", " @octocat ", "github.com/octocat", "https://github.com/octocat/", "https://www.github.com/octocat?tab=stars", "http://github.com/octocat/hello-world"]) {
+    assert.equal(parseGithubUser(typed), "octocat", typed);
+  }
+  for (const bad of ["", "@", "https://", "github.com", "https://github.com/", "https://gitlab.com/octocat", "bad--name", "two words"]) assert.equal(parseGithubUser(bad), "", bad);
+
+  const link = validateAnswers(hackathonTemplate, { ...complete, github: "https://github.com/Octocat/" });
+  assert.deepEqual(link.errors, {});
+  assert.equal(link.stored.find((a) => a.id === "github")?.value, "Octocat");
 });
 
 test("a complete response passes and the @ is removed from the username", () => {
@@ -109,6 +120,12 @@ test("a star check asks for GitHub sign-in only when the question says so", () =
   const saved = (fields: FormDoc["fields"]) => normalizeDoc({ ...hackathonTemplate, fields }).fields.map((f) => f.signIn);
   assert.deepEqual(saved([star, { ...star, id: "off", signIn: false }]), [undefined, undefined]);
   assert.deepEqual(saved([{ ...star, signIn: true }, { ...newField("short_text", "name"), signIn: true }]), [true, undefined]);
+
+  // The AI and agents send a question back without the setting. Only saying "false" turns it off.
+  const doc = normalizeDoc({ ...hackathonTemplate, fields: [{ ...star, signIn: true }] });
+  const changed = (signIn?: boolean) => normalizeDoc(keepExtras({ ...doc, fields: [{ ...star, label: "Your GitHub", signIn }] }, doc)).fields[0].signIn;
+  assert.equal(changed(), true);
+  assert.equal(changed(false), undefined);
 });
 
 test("scales, ratings, grids and times only accept what the form offers", () => {
