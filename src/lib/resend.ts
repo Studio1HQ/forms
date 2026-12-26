@@ -1,5 +1,5 @@
 /** One email, as Resend's API takes it. https://resend.com/docs/api-reference/emails/send-email */
-export type Payload = { from: string; to: string; subject: string; html: string; text: string; reply_to?: string; tags?: { name: string; value: string }[] };
+export type Payload = { from: string; to: string; subject: string; html: string; text: string; reply_to?: string; headers?: Record<string, string>; tags?: { name: string; value: string }[] };
 
 type Options = { fetcher?: typeof fetch; waits?: number[] };
 
@@ -9,17 +9,18 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const passes = (status: number, name: string) => status >= 500 || (status === 429 && !name.includes("quota")) || name === "concurrent_idempotent_requests";
 
 /**
- * Hands an email to Resend. Returns a problem, or nothing once Resend has it.
+ * Hands an email to Resend, or up to 100 of them together. Returns a problem, or nothing once Resend has them.
  * Every try carries the same key, so an email whose answer got lost isn't sent twice.
+ * https://resend.com/docs/api-reference/emails/send-batch-emails
  */
-export async function deliver(key: string, payload: Payload, { fetcher = fetch, waits = [1000, 3000] }: Options = {}): Promise<string | undefined> {
+export async function deliver(key: string, payload: Payload | Payload[], { fetcher = fetch, waits = [1000, 3000] }: Options = {}): Promise<string | undefined> {
   const id = crypto.randomUUID();
   for (let attempt = 0; ; attempt++) {
     let problem: string;
     let again = true;
     let wait = waits[attempt];
     try {
-      const res = await fetcher("https://api.resend.com/emails", {
+      const res = await fetcher(`https://api.resend.com/emails${Array.isArray(payload) ? "/batch" : ""}`, {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "idempotency-key": id },
         body: JSON.stringify(payload),

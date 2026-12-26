@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@/components/doc-page";
 import { JOIN } from "@/lib/access";
+import { MOST_INVITES } from "@/lib/invites";
 import { AGENTS } from "@/lib/agents";
 import { changeId, CHANGES } from "@/lib/changelog";
 import { FAQ, jsonLd, siteUrl } from "@/lib/site";
@@ -41,6 +42,7 @@ export default function Docs() {
                   <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form.</li>
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
+                  <li>To invite people by email, open the Share page and paste their addresses under &ldquo;Invite people by email&rdquo;. Each gets one email with your name and a link to the form. You can invite {MOST_INVITES} people a week, to all your forms together, and anyone can ask not to be invited again.</li>
                   <li>For posters and slides, choose QR code on the Share page and download it as a PNG or SVG.</li>
                   <li>To let someone else see the responses, send them the viewer link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
                   <li>To work on forms with your team, create an <Link href="/settings/organization">organization</Link> in Settings and add people by email or with its invite link. Then add a form there or on its Share page. Each person has a role: viewers see forms and responses, editors also change and publish forms, admins also manage people and can delete any form, and owners can also rename or delete the organization. The invite link makes people viewers unless you choose editor.</li>
@@ -124,7 +126,7 @@ export default function Docs() {
             title: "Emails",
             body: (
               <>
-                <p>If your form has an Email question, people get a confirmation at the address they enter. It has your form&apos;s theme and banner, and shows the heading and message you set for after submitting, but not their answers. To write your own, open the form&apos;s Settings in the editor and press &ldquo;Edit the email&rdquo;: you can change its subject, heading and message, see how it looks, and send yourself a test. If you don&apos;t want it, turn off &ldquo;Email people a confirmation&rdquo; there.</p>
+                <p>If your form has an Email question, people get a confirmation at the address they enter. It has your form&apos;s theme and banner, and shows the heading and message you set for after submitting, but not their answers. To write your own, open the form&apos;s Settings in the editor and press &ldquo;Edit the email&rdquo;: you can change its subject, heading and message, see how it looks, and send yourself a test. It always says which form it is about, so nobody mistakes it for an email about their account. If you don&apos;t want it, turn off &ldquo;Email people a confirmation&rdquo; there.</p>
                 <p>Turn on &ldquo;Email me new responses&rdquo; in the same place to hear about each response. A form sends at most 20 of these a day, to the person who made it.</p>
               </>
             ),

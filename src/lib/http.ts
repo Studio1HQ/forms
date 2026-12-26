@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { lt, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { getDb, onWorkers, schema } from "@/db";
 
 export const fail = (status: number, error: string, extra: object = {}) =>
@@ -60,10 +60,13 @@ export const clientIp = (request: Request) =>
 /** Counters that have run out say nothing any more, so they don't stay in the database. */
 export const clearCounters = async () => (await getDb()).delete(schema.rateLimits).where(lt(schema.rateLimits.resetAt, sql`now()`));
 
+/** Holds no address or id as it is, only a coded version. */
+const counter = (name: string, subject: string) => `${name}:${createHash("sha256").update(subject).digest("hex").slice(0, 32)}`;
+
 /** Fixed-window limiter kept in Postgres, so it holds across server instances. */
 export async function allow(name: string, subject: string, limit: number, windowSeconds: number): Promise<boolean> {
   const db = await getDb();
-  const key = `${name}:${createHash("sha256").update(subject).digest("hex").slice(0, 32)}`;
+  const key = counter(name, subject);
   const t = schema.rateLimits;
   const [row] = await db
     .insert(t)
@@ -77,4 +80,36 @@ export async function allow(name: string, subject: string, limit: number, window
     })
     .returning({ count: t.count });
   return row.count <= limit;
+}
+
+/** Counts several at once towards a limit, or none of them when they don't all fit. */
+export async function take(name: string, subject: string, amount: number, limit: number, windowSeconds: number): Promise<boolean> {
+  if (amount > limit) return false;
+  const t = schema.rateLimits;
+  const rows = await (await getDb())
+    .insert(t)
+    .values({ key: counter(name, subject), count: amount, resetAt: sql`now() + make_interval(secs => ${windowSeconds}::int)` })
+    .onConflictDoUpdate({
+      target: t.key,
+      set: {
+        count: sql`case when ${t.resetAt} < now() then excluded.count else ${t.count} + excluded.count end`,
+        resetAt: sql`case when ${t.resetAt} < now() then excluded.reset_at else ${t.resetAt} end`,
+      },
+      setWhere: sql`${t.resetAt} < now() or ${t.count} + excluded.count <= ${limit}::int`,
+    })
+    .returning({ count: t.count });
+  return rows.length > 0;
+}
+
+/** For what was counted but didn't happen. */
+export async function giveBack(name: string, subject: string, amount: number) {
+  const t = schema.rateLimits;
+  await (await getDb()).update(t).set({ count: sql`greatest(0, ${t.count} - ${amount}::int)` }).where(eq(t.key, counter(name, subject)));
+}
+
+/** How much of a limit is used, and when it starts again. */
+export async function taken(name: string, subject: string): Promise<{ count: number; resetAt: Date | null }> {
+  const t = schema.rateLimits;
+  const [row] = await (await getDb()).select({ count: t.count, resetAt: t.resetAt }).from(t).where(and(eq(t.key, counter(name, subject)), gt(t.resetAt, sql`now()`), gt(t.count, 0)));
+  return row ?? { count: 0, resetAt: null };
 }

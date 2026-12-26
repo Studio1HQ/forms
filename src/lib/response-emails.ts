@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { sendEmail } from "./email";
-import { confirmationFor, newResponse } from "./email-templates";
+import { confirmationFor, formSender, newResponse } from "./email-templates";
 import { emailsOf, MOST_CONFIRMATIONS, MOST_NOTICES, type FormDoc, type StoredAnswer } from "./form";
 import { ownerPlan } from "./forms";
 import { allow } from "./http";
@@ -23,7 +23,7 @@ async function confirm({ id, doc, ownerId }: Form, email: string) {
   if (!(await allow("confirm-email", email.toLowerCase(), 5, 3600))) return;
   if (!(await allow("confirm-form", id, MOST_CONFIRMATIONS.form, 86_400)) || !(await allow("confirm-owner", ownerId, MOST_CONFIRMATIONS.owner, 86_400))) return;
   const plan = await ownerPlan(ownerId);
-  await sendEmail(email, confirmationFor(doc, plan), { sender: plan.unbranded ? doc.title : undefined });
+  await sendEmail(email, confirmationFor(doc, plan), { sender: formSender(doc, plan) });
 }
 
 /** The confirmation as it would arrive, to the person editing the form and nobody else. Says what went wrong, or "". */
@@ -32,7 +32,7 @@ export async function sendTest(doc: FormDoc, ownerId: string, user: { id: string
   if (!(await allow("test-email", user.id, 10, 3600))) return "That was the tenth test this hour. Try again later.";
   const plan = await ownerPlan(ownerId);
   const letter = confirmationFor(doc, plan);
-  const sent = await sendEmail(user.email, { ...letter, subject: `Test: ${letter.subject}` }, { sender: plan.unbranded ? doc.title : undefined, once: true });
+  const sent = await sendEmail(user.email, { ...letter, subject: `Test: ${letter.subject}` }, { sender: formSender(doc, plan), once: true });
   return sent ? "" : "The email couldn't be sent. Try again in a few minutes.";
 }
 

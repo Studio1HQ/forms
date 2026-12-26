@@ -5,7 +5,7 @@ import { ROLE_NAMES, type Role } from "./roles";
 import { siteUrl } from "./site";
 
 /** "kind" labels the email in Resend and in the logs. */
-export type Email = { kind: string; subject: string; html: string; text: string };
+export type Email = { kind: string; subject: string; html: string; text: string; headers?: Record<string, string> };
 
 /** A paragraph, a text with the structure, styles and links its writer gave it, a button, words somebody else wrote, or a list of names and values. */
 type Part = string | { styled: string } | { button: string; url: string } | { quote: string } | { facts: [string, string][] };
@@ -16,12 +16,14 @@ type Letter = {
   parts: Part[];
   /** Why they got it. */
   why: string;
+  /** Where they can say they don't want more of these. */
+  stop?: string;
   /** The colouring of One Forms' own header, from ARTS in lib/design.ts. */
   art?: "glow" | "dusk" | "tide" | "grove";
   /** The look of the form it is about. Its banner, if it has one, takes the place of our header. */
   about?: Design;
-  /** Dresses the whole email like this form, for the people who answer it. */
-  form?: { design: Design; branded: boolean };
+  /** Dresses the whole email like this form, for the people who answer it. "own" says its owner chose the words. */
+  form?: { design: Design; branded: boolean; own?: boolean };
 };
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -87,18 +89,21 @@ function plain(part: Part) {
 const picture = (src: string, alt: string, height: number, style = "") =>
   `<tr><td bgcolor="#2b2827" style="border-radius:24px 24px 0 0;background:#2b2827;font-size:0;line-height:0"><img src="${src}" alt="${alt}" width="${WIDTH}"${height ? ` height="${height}"` : ""} style="display:block;width:100%;max-width:${WIDTH}px;height:auto;border:0;border-radius:24px 24px 0 0;${FONT};font-size:22px;font-weight:600;line-height:${height || 60}px;color:#f4f1ea;text-align:center${style}"></td></tr>`;
 
-/** One Forms' logo on its glow, or the banner of the form. Forms without one get the logo, unless their plan leaves it out. */
+/**
+ * One Forms' logo on its glow, or the banner of the form. Forms without one get the logo, unless their plan leaves it out
+ * or the words are their owner's: those must not look like they come from us.
+ */
 function header({ art = "glow", about, form }: Letter) {
   const { banner = "", bannerHeight = BANNER.percent, bannerX = 50, bannerY = 50 } = form?.design ?? about ?? {};
   if (artHue(banner) !== undefined) return picture(`${files}/email/${banner}.jpg`, "", 140);
   // Where an email app can't crop, the whole picture shows.
   if (banner) return picture(`${files}/api/banners/${banner}`, "", 0, `;aspect-ratio:${100 / bannerHeight};object-fit:cover;object-position:${bannerX}% ${bannerY}%`);
-  return form && !form.branded ? "" : picture(`${files}/email/${art}-logo.jpg`, "One Forms", 140);
+  return form && (!form.branded || form.own) ? "" : picture(`${files}/email/${art}-logo.jpg`, "One Forms", 140);
 }
 
 /** Everything that comes from people is escaped here, so a form's title or someone's name can't add markup. */
 function write(letter: Letter): Email {
-  const { kind, subject, title, parts, why, form } = letter;
+  const { kind, subject, title, parts, why, stop, form } = letter;
   const theme = form?.design.theme ?? "light";
   const c = theme === "dark" ? DARK : LIGHT;
   const top = header(letter);
@@ -119,12 +124,12 @@ ${top}
 <h1 style="margin:0 0 16px;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-0.03em">${escape(title)}</h1>
 ${parts.map((part) => html(part, c)).join("\n")}
 </td></tr>
-<tr><td align="center" style="padding:20px 20px 0;${FONT};font-size:13px;line-height:1.5;color:${c.dim}">${lines(why)}${branded ? `<br><br><a href="${files}" style="color:${c.dim};font-weight:500;text-decoration:none">${by}</a>` : ""}</td></tr>
+<tr><td align="center" style="padding:20px 20px 0;${FONT};font-size:13px;line-height:1.5;color:${c.dim}">${lines(why)}${stop ? ` <a href="${escape(stop)}" style="color:${c.dim};text-decoration:underline">Stop these invites</a>` : ""}${branded ? `<br><br><a href="${files}" style="color:${c.dim};font-weight:500;text-decoration:none">${by}</a>` : ""}</td></tr>
 </table>
 </td></tr></table>
 </body>
 </html>`,
-    text: [title, ...parts.map(plain), `--\n${why}${branded ? `\n${by}: ${files}` : ""}`].join("\n\n"),
+    text: [title, ...parts.map(plain), `--\n${why}${stop ? `\nStop these invites: ${stop}` : ""}${branded ? `\n${by}: ${files}` : ""}`].join("\n\n"),
   };
 }
 
@@ -134,16 +139,40 @@ const NOT_YOU = "If this wasn't you, you can ignore this email.";
 
 type Confirmation = { form: string; subject?: string; title: string; message: string; own?: boolean; link?: { label: string; url: string }; design?: Design; branded: boolean };
 
-/** Never repeats the answers: anyone can type any address into a form, and shouldn't be able to choose what we send there. */
+/**
+ * Never repeats the answers: anyone can type any address into a form, and shouldn't be able to choose what we send there.
+ * Always says first that a form was answered, so an owner's words can't pass for an email about someone's account.
+ */
 export const confirmation = ({ form, subject = `We have your response: ${form}`, title, message, own, link, design, branded }: Confirmation) =>
   write({
     kind: "confirmation",
     subject,
     title,
-    parts: [...(own ? [] : [`Your response to “${form}” was received.`]), ...(message ? [{ styled: message }] : []), ...(link ? [{ button: link.label, url: link.url }] : [])],
+    parts: [`Your response to “${form}” was received.`, ...(message ? [{ styled: message }] : []), ...(link ? [{ button: link.label, url: link.url }] : [])],
     why: `You're getting this because this address was entered on the form “${oneLine(form)}”. If it wasn't you, you can ignore this email. Replies don't reach the people behind the form.`,
-    form: { design: designOf({ design }), branded },
+    form: { design: designOf({ design }), branded, own },
   });
+
+/**
+ * An invite to answer a form. It has no words of the sender's own besides their name and the form's title, and says who they are,
+ * so it is no use for posing as someone else. "token" is how One Forms knows who asks for no more invites.
+ */
+export const formInvite = ({ form, design, by, from, branded, url, origin, token }: { form: string; design?: Design; by: string; from: string; branded: boolean; url: string; origin: string; token: string }): Email => ({
+  ...write({
+    kind: "form-invite",
+    subject: `${oneLine(by, 60)} invited you to fill in “${oneLine(form, 100)}”`,
+    title: "You're invited to fill in a form",
+    parts: [`${oneLine(by, 60)} (${from}) sent you “${form}”.`, { button: "Open the form", url }],
+    why: `You're getting this because ${oneLine(by, 60)} entered your address. If you don't know them, you can ignore this email.`,
+    stop: `${origin}/stop-invites/${token}`,
+    form: { design: designOf({ design }), branded },
+  }),
+  // Email apps show their own "Unsubscribe" button for these.
+  headers: { "List-Unsubscribe": `<${origin}/api/stop-invites/${token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+});
+
+/** Who a form's emails are from. Only our own, such as those about passwords, are from "One Forms". */
+export const formSender = (doc: FormDoc, plan: { unbranded: boolean }) => (plan.unbranded ? doc.title : `${oneLine(doc.title, 45)} via One Forms`);
 
 /** The confirmation of a form, as its owner's plan allows it. */
 export const confirmationFor = (doc: FormDoc, plan: { unbranded: boolean; doneLink: boolean }) =>

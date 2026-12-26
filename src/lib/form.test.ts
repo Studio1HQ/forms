@@ -500,6 +500,17 @@ test("a form's own text can have links, bold and italic", () => {
   // A link can't pass for a site it doesn't open.
   assert.equal(plainText("[google.com](https://evil.example/login)"), "evil.example");
   assert.equal(plainText("[Log in at https://accounts.google.com](https://evil.example)"), "evil.example");
+  // However the name is written: in pieces, half outside the link, with any ending, after an honest one, or with look-alikes.
+  const evil = "(https://evil.example/login)";
+  for (const text of [`[goo**gle**.com]${evil}`, `[*google*.com]${evil}`, `[google]${evil}[.com]${evil}`, `[bank.de]${evil}`, `[paypal.fr]${evil}`, `[evil.example or google.com]${evil}`, `[google。com]${evil}`, `[goo\u200bgle.com]${evil}`, `[gооgle.com]${evil}`]) {
+    assert.equal(plainText(text), "evil.example", text);
+  }
+  assert.equal(plainText(`[google]${evil}.com and google.[com]${evil}`), "evil.example.com and google.evil.example");
+  assert.equal(plainText("[g\u043e\u043egle.com](https://google.com)"), "google.com");
+  // Honest ones, and names that only look like sites, stay as written.
+  for (const [words, url] of [["google.com", "https://accounts.google.com/x"], ["www.google.com", "https://google.com"], ["münchen.de", "https://xn--mnchen-3ya.de/"], ["Google.com", "https://google.com"], ["Node.js", "https://nodejs.org"], ["Rules.pdf", "https://a.com/r"], ["e.g. this", "https://a.com"], ["v2.0", "https://a.com"]]) {
+    assert.equal(plainText(`[${words}](${url})`), words, words);
+  }
   assert.equal(plainText("[studio1hq.com](https://www.studio1hq.com/x) and [forms](https://a.com) and [Next.js](https://nextjs.org)"), "studio1hq.com and forms and Next.js");
   assert.equal(plainText("I agree to the **[rules](https://a.com)**"), "I agree to the rules");
   // Long and hostile text is read quickly.

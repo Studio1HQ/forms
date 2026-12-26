@@ -37,21 +37,49 @@ export type Run = { text: string; href?: string; named?: true; bold?: true; ital
 const STYLES =
   /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)|\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/gi;
 
-/** The site that words on a link seem to name, such as "google.com". */
-const NAMED_SITE = /(?<![\w.-])(?:[a-z\d-]+\.)+(?:com|org|net|io|dev|ai|app|co|in|gov|edu|me|xyz)(?![\w-])/i;
+/** Sites that words seem to name, such as "google.com", in any alphabet. Characters that can't be seen and other kinds of dots count too. */
+const NAMED_SITE = /(?:[\p{L}\p{N}\p{M}\p{Cf}-]+[.。．｡․])+[\p{L}\p{M}\p{Cf}][\p{L}\p{N}\p{M}\p{Cf}-]+/gu;
+/** "Node.js" and "rules.pdf" look like sites, but no site can end like this. */
+const NOT_A_SITE = /\.(?:jsx?|tsx?|pdf|docx?|xlsx?|pptx?|csv|json|html?|txt|png|jpe?g)$/i;
 
-/** Words that name one site must not open another. Such a link shows the site it does open. */
-function honest(words: string, href: string) {
-  const site = words.match(NAMED_SITE)?.[0].toLowerCase().replace(/^www\./, "");
-  const host = new URL(href).hostname.replace(/^www\./, "");
-  return !site || host === site || host.endsWith(`.${site}`) ? words : host;
+const hostOf = (address: string) => new URL(address).hostname.replace(/^www\./, "");
+
+/** Whether a link opens the site its words name, or a part of it. Reads the name as a browser would, so look-alike letters don't match. */
+function opens(href: string, site: string) {
+  const address = webUrl(site);
+  return Boolean(address) && `.${hostOf(href)}`.endsWith(`.${hostOf(address)}`);
+}
+
+/**
+ * Words that name one site must not open another. Such a link shows the site it does open.
+ * Looks at the text as people will read it, so a name in pieces, such as one half in bold or outside the link, counts too.
+ */
+function honest(runs: Run[]): Run[] {
+  const sites = [...runs.map((run) => run.text).join("").matchAll(NAMED_SITE)].filter(([site]) => !NOT_A_SITE.test(site));
+  const shown: Run[] = [];
+  let start = 0;
+  for (let i = 0; i < runs.length; ) {
+    const { href, named } = runs[i];
+    // A link with styles inside it is several runs.
+    let next = i + 1;
+    while (named && runs[next]?.named && runs[next].href === href) next++;
+    const link = runs.slice(i, next);
+    const end = link.reduce((at, run) => at + run.text.length, start);
+    const lies = href && named && sites.some((site) => site.index < end && site.index + site[0].length > start && !opens(href, site[0]));
+    shown.push(...(lies ? [{ ...runs[i], text: hostOf(href) }] : link));
+    start = end;
+    i = next;
+  }
+  return shown;
 }
 
 /**
  * What the owner of a form wrote, in its styles: **bold**, *italic*, [words](address), and addresses as they are.
  * Anything half written stays as typed. Answers are never read this way: people get back exactly what they wrote.
  */
-export function styledRuns(text: string, style: Omit<Run, "text"> = {}): Run[] {
+export const styledRuns = (text: string): Run[] => honest(runsOf(text));
+
+function runsOf(text: string, style: Omit<Run, "text"> = {}): Run[] {
   const runs: Run[] = [];
   let end = 0;
   const upTo = (to: number) => {
@@ -62,8 +90,8 @@ export function styledRuns(text: string, style: Omit<Run, "text"> = {}): Run[] {
     const href = words && webUrl(url);
     if (address || (words && !href)) continue;
     upTo(match.index);
-    if (href) runs.push(...styledRuns(honest(words, href), { ...style, href, named: true }));
-    else runs.push(...styledRuns(bold ?? italic, { ...style, ...(bold ? { bold: true } : { italic: true }) }));
+    if (href) runs.push(...runsOf(words, { ...style, href, named: true }));
+    else runs.push(...runsOf(bold ?? italic, { ...style, ...(bold ? { bold: true } : { italic: true }) }));
     end = match.index + whole.length;
   }
   upTo(text.length);

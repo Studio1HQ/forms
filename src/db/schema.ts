@@ -189,6 +189,26 @@ export const formAdmins = pgTable(
   (t) => [primaryKey({ columns: [t.formId, t.userId] }), index("form_admins_user_idx").on(t.userId)],
 );
 
+/** People who were emailed a link to a form, so nobody gets it twice. */
+export const formInvites = pgTable(
+  "form_invites",
+  {
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.email] }), index("form_invites_email_idx").on(t.email, t.createdAt)],
+);
+
+/** Everyone who was ever invited to a form, without their address. It stays when the form is deleted, so that "no more invites" does too. */
+export const invitees = pgTable("invitees", {
+  /** SHA-256 of the address, in small letters. */
+  hash: text("hash").primaryKey(),
+  /** The secret in the link that stops invites. */
+  token: uuid("token").notNull().defaultRandom().unique(),
+  stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+});
+
 /** Banner pictures for forms, as base64 JPEGs of at most 500 KB. */
 export const banners = pgTable(
   "banners",

@@ -182,10 +182,10 @@ export type StoredAnswer = { id: string; label: string; type: FieldType; value: 
 
 /** "confirm" goes to the person who answered, "notify" to the person who made the form. */
 export const emailsOf = (doc: Pick<FormDoc, "emails">): NonNullable<FormDoc["emails"]> => doc.emails ?? { confirm: true, notify: false };
-/** The words of the confirmation. "own" says the owner wrote its message for this email. */
+/** The words of the confirmation. "own" says the owner wrote some of them for this email. */
 export function confirmationOf(doc: Pick<FormDoc, "title" | "successTitle" | "successMessage" | "emails">) {
   const { subject, title, message } = emailsOf(doc);
-  return { subject: subject || `We have your response: ${doc.title}`, title: title || doc.successTitle, message: message || doc.successMessage, own: Boolean(message) };
+  return { subject: subject || `We have your response: ${doc.title}`, title: title || doc.successTitle, message: message || doc.successMessage, own: Boolean(subject || title || message) };
 }
 /** The most "notify" emails for one form in a day. */
 export const MOST_NOTICES = 20;

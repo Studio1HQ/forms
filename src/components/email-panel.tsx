@@ -76,7 +76,7 @@ function Writer({ formId, doc, plan, emails, onChange }: Props & { emails: Email
 
   return (
     <div className="space-y-4 rounded-xl border border-hair p-4">
-      <p className="text-dim">Leave a box empty to use the words people see after submitting.</p>
+      <p className="text-dim">Leave a box empty to use the words people see after submitting. The email always says which form it is about.</p>
       <div>
         <label htmlFor={`${id}-subject`} className="mb-2 block font-medium">
           Subject

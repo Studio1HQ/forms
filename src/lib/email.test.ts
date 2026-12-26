@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { ARTS, type Design } from "./design";
-import { confirmation, confirmationFor, newResponse, orgInvite, requestUpdated, viewerAdded } from "./email-templates";
+import { confirmation, confirmationFor, formInvite, formSender, newResponse, orgInvite, requestUpdated, viewerAdded } from "./email-templates";
 import { emailsOf, keepExtras, normalizeDoc } from "./form";
+import { addressesIn } from "./invites";
 import { deliver, type Payload } from "./resend";
 import { TEMPLATES } from "./templates";
 
@@ -97,13 +98,51 @@ test("a form's confirmation has its own words, or else those shown after submitt
   assert.deepEqual(own.emails, { confirm: true, notify: false, subject: "Your seat\nis saved", message: "Join us on [Discord](https://discord.gg/x)" });
   const letter = confirmationFor(own, plan);
   assert.equal(letter.subject, "Your seat is saved");
-  assert.match(letter.text, /^You're in\n\nJoin us on Discord \(https:\/\/discord\.gg\/x\)\n/);
-  // Whatever the owner writes, it says which form it came from and why.
+  assert.match(letter.text, /^You're in\n\nYour response to “Hack Day” was received\.\n\nJoin us on Discord \(https:\/\/discord\.gg\/x\)\n/);
+  // Whatever the owner writes, it says which form it came from and why, and doesn't look like an email from One Forms itself.
   assert.match(letter.text, /entered on the form “Hack Day”/);
+  const bare = { ...doc, design: undefined };
+  assert.match(confirmationFor(bare, plan).html, /glow-logo\.jpg/);
+  for (const words of [{ subject: "Reset your One Forms password" }, { title: "Reset your password" }, { message: "Log in" }]) {
+    const posing = confirmationFor({ ...bare, emails: { confirm: true, notify: false, ...words } }, plan);
+    assert.doesNotMatch(posing.html, /logo\.jpg/);
+    assert.match(posing.text, /\n\nYour response to “Hack Day” was received\.\n\n/);
+  }
+  assert.equal(formSender(doc, plan), "Hack Day via One Forms");
+  assert.ok(formSender({ ...doc, title: "x".repeat(200) }, plan).length <= 60);
+  assert.equal(formSender(doc, { ...plan, unbranded: true }), "Hack Day");
   // The AI doesn't change what the emails say.
   assert.deepEqual(keepExtras(doc, own).emails, own.emails);
   // Lists and headings are drawn as such, and written out in the plain version.
   const structured = confirmationFor({ ...own, emails: { ...own.emails!, message: "Hi **there**,\n\n## Next\n- Join [Discord](https://discord.gg/x)\n- Bring <ID>\n\n1. Rest\n2. Win" } }, plan);
   assert.match(structured.html, /<p [^>]*>Hi <strong[^>]*>there<\/strong>,<\/p>\n<h2 [^>]*>Next<\/h2>\n<ul [^>]*><li [^>]*>Join <a [^>]*>Discord<\/a><\/li><li [^>]*>Bring &#60;ID&#62;<\/li><\/ul>\n<ol start="1" [^>]*><li [^>]*>Rest/);
   assert.match(structured.text, /Hi there,\n\nNext\n\n- Join Discord \(https:\/\/discord\.gg\/x\)\n- Bring <ID>\n\n1\. Rest\n2\. Win\n/);
+});
+
+test("an invite says who sent it, and how to get no more", () => {
+  const letter = formInvite({ form: "Hack <Day>", by: "Asha\r\nBcc: x@example.com", from: "asha@example.com", branded: true, url: "https://forms.example/f/abc?utm_source=invite&utm_medium=email", origin: "https://forms.example", token: "t0" });
+  assert.equal(letter.subject, "Asha Bcc: x@example.com invited you to fill in “Hack <Day>”");
+  assert.match(letter.text, /\(asha@example\.com\) sent you “Hack <Day>”\./);
+  assert.match(letter.text, /Stop these invites: https:\/\/forms\.example\/stop-invites\/t0/);
+  assert.match(letter.html, /href="https:\/\/forms\.example\/stop-invites\/t0"/);
+  assert.doesNotMatch(letter.html, /<Day>/);
+  assert.deepEqual(letter.headers, { "List-Unsubscribe": "<https://forms.example/api/stop-invites/t0>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+});
+
+test("several emails go to Resend together", async () => {
+  const sent: { url: string; body: unknown }[] = [];
+  const fetcher = (async (url: string, init: RequestInit) => (sent.push({ url, body: JSON.parse(String(init.body)) }), Response.json({ data: [] }))) as unknown as typeof fetch;
+  const one: Payload = { from: "a", to: "b@example.com", subject: "s", html: "h", text: "t" };
+  assert.equal(await deliver("key", [one, { ...one, to: "c@example.com" }], { fetcher }), undefined);
+  await deliver("key", one, { fetcher });
+  assert.deepEqual(sent.map(({ url, body }) => [url, Array.isArray(body)]), [["https://api.resend.com/emails/batch", true], ["https://api.resend.com/emails", false]]);
+});
+
+test("addresses are read from whatever was pasted", () => {
+  assert.deepEqual(addressesIn("Asha Rao <Asha@Example.com>, ravi@example.com;\n'lee@example.com'\tmailto:o'brien@example.com.\nasha@example.com"), {
+    emails: ["asha@example.com", "ravi@example.com", "lee@example.com", "o'brien@example.com"],
+    bad: [],
+  });
+  assert.deepEqual(addressesIn("Name, Email\nfoo@bar, @studio1hq, a@b@c.com"), { emails: [], bad: ["foo@bar", "@studio1hq", "a@b@c.com"] });
+  assert.deepEqual(addressesIn("  \n"), { emails: [], bad: [] });
 });

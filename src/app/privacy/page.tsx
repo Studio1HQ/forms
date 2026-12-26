@@ -83,7 +83,7 @@ export default function Privacy() {
                 </tr>
                 <tr>
                   <th scope="row">Someone invites you</th>
-                  <td>The email address they enter, which we use to send you the invite.</td>
+                  <td>The email address they enter, which we use to send you the invite. If it is an invite to answer a form, the people who manage that form see that you were invited. We also keep a one-way coded version of your address, so that we can remember if you ask not to be invited again.</td>
                 </tr>
                 <tr>
                   <th scope="row">You ask Studio1 for something</th>
@@ -177,11 +177,12 @@ export default function Privacy() {
           title: "How long we keep it",
           body: (
             <ul>
-              <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, the record of its views, banners and referral codes, and can&apos;t be undone.</li>
+              <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, the record of its views, the list of people invited to it, banners and referral codes, and can&apos;t be undone.</li>
               <li><b>Pictures sent with a response:</b> 40 days from the day the response is sent, then they are deleted. A picture that was added but never sent is deleted after an hour.</li>
               <li><b>Login sessions:</b> they end after 30 days, or when you log out. Expired ones are cleared as people use the site.</li>
               <li><b>Attempt counters:</b> they stop counting within an hour and are cleared in the same way.</li>
               <li><b>Access requests:</b> until we remove them or you ask us to.</li>
+              <li><b>The coded version of an invited address:</b> for as long as One Forms sends invites, so that your choice not to get them lasts.</li>
               <li><b>Database backups:</b> deleted data can remain in our database provider&apos;s recovery history for a limited time before it is overwritten.</li>
             </ul>
           ),

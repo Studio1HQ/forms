@@ -27,18 +27,40 @@ const named = (name: string) => {
   return clean ? `"${clean}" <${from().match(/<(.+)>/)?.[1] ?? from()}>` : from();
 };
 
+const payloadOf = (to: string, { kind, ...email }: Email, { replyTo = CONTACT, sender }: Options) => ({
+  from: sender ? named(sender) : from(),
+  to,
+  reply_to: replyTo,
+  ...email,
+  tags: [{ name: "kind", value: kind }],
+});
+
+/** While developing, the terminal shows emails, so their links can be followed. */
+const print = (to: string, { subject, text }: Email, { sender }: Options) =>
+  console.info(`Email not sent, because RESEND_API_KEY is empty.\n${sender ? `From: ${named(sender)}\n` : ""}To: ${to}\nSubject: ${subject}\n\n${text}\n`);
+
 /** Says whether Resend took the email. Never throws: an email that fails must not break what someone just did. */
-export async function sendEmail(to: string, { kind, ...email }: Email, { replyTo = CONTACT, sender, once }: Options = {}): Promise<boolean> {
+export async function sendEmail(to: string, email: Email, options: Options = {}): Promise<boolean> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    // While developing, the terminal shows it, so its links can be followed.
-    if (process.env.NODE_ENV === "development") console.info(`Email not sent, because RESEND_API_KEY is empty.\nTo: ${to}\nSubject: ${email.subject}\n\n${email.text}\n`);
-    else console.error(`Email not sent (${kind}): RESEND_API_KEY is empty.`);
+    if (process.env.NODE_ENV === "development") print(to, email, options);
+    else console.error(`Email not sent (${email.kind}): RESEND_API_KEY is empty.`);
     return false;
   }
-  const payload = { from: sender ? named(sender) : from(), to, reply_to: replyTo, ...email, tags: [{ name: "kind", value: kind }] };
-  const problem = await deliver(key, payload, once ? { waits: [] } : undefined);
-  if (problem) console.error(`Email not sent (${kind}): ${problem}`);
+  const problem = await deliver(key, payloadOf(to, email, options), options.once ? { waits: [] } : undefined);
+  if (problem) console.error(`Email not sent (${email.kind}): ${problem}`);
+  return !problem;
+}
+
+/** Up to 100 emails, each to one person who doesn't see the others. Resend takes all of them or none. While developing, printing them counts as sent. */
+export async function sendEmails(letters: { to: string; email: Email }[], options: Options = {}): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key && process.env.NODE_ENV === "development") {
+    for (const { to, email } of letters) print(to, email, options);
+    return true;
+  }
+  const problem = key ? await deliver(key, letters.map(({ to, email }) => payloadOf(to, email, options)), { waits: [1000] }) : "RESEND_API_KEY is empty.";
+  if (problem) console.error(`${letters.length} emails not sent (${letters[0].email.kind}): ${problem}`);
   return !problem;
 }
 

@@ -33,6 +33,7 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Insights:** how many people opened a form, when, and where they came from.
 - **Organizations:** share forms with your team.
 - **Emails:** confirmations, new responses, invites and password resets.
+- **Invites:** email people a link to a form from its Share page, at most 50 a week for each account.
 - **MCP server:** create and publish forms from a coding agent.
 
 ## Tech stack
@@ -180,6 +181,7 @@ A form's **viewers** (the Share page) are separate: people outside the organizat
 | Who gets it | When |
 | --- | --- |
 | Whoever answers a form | Their response arrives, if the form has an email question. On unless turned off in the form's Settings. |
+| People invited to answer a form | Someone pastes their address on the form's Share page. Once for each form, at most 50 people a week for each account and 5 invites a week to each address, and never after they press "Stop these invites". |
 | Whoever made the form | A response arrives. Off unless turned on in the form's Settings, and at most 20 a day for each form. |
 | Team members and viewers | They are invited to an organization, added to one, or made a form's viewer. |
 | Account holders | They sign up, reset or change their password, or Studio1 answers their request. |
