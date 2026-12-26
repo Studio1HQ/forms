@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { sendEmails } from "./email";
 import { formInvite, formSender } from "./email-templates";
@@ -10,7 +10,7 @@ import { MOST_INVITES } from "./invites";
 
 const { formInvites, invitees } = schema;
 const WEEK = 7 * 86_400;
-/** However many people invite someone, they get only so many of these emails a week. */
+/** However many people invite someone, they get only so many of these emails a week. Counted apart from the forms, so deleting one doesn't start it again. */
 const MOST_PER_ADDRESS = 5;
 
 type Form = typeof schema.forms.$inferSelect;
@@ -33,25 +33,24 @@ export type Invites = Awaited<ReturnType<typeof listInvites>>;
  */
 export async function inviteTo(form: Form, by: { id: string; name: string; email: string }, emails: string[], origin: string): Promise<{ problem: string } | { sent: number; skipped: number }> {
   const db = await getDb();
-  const [before, busy, known] = await Promise.all([
+  const [before, known] = await Promise.all([
     db.select({ email: formInvites.email }).from(formInvites).where(and(eq(formInvites.formId, form.id), inArray(formInvites.email, emails))),
-    db
-      .select({ email: formInvites.email })
-      .from(formInvites)
-      .where(and(inArray(formInvites.email, emails), gte(formInvites.createdAt, sql`now() - make_interval(secs => ${WEEK}::int)`)))
-      .groupBy(formInvites.email)
-      .having(gte(count(), MOST_PER_ADDRESS)),
     // Setting the hash to itself makes Postgres return the people it knows already as well.
     db.insert(invitees).values(emails.map((email) => ({ hash: hashOf(email) }))).onConflictDoUpdate({ target: invitees.hash, set: { hash: sql`excluded.hash` } }).returning(),
   ]);
   const people = new Map(known.map((person) => [person.hash, person]));
-  const not = new Set([...before, ...busy].map(({ email }) => email));
+  const not = new Set(before.map(({ email }) => email));
   const fresh = emails.filter((email) => !not.has(email) && !people.get(hashOf(email))?.stoppedAt);
-  if (!fresh.length) return { sent: 0, skipped: emails.length };
-  if (!(await take("form-invites", by.id, fresh.length, MOST_INVITES, WEEK))) return { problem: `You can invite ${MOST_INVITES} people a week, and this would be more. Take some addresses out.` };
+  const open = (await Promise.all(fresh.map(async (email) => ((await take("invite-address", email, 1, MOST_PER_ADDRESS, WEEK)) ? [email] : [])))).flat();
+  const uncount = (unsent: string[]) => Promise.all(unsent.map((email) => giveBack("invite-address", email, 1)));
+  if (!open.length) return { sent: 0, skipped: emails.length };
+  if (!(await take("form-invites", by.id, open.length, MOST_INVITES, WEEK))) {
+    await uncount(open);
+    return { problem: `You can invite ${MOST_INVITES} people a week, and this would be more. Take some addresses out.` };
+  }
 
   // Two requests at once can't both email the same person: only one of them adds the row.
-  const added = await db.insert(formInvites).values(fresh.map((email) => ({ formId: form.id, email }))).onConflictDoNothing().returning({ email: formInvites.email });
+  const added = await db.insert(formInvites).values(open.map((email) => ({ formId: form.id, email }))).onConflictDoNothing().returning({ email: formInvites.email });
   const plan = await ownerPlan(form.ownerId);
   const letters = added.map(({ email }) => ({
     to: email,
@@ -59,8 +58,9 @@ export async function inviteTo(form: Form, by: { id: string; name: string; email
   }));
   const sent = !letters.length || (await sendEmails(letters, { replyTo: by.email, sender: formSender(form.doc, plan) }));
   if (!sent) await db.delete(formInvites).where(and(eq(formInvites.formId, form.id), inArray(formInvites.email, added.map(({ email }) => email))));
-  const unused = fresh.length - (sent ? added.length : 0);
-  if (unused) await giveBack("form-invites", by.id, unused);
+  const emailed = new Set(sent ? added.map(({ email }) => email) : []);
+  const unsent = open.filter((email) => !emailed.has(email));
+  if (unsent.length) await Promise.all([giveBack("form-invites", by.id, unsent.length), uncount(unsent)]);
   return sent ? { sent: added.length, skipped: emails.length - added.length } : { problem: "The invites couldn't be sent. Try again in a few minutes." };
 }
 
