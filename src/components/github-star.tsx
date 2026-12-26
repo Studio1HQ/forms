@@ -3,7 +3,7 @@
 import { ArrowUpRight, CircleAlert, CircleCheck, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/lib/client";
-import { parseGithubUser, type Field } from "@/lib/form";
+import { parseGithubUser, reposOf, starTargets, type Field } from "@/lib/form";
 import styles from "./form.module.css";
 
 /** "proof" is set after signing in from inside another site, where our cookie is blocked. */
@@ -17,6 +17,8 @@ type Props = {
   github: GithubAccess;
   referral: string;
   embed: boolean;
+  /** Told what is missing, in words, each time a check says the stars aren't there. "" once they are, or when it isn't known. */
+  onMissing?: (text: string) => void;
   inputProps: { id: string; "aria-invalid": boolean; "aria-describedby": string | undefined };
 };
 
@@ -31,16 +33,17 @@ const PAUSE_MS = 700;
 /** GitHub can take a moment to list a new star, so someone who comes back is checked twice, this far apart. */
 const SECOND_LOOK_MS = 3000;
 
-export function GithubStar({ field, value, onChange, slug, github, referral, embed, inputProps }: Props) {
+export function GithubStar({ field, value, onChange, slug, github, referral, embed, onMissing, inputProps }: Props) {
   // The username being checked, and the newest check, which is the only one whose answer is shown.
   const [checking, setChecking] = useState("");
   const newest = useRef(0);
-  const [outcome, setOutcome] = useState<{ username: string; result: Result; text: string } | null>(null);
+  const [outcome, setOutcome] = useState<{ username: string; result: Result; text: string; starred: string[] } | null>(null);
   // Signing in is for questions that ask for it. Everyone else types a username, whose stars are public.
   const signIn = github.signIn && Boolean(field.signIn);
   const typed = value.trim();
   const username = signIn ? (github.login ?? "") : parseGithubUser(typed);
   const current = outcome?.username === username ? outcome : null;
+  const repos = reposOf(field);
   const repo = field.repo;
   // Previews and forms without a repository have nothing to check.
   const live = Boolean(slug && repo);
@@ -50,13 +53,15 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
     const run = ++newest.current;
     setChecking(name);
     // Someone just told "not starred" has a new star at the top of their list, so the server reads only the top.
+    // What was starred a moment ago still is, so only the rest is looked for.
     const again = outcome?.username === name && outcome.result === "not_starred";
-    const res = await api<{ result: Result; message: string }>(`/api/f/${slug}/github`, "POST", { username: name, proof: github.proof, again });
+    const starred = again ? outcome.starred : [];
+    const res = await api<{ result: Result; message: string; repos: { repo: string; result: Result }[] }>(`/api/f/${slug}/github`, "POST", { username: name, proof: github.proof, again, starred });
     // Someone who kept typing gets the answer for what is in the box now.
     if (run !== newest.current) return null;
     const result = res.ok ? res.data.result : "error";
     setChecking("");
-    setOutcome({ username: name, result, text: res.ok ? res.data.message : res.error });
+    setOutcome({ username: name, result, text: res.ok ? res.data.message : res.error, starred: res.ok ? res.data.repos.filter((r) => r.result === "starred").map((r) => r.repo) : starred });
     return result;
   }
   const checkFromEffect = useEffectEvent((name: string) => (checking === name ? null : check(name)));
@@ -94,12 +99,28 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
     };
   }, [waiting, username]);
 
-  const repoUrl = `https://github.com/${repo}`;
-  const repoLink = (
-    <a className="text-link break-words" href={repoUrl} target="_blank" rel="noreferrer">
-      {repo}
+  // The form uses this to keep people on this page until the stars are there.
+  const missing = current && (current.result === "not_starred" || current.result === "no_user") ? current.text : "";
+  const tellMissing = useEffectEvent((text: string) => onMissing?.(text));
+  useEffect(() => tellMissing(missing), [missing]);
+
+  const several = repos.length > 1;
+  // The form's owner can send people through a link of their own, to count who went to star.
+  const targets = starTargets(field);
+  const hrefOf = (name: string) => targets.find((target) => target.repo === name)?.href ?? `https://github.com/${name}`;
+  const linkTo = (name: string) => (
+    <a className="text-link break-words" href={hrefOf(name)} target="_blank" rel="noreferrer">
+      {name}
     </a>
   );
+  const starButton = (name: string) => (
+    <a className="pill pill-solid" href={hrefOf(name)} target="_blank" rel="noreferrer">
+      Star on GitHub
+      <ArrowUpRight size={16} aria-hidden="true" />
+    </a>
+  );
+  // Once the stars were read, each repository is known to be starred or not.
+  const read = current?.result === "starred" || current?.result === "not_starred";
   const signInUrl = slug ? `/api/github/start?form=${slug}${referral && `&ref=${referral}`}` : undefined;
   const canCheck = live && Boolean(username) && !busy;
 
@@ -177,20 +198,33 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
             "Checks run on the published form."
           ) : (
             <>
-              Star {repoLink} on GitHub. {signIn ? "We check it once you’re signed in." : "We check it as soon as you enter your username or profile link."}
+              Star {several ? "these repositories" : linkTo(repo)} on GitHub.{" "}
+              {signIn ? `We check ${several ? "them" : "it"} once you’re signed in.` : `We check ${several ? "them" : "it"} as soon as you enter your username or profile link.`}
             </>
           )}
         </p>
+        {several && (
+          <ul className={styles.repos}>
+            {repos.map((name) => {
+              const starred = read && current.starred.includes(name);
+              return (
+                <li key={name} data-starred={starred || undefined}>
+                  {starred ? <CircleCheck size={16} aria-hidden="true" /> : <Star size={16} aria-hidden="true" />}
+                  <span>
+                    {linkTo(name)}
+                    {starred && <span className="sr-only"> is starred</span>}
+                  </span>
+                  {read && !starred && !busy && starButton(name)}
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {canCheck && current?.result !== "starred" && (
           <div className={styles.taskActions}>
-            {current?.result === "not_starred" && (
-              <a className="pill pill-solid" href={repoUrl} target="_blank" rel="noreferrer">
-                Star on GitHub
-                <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-            )}
+            {!several && current?.result === "not_starred" && starButton(repo)}
             <button type="button" className="pill" onClick={() => check(username)}>
-              {current ? "Check again" : "Check star"}
+              {current ? "Check again" : several ? "Check stars" : "Check star"}
             </button>
           </div>
         )}

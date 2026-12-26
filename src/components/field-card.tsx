@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, newField, scaleOf, type Field, type FieldType } from "@/lib/form";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, reposOf, scaleOf, type Field, type FieldType } from "@/lib/form";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
@@ -48,6 +48,7 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
   phone: "phone",
   url: "link",
   number: "number",
+  upload: "file",
   consent: "agreement",
   github_star: "github",
   referral_code: "ticket",
@@ -61,7 +62,7 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
  * Saved when you leave the box, so half-typed names aren't looked up on GitHub.
  * Clicking the grey around the card closes it and removes the box before the browser says it was left, so that saves too.
  */
-function RepoBox({ repo, onSave }: { repo: string; onSave: (repo: string) => void }) {
+function RepoBox({ repo, label, onSave }: { repo: string; label?: string; onSave: (repo: string) => void }) {
   const box = useRef<HTMLInputElement>(null);
   const saved = useRef(repo);
   const save = useRef(onSave);
@@ -79,7 +80,7 @@ function RepoBox({ repo, onSave }: { repo: string; onSave: (repo: string) => voi
       if (input) keep(input.value);
     };
   }, []);
-  return <input ref={box} className="control" maxLength={200} placeholder="owner/repository" defaultValue={repo} onBlur={(e) => keep(e.target.value)} />;
+  return <input ref={box} className="control" maxLength={200} placeholder="owner/repository" aria-label={label} defaultValue={repo} onBlur={(e) => keep(e.target.value)} />;
 }
 
 /** One question, section, text, picture or video. Click to edit it in place. */
@@ -91,6 +92,21 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
   const sources = earlier.filter((f) => hasOptions(f.type) || f.type === "consent");
   const source = sources.find((f) => f.id === field.showIfField);
   const [asksIf, setAsksIf] = useState(false);
+  const [ownLinks, setOwnLinks] = useState(Boolean(field.repoLinks?.some(Boolean)));
+  /** The box for a repository's own link. "place" counts the first repository as 0. */
+  const linkBox = (place: number) => {
+    const links = field.repoLinks ?? [];
+    const value = links[place] ?? "";
+    const change = (next: string) => set({ repoLinks: Array.from({ length: Math.max(place + 1, links.length) }, (_, i) => (i === place ? next : (links[i] ?? ""))) });
+    return (
+      ownLinks && (
+        <>
+          <input type="url" className="control" aria-label={`Link for repository ${place + 1}`} placeholder="Link its button opens, such as a short link" maxLength={300} value={value} onChange={(e) => change(e.target.value)} />
+          {value.trim() && !cleanLink(value) && <p className="text-bad">Use a full link that starts with https://</p>}
+        </>
+      )
+    );
+  };
   const choices = (f: Field) => (f.type === "consent" ? ["Yes"] : f.options.filter(Boolean));
 
   function changeType(next: FieldType) {
@@ -150,10 +166,39 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
       {(type === "scale" || type === "rating") && <Range field={field} set={set} />}
 
       {type === "github_star" && (
-        <label className="block">
-          <span className="mb-2 block">Repository people must star</span>
-          <RepoBox key={field.repo} repo={field.repo} onSave={(repo) => set({ repo })} />
-        </label>
+        <div className="grid gap-2">
+          <label className="block">
+            <span className="mb-2 block">{field.repos?.length ? "Repositories people must star" : "Repository people must star"}</span>
+            <RepoBox key={field.repo} repo={field.repo} onSave={(repo) => set({ repo })} />
+          </label>
+          {linkBox(0)}
+          {(field.repos ?? []).map((repo, i) => {
+            const others = (change: (list: string[]) => string[]) => set({ repos: change([...(field.repos ?? [])]) });
+            // A repository takes its own link with it when it goes.
+            const remove = () => set({ repos: (field.repos ?? []).toSpliced(i, 1), ...(field.repoLinks && { repoLinks: field.repoLinks.toSpliced(i + 1, 1) }) });
+            return (
+              // The place is part of the key, so an empty box that was just added keeps the cursor.
+              <Fragment key={`${i} ${repo}`}>
+                <div className="flex items-center gap-2">
+                  <RepoBox repo={repo} label={`Repository ${i + 2}`} onSave={(next) => others((list) => list.with(i, next))} />
+                  <IconButton icon="remove" name={`Remove repository ${i + 2}`} onClick={remove} />
+                </div>
+                {linkBox(i + 1)}
+              </Fragment>
+            );
+          })}
+          {reposOf(field).length > 0 && (field.repos?.length ?? 0) < MAX_REPOS - 1 && !field.repos?.includes("") && (
+            <button type="button" className="pill justify-self-start" onClick={() => set({ repos: [...(field.repos ?? []), ""] })}>
+              Add another repository
+            </button>
+          )}
+          {reposOf(field).length > 0 && !ownLinks && (
+            <button type="button" className="pill justify-self-start" onClick={() => setOwnLinks(true)}>
+              Use my own links for the buttons
+            </button>
+          )}
+          {ownLinks && <p className="text-dim text-sm">People who press “Star on GitHub” go through your link, so you can count them. The stars are still checked on the repository itself.</p>}
+        </div>
       )}
       {type === "github_star" && githubSignIn && (
         <label className={styles.setting}>

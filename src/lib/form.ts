@@ -18,6 +18,7 @@ export const FIELD_TYPES = [
   "phone",
   "url",
   "number",
+  "upload",
   "consent",
   "github_star",
   "referral_code",
@@ -45,6 +46,7 @@ export const FIELD_LABELS: Record<FieldType, string> = {
   phone: "Phone",
   url: "Link",
   number: "Number",
+  upload: "Picture upload",
   consent: "Agreement",
   github_star: "GitHub star check",
   referral_code: "Referral code",
@@ -60,7 +62,7 @@ export const isGrid = (type: FieldType) => type === "grid_radio" || type === "gr
 export const isBlock = (type: FieldType) => type === "text" || type === "image" || type === "video";
 export const isQuestion = (type: FieldType) => type !== "section" && !isBlock(type);
 /** Too wide to share a row with another question. */
-const FULL_WIDTH: FieldType[] = ["long_text", "github_star", "consent", "checkboxes", "scale", "rating", "grid_radio", "grid_checkbox"];
+const FULL_WIDTH: FieldType[] = ["long_text", "upload", "github_star", "consent", "checkboxes", "scale", "rating", "grid_radio", "grid_checkbox"];
 export const canBeHalf = (type: FieldType) => isQuestion(type) && !FULL_WIDTH.includes(type);
 
 /** One choice in a grid. The answer to a grid is a list of these. */
@@ -92,7 +94,28 @@ export const fieldSchema = z.object({
   media: z.string().max(500).optional(),
   /** GitHub star check: people sign in to GitHub, which proves the account is theirs. Without it they type a username. */
   signIn: z.boolean().optional(),
+  /** GitHub star check: more repositories to star, after the one in "repo". Read them all with reposOf. */
+  repos: z.array(z.string().max(200)).max(10).optional(),
+  /**
+   * GitHub star check: the owner's own link for a repository's "Star on GitHub" button, such as a short link that
+   * counts clicks. In the order of "repo" and then "repos", with "" for the repository's own page. Read them with starTargets.
+   */
+  repoLinks: z.array(z.string().max(300)).max(10).optional(),
 });
+
+/** A picture someone uploads with their answer is deleted this many days after they send it. lib/uploads.ts does that. */
+export const UPLOAD_DAYS = 40;
+/** The browser shrinks a picture to 400 KB before sending it. This leaves room for one that comes out a little larger. */
+export const UPLOAD_BYTES = 600_000;
+/** The most picture upload questions in one form. */
+export const MAX_UPLOADS = 5;
+/** The most pictures a form takes in a day, and one network in an hour. */
+export const MOST_UPLOADS = { form: 1000, person: 30 };
+/** When the pictures sent with a response are deleted. */
+export const uploadsEnd = (sentAt: Date) => new Date(sentAt.getTime() + UPLOAD_DAYS * 86_400_000);
+
+/** The most repositories one star check asks for. */
+export const MAX_REPOS = 5;
 
 export const MAX_FIELDS = 80;
 
@@ -151,6 +174,17 @@ export function parseRepo(input: string): string {
   return `${owner}/${repo}`;
 }
 
+/** Every repository a star check asks for, the first one first. */
+export const reposOf = (field: { repo: string; repos?: string[] }) => [field.repo, ...(field.repos ?? [])].filter(Boolean);
+
+/** The repositories after the first: as owner/name, each once, and no more than a star check can have. */
+function moreRepos(field: { repo: string; repos?: string[] }) {
+  const first = parseRepo(field.repo).toLowerCase();
+  const seen = new Set([first]);
+  const more = (field.repos ?? []).map(parseRepo).filter((repo) => repo && !seen.has(repo.toLowerCase()) && seen.add(repo.toLowerCase()));
+  return more.slice(0, MAX_REPOS - 1);
+}
+
 /** Codes are typed from posters and chat messages, so case and spaces don't matter. */
 export const cleanCode = (value: string) => value.trim().toUpperCase().replace(/\s+/g, "-");
 export const isReferralCode = (value: string) => /^[A-Z0-9](?:[A-Z0-9-]{1,22}[A-Z0-9])$/.test(value);
@@ -198,6 +232,33 @@ export function scaleOf(field: Field) {
 const unique = (list: string[]) => [...new Set(list.map((o) => o.trim()).filter(Boolean))];
 
 /** What only some kinds of question have, checked and without leftovers from an earlier type. */
+/** A link someone typed for a button, as a full https address. "" when it isn't one. */
+export function cleanLink(input: string): string {
+  const text = input.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`);
+    return url.protocol === "https:" && url.hostname.includes(".") && !url.username && url.href.length <= 300 ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+/** Each repository of a star check, with the link that opens it: the owner's own link, or its page on GitHub. */
+export function starTargets(field: { repo: string; repos?: string[]; repoLinks?: string[] }): { repo: string; href: string }[] {
+  return [field.repo, ...(field.repos ?? [])]
+    .map((repo, i) => ({ repo, href: cleanLink(field.repoLinks?.[i] ?? "") || `https://github.com/${repo}` }))
+    .filter((target) => target.repo);
+}
+
+/** A star check's own links, moved along with its repositories when those are tidied. Empty when there are none. */
+function linksFor(field: { repo: string; repos?: string[]; repoLinks?: string[] }): string[] {
+  const typed = [field.repo, ...(field.repos ?? [])].map((repo) => parseRepo(repo).toLowerCase());
+  const kept = [parseRepo(field.repo), ...moreRepos(field)];
+  const links = kept.map((repo, i) => cleanLink(field.repoLinks?.[i === 0 ? 0 : typed.indexOf(repo.toLowerCase(), 1)] ?? ""));
+  return links.some(Boolean) ? links : [];
+}
+
 function extras(field: Field): Partial<Field> {
   const { type, media = "" } = field;
   const { min, max } = scaleOf(field);
@@ -208,10 +269,12 @@ function extras(field: Field): Partial<Field> {
     ...(type === "image" && { media: isImageId(media) ? media : "" }),
     ...(type === "video" && { media: videoPlayer(media) ? media.trim() : "" }),
     ...(type === "github_star" && field.signIn && { signIn: true }),
+    ...(type === "github_star" && moreRepos(field).length > 0 && { repos: moreRepos(field) }),
+    ...(type === "github_star" && linksFor(field).length > 0 && { repoLinks: linksFor(field) }),
   };
 }
 
-/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails and GitHub sign-in on a star check. */
+/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails, and GitHub sign-in and further repositories on a star check. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
   const { doneLink, emails } = current;
   // A banner keeps its height and position until it is swapped for another.
@@ -224,9 +287,13 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
     fields: next.fields.map((field) => {
       const before = current.fields.find((f) => f.id === field.id && f.type === field.type);
       const media = field.media || before?.media;
-      // A star check keeps asking for GitHub sign-in unless the change says to stop.
+      // A star check keeps asking for GitHub sign-in, and for its other repositories, unless the change says to stop.
       const signIn = field.signIn ?? before?.signIn;
-      return media || signIn ? { ...field, ...(media && { media }), ...(signIn && { signIn }) } : field;
+      const repos = field.repos ?? before?.repos;
+      // The links belong to the repositories in their places, so they stay only while those do.
+      const sameRepos = before?.repo === field.repo && (repos ?? []).join() === (before.repos ?? []).join();
+      const repoLinks = field.repoLinks ?? (sameRepos ? before?.repoLinks : undefined);
+      return media || signIn || repos || repoLinks ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }) } : field;
     }),
   };
 }
@@ -299,6 +366,9 @@ export function publishProblems(doc: FormDoc): string[] {
     if (isGrid(field.type) && !(field.options.length && field.rows?.length)) problems.push(`Add rows and columns to "${name}".`);
     if (field.type === "github_star" && !field.repo) problems.push(`Choose the repository to star for "${name}".`);
   }
+  if (doc.fields.filter((f) => f.type === "upload").length > MAX_UPLOADS) {
+    problems.push(`Use at most ${MAX_UPLOADS} picture uploads per form.`);
+  }
   if (doc.fields.filter((f) => f.type === "github_star").length > 1) {
     problems.push("Use only one GitHub star check per form.");
   }
@@ -367,6 +437,9 @@ function checkValue(field: Field, value: AnswerValue): string | null {
       return z.url({ protocol: /^https?$/ }).safeParse(text).success ? null : "Enter a full link starting with https://";
     case "number":
       return Number.isFinite(Number(text)) ? null : "Enter a number.";
+    case "upload":
+      // The answer is the id the server gave the picture. Whether it is this form's is checked when the response is sent.
+      return isImageId(text) ? null : "Add the picture again.";
     case "date":
       return z.iso.date().safeParse(text).success ? null : "Enter a valid date.";
     case "time":
@@ -418,7 +491,9 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
               ? "Answer every row."
               : hasOptions(field.type) || field.type === "scale" || field.type === "rating"
                 ? "Choose an option."
-                : "This is required.";
+                : field.type === "upload"
+                  ? "Add a picture."
+                  : "This is required.";
       }
     } else {
       const problem = checkValue(field, value);

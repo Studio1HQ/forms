@@ -4,7 +4,8 @@ import { getUser } from "@/lib/auth";
 import { displayAnswer } from "@/lib/form";
 import { getReadableForm } from "@/lib/forms";
 import { fail } from "@/lib/http";
-import { answerColumns } from "@/lib/responses";
+import { siteOrigin } from "@/lib/origin";
+import { answerColumns, PICTURE_GONE, pictureOf } from "@/lib/responses";
 
 /** Quotes a cell, and stops spreadsheets from running answers that look like formulas. */
 function cell(value: string) {
@@ -27,12 +28,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     .where(eq(schema.submissions.formId, form.id))
     .orderBy(desc(schema.submissions.createdAt));
   const columns = answerColumns(form.doc, rows);
+  const origin = await siteOrigin();
+  // A picture is the link that people of this form open it with, while it is kept.
+  const text = (row: (typeof rows)[number], id: string) => {
+    const answer = row.answers.find((a) => a.id === id);
+    const picture = pictureOf(answer, row.createdAt);
+    return picture ? (picture.gone ? PICTURE_GONE : `${origin}/api/forms/${form.id}/uploads/${picture.id}`) : displayAnswer(answer?.value);
+  };
   const lines = [
     ["Submitted at", "Came from", ...columns.map((c) => c.label)],
     ...rows.map((row) => [
       row.createdAt.toISOString(),
       row.community ?? "Direct",
-      ...columns.map((c) => displayAnswer(row.answers.find((a) => a.id === c.id)?.value)),
+      ...columns.map((c) => text(row, c.id)),
     ]),
   ].map((line) => line.map(cell).join(","));
 

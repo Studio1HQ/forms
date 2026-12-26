@@ -1,4 +1,5 @@
-import { isQuestion, type FormDoc, type StoredAnswer } from "./form";
+import { isImageId } from "./design";
+import { isQuestion, UPLOAD_DAYS, uploadsEnd, type FormDoc, type StoredAnswer } from "./form";
 
 /** Current questions first, then any since-removed ones that still have answers. */
 export function answerColumns(doc: FormDoc, rows: { answers: StoredAnswer[] }[]) {
@@ -7,6 +8,16 @@ export function answerColumns(doc: FormDoc, rows: { answers: StoredAnswer[] }[])
   for (const row of rows) for (const a of row.answers) if (!columns.has(a.id)) columns.set(a.id, a.label);
   return [...columns].map(([id, label]) => ({ id, label }));
 }
+
+/** The picture sent as this answer, when it is deleted, and whether that has happened by now. Nothing when the answer isn't a picture. */
+export function pictureOf(answer: StoredAnswer | undefined, sentAt: Date, now = new Date()): { id: string; ends: Date; gone: boolean } | null {
+  if (answer?.type !== "upload" || typeof answer.value !== "string" || !isImageId(answer.value)) return null;
+  const ends = uploadsEnd(sentAt);
+  return { id: answer.value, ends, gone: ends <= now };
+}
+
+/** What stands in for a picture once it has been deleted. */
+export const PICTURE_GONE = `Picture deleted after ${UPLOAD_DAYS} days`;
 
 /** Who sent a response, from the answers that say so. Each part is "" when the form didn't ask. */
 export function personOf(answers: StoredAnswer[]): { name: string; email: string } {

@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
-import { validateAnswers } from "@/lib/form";
+import { reposOf, validateAnswers } from "@/lib/form";
 import { findReferral, getFormBySlug } from "@/lib/forms";
-import { checkStar, githubSignInEnabled, provenGithubLogin, starMessage } from "@/lib/github";
+import { checkStars, githubSignInEnabled, overall, provenGithubLogin, starsMessage } from "@/lib/github";
 import { allow, clientIp, fail, readJson } from "@/lib/http";
 import { emailAboutResponse } from "@/lib/response-emails";
+import { keepUploads, missingUploads } from "@/lib/uploads";
 
 const body = z.object({ answers: z.record(z.string(), z.unknown()), website: z.string().optional(), ref: z.string().max(60).optional(), githubProof: z.string().max(300).optional() });
 
@@ -26,7 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   const { errors, stored } = validateAnswers(form.doc, parsed.data.answers);
   const star = stored.find((a) => a.type === "github_star");
   const starField = form.doc.fields.find((f) => f.id === star?.id);
-  const repo = starField?.repo;
+  const repos = starField ? reposOf(starField) : [];
 
   if (star && starField?.signIn && githubSignInEnabled()) {
     const login = await provenGithubLogin(parsed.data.githubProof);
@@ -43,6 +44,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     errors[typedCode.id] = "This code isn't valid. Check it, or leave it empty.";
   }
 
+  // An upload answer names a picture this person added to this question a moment ago.
+  for (const id of await missingUploads(form.id, stored)) errors[id] ??= "Add the picture again.";
+
   if (Object.keys(errors).length) return fail(422, "Check the highlighted questions.", { fields: errors });
 
   const db = await getDb();
@@ -52,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     });
 
   let dedupeKey: string | null = null;
-  if (star?.value && repo) {
+  if (star?.value && repos.length) {
     const username = star.value as string;
     const t = schema.submissions;
     const [existing] = await db
@@ -60,10 +64,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       .from(t)
       .where(and(eq(t.formId, form.id), eq(t.dedupeKey, username.toLowerCase())));
     if (existing) return alreadySubmitted();
-    const result = await checkStar(username, repo);
-    if (result !== "starred") {
-      return fail(result === "unavailable" ? 503 : 422, "Check the highlighted questions.", {
-        fields: { [star.id]: starMessage(result, username, repo) },
+    const results = await checkStars(username, repos);
+    if (overall(results) !== "starred") {
+      return fail(overall(results) === "unavailable" ? 503 : 422, "Check the highlighted questions.", {
+        fields: { [star.id]: starsMessage(results, username, repos) },
       });
     }
     dedupeKey = username.toLowerCase();
@@ -76,6 +80,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     .onConflictDoNothing()
     .returning({ id: schema.submissions.id });
   if (!saved.length) return alreadySubmitted();
+  await keepUploads(form.id, saved[0].id, stored);
   await emailAboutResponse(form, stored);
   return Response.json({ ok: true });
 }

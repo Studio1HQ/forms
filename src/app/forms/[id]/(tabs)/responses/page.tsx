@@ -10,11 +10,11 @@ import { QuestionPicker } from "@/components/question-picker";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { QuestionCard, ResponseSummary } from "@/components/response-summary";
 import { getDb, schema } from "@/db";
-import { displayAnswer, isQuestion } from "@/lib/form";
+import { displayAnswer, isQuestion, type StoredAnswer } from "@/lib/form";
 import { isUuid } from "@/lib/forms";
 import { openForm } from "@/lib/open-form";
 import { answering, countResponses, listResponses, openResponse, PAGE } from "@/lib/response-rows";
-import { answerColumns, personOf } from "@/lib/responses";
+import { answerColumns, personOf, PICTURE_GONE, pictureOf } from "@/lib/responses";
 import { summarize } from "@/lib/summary";
 
 export const metadata: Metadata = { title: "Responses" };
@@ -23,6 +23,7 @@ const VIEWS = { summary: "Summary", question: "Question", individual: "Individua
 type View = keyof typeof VIEWS | "table";
 
 const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const number = new Intl.NumberFormat("en");
 
 /** An arrow to the next or previous thing, or a faded one at the end. */
@@ -36,6 +37,30 @@ function Step({ href, label, back = false }: { href?: string; label: string; bac
     <span className={styles.step} aria-hidden="true">
       {icon}
     </span>
+  );
+}
+
+/** One answer as the people of a form read it. A picture is a link, and in "large" the picture itself, until it is deleted. */
+function Answer({ formId, answer, sentAt, large = false }: { formId: string; answer?: StoredAnswer; sentAt: Date; large?: boolean }) {
+  const picture = pictureOf(answer, sentAt);
+  if (!picture) return <Linked text={displayAnswer(answer?.value)} />;
+  if (picture.gone) return <span className="text-dim">{PICTURE_GONE}</span>;
+  const href = `/api/forms/${formId}/uploads/${picture.id}`;
+  if (!large) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className="text-link">
+        View picture
+      </a>
+    );
+  }
+  return (
+    <>
+      <a href={href} target="_blank" rel="noopener noreferrer" className="block w-fit">
+        {/* eslint-disable-next-line @next/next/no-img-element -- resized before it was uploaded, and only for people who are logged in */}
+        <img src={href} alt={`Picture for ${answer?.label}`} loading="lazy" className="max-h-80 max-w-full rounded border border-hair" />
+      </a>
+      <span className="mt-2 block text-sm text-dim">Kept until {day.format(picture.ends)}. Open it to download it.</span>
+    </>
   );
 }
 
@@ -167,7 +192,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
                         <li key={row.id}>
                           <Link href={href}>{name || email || "No name given"}</Link>
                           <p>
-                            <Linked text={displayAnswer(row.answers.find((a) => a.id === question.id)?.value)} />
+                            <Answer formId={form.id} answer={row.answers.find((a) => a.id === question.id)} sentAt={row.createdAt} />
                           </p>
                         </li>
                       );
@@ -179,10 +204,10 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             </div>
           )
         ) : view === "individual" ? (
-          single && <Individual {...single} total={total} href={(r) => link("individual", { r })} />
+          single && <Individual {...single} formId={form.id} total={total} href={(r) => link("individual", { r })} />
         ) : (
           <>
-            <ResponseTable form={form.doc} rows={rows} href={(r) => link("individual", { r })} />
+            <ResponseTable form={form.doc} formId={form.id} rows={rows} href={(r) => link("individual", { r })} />
             {pager}
           </>
         )}
@@ -192,7 +217,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
   );
 }
 
-function Individual({ row, place, total, newer, older, href }: NonNullable<Awaited<ReturnType<typeof openResponse>>> & { total: number; href: (id: string) => string }) {
+function Individual({ row, place, total, newer, older, href, formId }: NonNullable<Awaited<ReturnType<typeof openResponse>>> & { formId: string; total: number; href: (id: string) => string }) {
   const { name, email } = personOf(row.answers);
   return (
     <div className={styles.root}>
@@ -214,7 +239,7 @@ function Individual({ row, place, total, newer, older, href }: NonNullable<Await
           {row.answers.map((a) => (
             <div key={a.id}>
               <dt>{a.label}</dt>
-              <dd>{displayAnswer(a.value) ? <Linked text={displayAnswer(a.value)} /> : <span className="text-dim">No answer</span>}</dd>
+              <dd>{displayAnswer(a.value) ? <Answer formId={formId} answer={a} sentAt={row.createdAt} large /> : <span className="text-dim">No answer</span>}</dd>
             </div>
           ))}
         </dl>
@@ -223,7 +248,7 @@ function Individual({ row, place, total, newer, older, href }: NonNullable<Await
   );
 }
 
-function ResponseTable({ form, rows, href }: { form: Parameters<typeof answerColumns>[0]; rows: Awaited<ReturnType<typeof listResponses>>; href: (id: string) => string }) {
+function ResponseTable({ form, formId, rows, href }: { form: Parameters<typeof answerColumns>[0]; formId: string; rows: Awaited<ReturnType<typeof listResponses>>; href: (id: string) => string }) {
   const columns = answerColumns(form, rows);
   return (
     <div className="overflow-x-auto rounded-[1.25rem] border border-hair px-5" tabIndex={0} role="region" aria-label="Responses">
@@ -253,7 +278,7 @@ function ResponseTable({ form, rows, href }: { form: Parameters<typeof answerCol
               <td className="max-w-48 py-3 pr-6 break-words">{row.community ?? "Direct"}</td>
               {columns.map((c) => (
                 <td key={c.id} className="max-w-xs py-3 pr-6 break-words whitespace-pre-line">
-                  <Linked text={displayAnswer(row.answers.find((a) => a.id === c.id)?.value)} />
+                  <Answer formId={formId} answer={row.answers.find((a) => a.id === c.id)} sentAt={row.createdAt} />
                 </td>
               ))}
             </tr>

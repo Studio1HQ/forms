@@ -24,7 +24,8 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Templates:** more than 130, suggested as you describe the form.
 - **AI editing:** ask for a change in plain words.
 - **Sections and conditions:** multi-step forms that show only the relevant questions.
-- **GitHub star checks:** confirm that a respondent has starred your repository.
+- **Picture uploads:** a question can take one picture, such as a screenshot. Pictures are shrunk in the browser, shown only to the people of the form, and deleted 40 days after the response.
+- **GitHub star checks:** confirm that a respondent has starred your repository, or up to five of them. The "Star on GitHub" buttons can open your own short links, to count clicks.
 - **Referral codes:** see which community or partner each registration came from.
 - **Responses:** charts, individual answers, a table and CSV export.
 - **Design and embedding:** themes, banners, and forms inside your own website.
@@ -83,6 +84,7 @@ Settings go in `.env.local`, which must never be committed. [`.env.example`](.en
 | `GITHUB_TOKEN` | Raises GitHub's limit from 60 to 5,000 star checks an hour. |
 | `TEAM_CODE` | Lets team members sign up with a password. |
 | `OPEN_SIGNUP` | Set to `true` to let anyone sign up. |
+| `UPLOADS_MAX_MB` | The most space, in MB, that pictures people upload with their answers may take together. 200 when not set. |
 | `RESEND_API_KEY` | Sends the emails, through [Resend](https://resend.com). Without it none are sent; `npm run dev` prints them in the terminal. |
 | `EMAIL_FROM` | The sender, if not `One Forms <forms@studio1hq.com>`. Its domain must be verified in Resend. |
 | `PAY_…_INR`, `PAY_…_USD` | Payment links for the Plans page. |
@@ -120,11 +122,13 @@ scripts/          Cloudflare build script
 - Edits save automatically, including on a live form.
 - A section starts a new step. If its condition isn't met, all its questions stay hidden.
 - **Design** sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres.
+- A **Picture upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after a day. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 1,000 pictures a day, and all pictures together at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database.
 
 ### GitHub star checks
 
 The server checks the respondent's public stars on submit and accepts one response per GitHub account.
 
+- One question can ask for up to five repositories (`reposOf` in `src/lib/form.ts`). The username is typed once, and its list of stars is read once for all of them.
 - People type a username or paste a link to their profile, and its public stars are checked, so any public repository works, including one you don't own. They could enter someone else's username. A question with "Ask people to sign in to GitHub" turned on makes them prove the account is theirs; the switch appears when `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `APP_SECRET` are set.
 - Set `GITHUB_TOKEN`, or star checks fail in production. Without it GitHub allows 60 requests an hour for each address, and Cloudflare shares its addresses between sites, so the allowance is usually used up. A form with a star check then can't be published, and people see "GitHub isn't answering". `/api/health` shows whether the token is set.
 - The form checks by itself: when typing pauses, at once for a pasted link, and again when someone told "not starred" comes back to the tab. The Check button is only a fallback.

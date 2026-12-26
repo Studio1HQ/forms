@@ -234,6 +234,26 @@ export const submissions = pgTable(
 );
 
 /**
+ * Pictures people upload with their answers, as base64 JPEGs. Each belongs to one "upload" question of one form, and to a
+ * response once it is sent. They are deleted after "expiresAt": lib/uploads.ts sets it and clears them out.
+ */
+export const uploads = pgTable(
+  "uploads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    fieldId: text("field_id").notNull(),
+    /** Empty until the response is sent. A picture that never gets one is deleted after a day. */
+    submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
+    jpeg: text("jpeg").notNull(),
+    bytes: integer("bytes").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("uploads_form_idx").on(t.formId), index("uploads_expires_idx").on(t.expiresAt)],
+);
+
+/**
  * One row each time someone opens a live form. It holds no IP address and nothing that
  * follows a person from one visit to the next. lib/views.ts writes and counts these.
  */

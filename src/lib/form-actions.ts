@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { and, count, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { cleanCode, isReferralCode, normalizeDoc, publishProblems, type FormDoc } from "./form";
+import { cleanCode, isReferralCode, normalizeDoc, publishProblems, reposOf, type FormDoc } from "./form";
 import { findRepo } from "./github";
 
 type Form = typeof schema.forms.$inferSelect;
@@ -17,7 +17,7 @@ export async function createForm(ownerId: string, doc: FormDoc, suggestions: str
   return form;
 }
 
-/** Star checks compare names, so store the repository under its current one. */
+/** Star checks compare names, so store every repository under its current one. */
 async function resolveRepos(doc: FormDoc): Promise<{ doc: FormDoc; problem?: string }> {
   const fields = [];
   for (const field of doc.fields) {
@@ -25,17 +25,19 @@ async function resolveRepos(doc: FormDoc): Promise<{ doc: FormDoc; problem?: str
       fields.push(field);
       continue;
     }
-    const found = await findRepo(field.repo);
-    if (found.status !== "ok") {
-      return {
-        doc,
-        problem:
-          found.status === "missing"
-            ? `${field.repo} isn't a public GitHub repository.`
-            : `GitHub isn't answering, so ${field.repo} couldn't be checked. Try again in a few minutes.`,
-      };
+    const names = [];
+    for (const repo of reposOf(field)) {
+      const found = await findRepo(repo);
+      if (found.status !== "ok") {
+        return {
+          doc,
+          problem: found.status === "missing" ? `${repo} isn't a public GitHub repository.` : `GitHub isn't answering, so ${repo} couldn't be checked. Try again in a few minutes.`,
+        };
+      }
+      names.push(found.name);
     }
-    fields.push({ ...field, repo: found.name });
+    const [repo, ...repos] = names;
+    fields.push({ ...field, repo, ...(repos.length && { repos }) });
   }
   return { doc: { ...doc, fields } };
 }
@@ -58,7 +60,7 @@ export async function saveForm(
 ): Promise<{ doc: FormDoc; status: Status; version: number } | { problem: string; conflict?: boolean }> {
   let doc = change.doc ? normalizeDoc(change.doc) : form.doc;
   const status = change.status ?? form.status;
-  const repos = (d: FormDoc) => d.fields.map((f) => f.repo).join();
+  const repos = (d: FormDoc) => d.fields.map((f) => reposOf(f).join(" ")).join();
 
   if (status === "live") {
     const problems = publishProblems(doc);

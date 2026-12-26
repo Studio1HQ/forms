@@ -35,6 +35,7 @@ const KNOWN: Known[] = [
   k("GitHub star check", /\bgithub stars?\b|\bstarr?(?:ed|ing)?\b[^,.]*\b(?:repo|repository|github)\b/, "github_star", { type: "github_star", label: "GitHub username", help: "Type your username or paste a link to your profile." }),
   k("GitHub profile", /\bgithub\b(?! stars?\b)(?! repo)/, "github_star github_profile code_repository", { type: "url", label: "GitHub profile", ...optional }, true),
   k("portfolio", /\b(?:portfolio|work samples?)\b/, "portfolio profile link_to_recent_work", { type: "url", label: "Portfolio", ...optional }),
+  k("screenshot", /\b(?:screenshots?|photos?|pictures? uploads?|upload (?:a |an )?(?:picture|image|photo))\b/, "screenshot photo upload", { type: "upload", label: "Screenshot" }),
   k("resume", /\b(?:resum[eé]s?|cvs?)\b/, "resume resume_or_profile_link", { type: "url", label: "Link to your resume" }),
   k("cover letter", /\bcover letters?\b/, "cover_letter", { type: "long_text", label: "Cover letter" }),
   k("experience", /\bexperience\b/, "experience level years years_of_experience", { type: "select", label: "Experience level", options: ["None yet", "Less than 1 year", "1 to 3 years", "4 to 7 years", "8 years or more"] }),

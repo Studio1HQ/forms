@@ -134,7 +134,8 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
           highest: Math.max(...numbers.map((v) => v.value)),
         };
       }
-      return { ...base, kind: "latest", answers: latest.filter((l) => l.id === field.id).map((l) => l.value) };
+      // A picture's answer is its id, which says nothing here. The Question view links to each picture.
+      return { ...base, kind: "latest", answers: field.type === "upload" ? [] : latest.filter((l) => l.id === field.id).map((l) => l.value) };
     }),
   };
 }

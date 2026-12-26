@@ -65,7 +65,8 @@ export default function Docs() {
                   <tr><th scope="row">Email, phone, link, number, date</th><td>Checked for the right format before a response is accepted.</td></tr>
                   <tr><th scope="row">Dropdown, single choice, multiple choice</th><td>Only the options you list.</td></tr>
                   <tr><th scope="row">Agreement</th><td>A tick box, for example for your rules or privacy notice.</td></tr>
-                  <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository.</td></tr>
+                  <tr><th scope="row">Picture upload</th><td>One picture, such as a screenshot or a photo. It is deleted 40 days after the response is sent.</td></tr>
+                  <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository, or up to five repositories.</td></tr>
                   <tr><th scope="row">Referral code</th><td>A code you created for a community or partner.</td></tr>
                 </tbody>
               </table>
@@ -84,7 +85,7 @@ export default function Docs() {
           {
             id: "stars",
             title: "GitHub star checks",
-            body: <p>Add the question and enter the repository as owner/name. People type their GitHub username or paste a link to their profile, and One Forms looks up that account&apos;s public stars, so it works for any public repository, including one you don&apos;t own. The check runs by itself as they finish typing. Someone who hasn&apos;t starred yet gets a button that opens the repository, and is checked again when they come back. Put the question after a section to give it a page of its own. It accepts one response per GitHub account. Turn on &quot;Ask people to sign in to GitHub&quot; on the question when you need proof that the account is theirs. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
+            body: <p>Add the question and enter the repository as owner/name. People type their GitHub username or paste a link to their profile, and One Forms looks up that account&apos;s public stars, so it works for any public repository, including one you don&apos;t own. The check runs by itself as they finish typing. Someone who hasn&apos;t starred yet gets a button that opens the repository, and is checked again when they come back. Use &quot;Add another repository&quot; to ask for up to five: people enter their username once and see a tick or a button for each. Put the question after a section to give it a page of its own. It accepts one response per GitHub account. Turn on &quot;Ask people to sign in to GitHub&quot; on the question when you need proof that the account is theirs. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
           },
           {
             id: "referrals",

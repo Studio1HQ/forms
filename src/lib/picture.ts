@@ -22,11 +22,33 @@ async function toJpeg(file: File): Promise<{ blob: Blob; percent: number } | nul
   return null;
 }
 
+const NOT_A_PICTURE = "This file can't be used. Choose a JPG, PNG or WebP picture.";
+const NOT_SENT = "The picture didn't upload. Check your connection and try again.";
+
+/**
+ * Uploads the picture someone answers an upload question with. Returns its id and the picture as shown to them,
+ * or what went wrong.
+ */
+export async function uploadAnswer(slug: string, fieldId: string, file: File): Promise<{ id: string; shown: string; error?: undefined } | { error: string }> {
+  const picture = await toJpeg(file);
+  if (!picture) return { error: NOT_A_PICTURE };
+  const res = await fetch(`/api/f/${slug}/upload?field=${encodeURIComponent(fieldId)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: picture.blob }).catch(() => null);
+  const data = await res?.json().catch(() => null);
+  if (!res?.ok) return { error: data?.error ?? NOT_SENT };
+  // The page may only show pictures from this site or held in the page itself.
+  const shown = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.readAsDataURL(picture.blob);
+  });
+  return { id: data.id, shown };
+}
+
 /** Uploads a picture for a form. Returns its id and its height as a percentage of its width, or what went wrong. */
 export async function uploadPicture(formId: string, file: File): Promise<{ id: string; percent: number; error?: undefined } | { error: string }> {
   const picture = await toJpeg(file);
-  if (!picture) return { error: "This file can't be used. Choose a JPG, PNG or WebP picture." };
+  if (!picture) return { error: NOT_A_PICTURE };
   const res = await fetch(`/api/forms/${formId}/banner`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: picture.blob }).catch(() => null);
   const data = await res?.json().catch(() => null);
-  return res?.ok ? { id: data.id, percent: picture.percent } : { error: data?.error ?? "The picture didn't upload. Check your connection and try again." };
+  return res?.ok ? { id: data.id, percent: picture.percent } : { error: data?.error ?? NOT_SENT };
 }

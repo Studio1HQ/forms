@@ -12,6 +12,7 @@ import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
 import { GithubStar, type GithubAccess } from "./github-star";
 import { Linked } from "./linked";
+import { PictureAnswer } from "./picture-answer";
 import { ReferralCode } from "./referral-code";
 
 type Props = {
@@ -87,6 +88,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   // A star question that asks for GitHub sign-in is answered by the account that signed in.
   const star = doc.fields.find((f) => f.type === "github_star");
   const starSignIn = Boolean(star?.signIn && github.signIn);
+  // What the star check last said is missing, "" when nothing is.
+  const starsMissing = useRef("");
   const filled = star && starSignIn && github.login ? { ...answers, [star.id]: github.login } : answers;
   const missing = validateAnswers(doc, filled).errors;
   const ready = !step.fields.some((f) => missing[f.id]);
@@ -101,12 +104,23 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     });
   }
 
-  function setAnswer(id: string, value: AnswerValue) {
-    const next = { ...answers, [id]: value };
-    setAnswers(next);
+  function clearError(id: string) {
     const left = Object.fromEntries(Object.entries(errors).filter(([key]) => key !== id));
     if (id in errors && !Object.keys(left).length) setMessage("");
     setErrors(left);
+  }
+
+  /** When the stars that were missing are there, what was said about them under the question goes away. */
+  function starsMissingNow(text: string) {
+    const before = starsMissing.current;
+    starsMissing.current = text;
+    if (star && before && !text) clearError(star.id);
+  }
+
+  function setAnswer(id: string, value: AnswerValue) {
+    const next = { ...answers, [id]: value };
+    setAnswers(next);
+    clearError(id);
     try {
       if (draftKey) sessionStorage.setItem(draftKey, JSON.stringify(next));
     } catch {}
@@ -120,7 +134,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
       setStepIndex(Math.max(0, steps.findIndex((s) => s.fields.some((f) => f.id === first.id))));
       requestAnimationFrame(() => {
         const block = formRef.current?.querySelector<HTMLElement>(`[data-field="${first.id}"]`);
-        block?.querySelector<HTMLElement>("input, select, textarea, a.pill")?.focus();
+        block?.querySelector<HTMLElement>("input:not([type=file]), select, textarea, a.pill, button.pill")?.focus();
       });
     }
   }
@@ -131,6 +145,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     const { errors: found } = validateAnswers(doc, filled);
     if (star && found[star.id] && starSignIn) found[star.id] = "Continue with GitHub to confirm your account.";
     const here = last ? found : Object.fromEntries(Object.entries(found).filter(([id]) => step.fields.some((f) => f.id === id)));
+    // The stars are checked for certain when the form is sent. On an earlier page, what the last check said is enough to wait here.
+    if (!last && star && starsMissing.current && filled[star.id] && !here[star.id] && step.fields.some((f) => f.id === star.id)) here[star.id] = starsMissing.current;
     if (Object.keys(here).length) return showErrors(here, "Check the highlighted questions.");
     if (!last) return goTo(current + 1);
     if (!slug) {
@@ -207,6 +223,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
               slug={slug}
               embed={embed}
               github={github}
+              onStarsMissing={starsMissingNow}
               referral={referral}
             />
           ))}
@@ -274,9 +291,10 @@ type BlockProps = {
   embed: boolean;
   github: GithubAccess;
   referral: string;
+  onStarsMissing: (text: string) => void;
 };
 
-function FieldBlock({ field, value, error, onChange, slug, embed, github, referral }: BlockProps) {
+function FieldBlock({ field, value, error, onChange, slug, embed, github, referral, onStarsMissing }: BlockProps) {
   const id = `f-${field.id}`;
   const text = typeof value === "string" ? value : "";
   const describedBy = [field.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
@@ -435,9 +453,11 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
 
   let control: ReactNode;
   if (field.type === "github_star") {
-    control = <GithubStar field={field} value={text} onChange={onChange} slug={slug} github={github} referral={referral} embed={embed} inputProps={shared} />;
+    control = <GithubStar field={field} value={text} onChange={onChange} slug={slug} github={github} referral={referral} embed={embed} onMissing={onStarsMissing} inputProps={shared} />;
   } else if (field.type === "referral_code") {
     control = <ReferralCode value={text} onChange={onChange} slug={slug} inputProps={shared} />;
+  } else if (field.type === "upload") {
+    control = <PictureAnswer fieldId={field.id} name={label} value={text} onChange={onChange} slug={slug} inputProps={shared} />;
   } else if (field.type === "long_text") {
     control = <textarea {...shared} rows={5} className="control" value={text} onChange={(e) => onChange(e.target.value)} />;
   } else if (field.type === "select") {

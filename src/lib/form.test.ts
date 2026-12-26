@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
-import { formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, reposOf, starTargets, UPLOAD_DAYS, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
-import { personOf } from "./responses";
+import { personOf, pictureOf } from "./responses";
 import { addMonths, currentPlan, planDates, settled } from "./plans";
 import { can, grantable, ROLES } from "./roles";
 import { askedIn, fillIn } from "./questions";
@@ -348,4 +348,69 @@ test("a paid plan ends, and its credits are made new each month", () => {
   // Free accounts, and paid ones from before plans had an end, are left alone.
   assert.equal(settled({ plan: "free", planUntil: null, creditsResetAt: null }), null);
   assert.equal(settled({ plan: "scale", planUntil: null, creditsResetAt: null }), null);
+});
+
+test("a star check can ask for several repositories", () => {
+  const star = { ...newField("github_star", "star"), label: "GitHub username", repo: "https://github.com/acme/one" };
+  const doc = (fields: Parameters<typeof normalizeDoc>[0]["fields"]) => normalizeDoc({ title: "", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields });
+  // Links become owner/name. A repository named twice, in any case, and anything that isn't one are dropped.
+  const [saved] = doc([{ ...star, repos: ["acme/two", "github.com/Acme/ONE", "", "not a repository", "https://github.com/acme/two.git", "other/three"] }]).fields;
+  assert.deepEqual(reposOf(saved), ["acme/one", "acme/two", "other/three"]);
+  // At most five in all. One repository is stored the way it always was.
+  assert.equal(reposOf(doc([{ ...star, repos: ["a/1", "a/2", "a/3", "a/4", "a/5", "a/6"] }]).fields[0]).length, 5);
+  assert.equal("repos" in doc([star]).fields[0], false);
+  assert.equal("repos" in doc([{ ...newField("short_text", "name"), label: "Name", repos: ["acme/two"] }]).fields[0], false);
+  // An AI edit doesn't know about the other repositories, and keeps them.
+  const edited = keepExtras(doc([{ ...star, label: "Your GitHub" }]), doc([{ ...star, repos: ["acme/two"] }]));
+  assert.deepEqual(reposOf(normalizeDoc(edited).fields[0]), ["acme/one", "acme/two"]);
+});
+
+test("an upload question's answer is a picture's id, and the picture has an end", () => {
+  const doc = normalizeDoc({ title: "", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [{ ...newField("upload", "shot"), label: "Screenshot", required: true, half: true }] });
+  // Never beside another question.
+  assert.equal(doc.fields[0].half, false);
+  const id = "3f2b8c1e-5a4d-4e6f-9a7b-0c1d2e3f4a5b";
+  assert.equal(validateAnswers(doc, {}).errors.shot, "Add a picture.");
+  assert.equal(validateAnswers(doc, { shot: "C:\\photo.jpg" }).errors.shot, "Add the picture again.");
+  const { errors, stored } = validateAnswers(doc, { shot: ` ${id} ` });
+  assert.deepEqual([errors, stored], [{}, [{ id: "shot", label: "Screenshot", type: "upload", value: id }]]);
+
+  const sent = new Date("2027-01-01T00:00:00Z");
+  const days = (n: number) => new Date(sent.getTime() + n * 86_400_000);
+  assert.deepEqual(pictureOf(stored[0], sent, days(UPLOAD_DAYS - 1)), { id, ends: days(UPLOAD_DAYS), gone: false });
+  assert.deepEqual(pictureOf(stored[0], sent, days(UPLOAD_DAYS)), { id, ends: days(UPLOAD_DAYS), gone: true });
+  // Only an upload's answer is a picture, whatever it looks like.
+  assert.equal(pictureOf({ ...stored[0], type: "short_text" }, sent), null);
+  assert.equal(pictureOf(undefined, sent), null);
+
+  const many = Array.from({ length: 6 }, (_, i) => ({ ...newField("upload", `p${i}`), label: `Picture ${i + 1}` }));
+  assert.ok(publishProblems({ ...doc, title: "Photos", fields: many }).includes("Use at most 5 picture uploads per form."));
+});
+
+test("a star check's buttons can open the owner's own links", () => {
+  assert.equal(cleanLink(" studio1.s.gy/busbar "), "https://studio1.s.gy/busbar");
+  assert.equal(cleanLink("https://example.com/a?utm_source=x"), "https://example.com/a?utm_source=x");
+  for (const bad of ["", "http://example.com/a", "javascript:alert(1)", "not a link", "https://user@example.com/"]) assert.equal(cleanLink(bad), "");
+
+  const star = { ...newField("github_star", "star"), label: "GitHub username", repo: "acme/one" };
+  const doc = (fields: Parameters<typeof normalizeDoc>[0]["fields"]) => normalizeDoc({ title: "", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields });
+  // Without links, every button opens the repository on GitHub, and nothing more is stored.
+  assert.equal("repoLinks" in doc([{ ...star, repos: ["acme/two"], repoLinks: ["", "javascript:alert(1)"] }]).fields[0], false);
+  assert.deepEqual(starTargets(doc([{ ...star, repos: ["acme/two"] }]).fields[0]), [
+    { repo: "acme/one", href: "https://github.com/acme/one" },
+    { repo: "acme/two", href: "https://github.com/acme/two" },
+  ]);
+  // A link stays with its repository when a repeated or empty one before it is dropped.
+  const [saved] = doc([{ ...star, repos: ["ACME/one", "", "acme/two", "acme/three"], repoLinks: ["s.gy/one", "s.gy/again", "s.gy/empty", "", "https://s.gy/three"] }]).fields;
+  assert.deepEqual(starTargets(saved), [
+    { repo: "acme/one", href: "https://s.gy/one" },
+    { repo: "acme/two", href: "https://github.com/acme/two" },
+    { repo: "acme/three", href: "https://s.gy/three" },
+  ]);
+  // In the editor a box can be empty for a moment. The links below it keep their places.
+  assert.deepEqual(starTargets({ repo: "acme/one", repos: ["", "acme/two"], repoLinks: ["", "", "s.gy/two"] }).map((t) => t.href), ["https://github.com/acme/one", "https://s.gy/two"]);
+  // An AI edit keeps the links while the repositories stay, and drops them when the first one changes.
+  const before = doc([{ ...star, repos: ["acme/two"], repoLinks: ["s.gy/one", "s.gy/two"] }]);
+  assert.deepEqual(keepExtras(doc([{ ...star, label: "Your GitHub" }]), before).fields[0].repoLinks, ["https://s.gy/one", "https://s.gy/two"]);
+  assert.equal(keepExtras(doc([{ ...star, repo: "other/repo" }]), before).fields[0].repoLinks, undefined);
 });

@@ -51,50 +51,75 @@ export async function findRepo(repo: string): Promise<{ status: "ok"; name: stri
 }
 
 /**
- * Reads the user's public stars, newest first. Someone who has just starred the
- * repository is found by the first request, so a check that follows "not starred" reads only that one.
+ * Reads the user's public stars, newest first, and says for each repository whether it is among them.
+ * Someone who has just starred a repository is found by the first request, so a check that follows
+ * "not starred" reads only that one.
  */
-export async function checkStar(username: string, repo: string, newestOnly = false): Promise<StarResult> {
-  const wanted = repo.toLowerCase();
-  const key = `${username.toLowerCase()} ${wanted}`;
-  if ((confirmed.get(key) ?? 0) > Date.now()) return "starred";
+export async function checkStars(username: string, repos: string[], newestOnly = false): Promise<StarResult[]> {
+  const key = (repo: string) => `${username.toLowerCase()} ${repo.toLowerCase()}`;
+  const results = new Map<string, StarResult>();
+  const wanted = new Set<string>();
+  for (const repo of repos) {
+    if ((confirmed.get(key(repo)) ?? 0) > Date.now()) results.set(repo.toLowerCase(), "starred");
+    else wanted.add(repo.toLowerCase());
+  }
+  /** Everything still looked for gets this answer. */
+  const rest = (result: StarResult) => repos.map((repo) => results.get(repo.toLowerCase()) ?? result);
   try {
     for (const { size, page } of newestOnly ? REQUESTS.slice(0, 1) : REQUESTS) {
+      if (!wanted.size) break;
       const res = await github(
         `/users/${encodeURIComponent(username)}/starred?sort=created&direction=desc&per_page=${size}&page=${page}`,
       );
-      if (res.status === 404) return "no_user";
+      if (res.status === 404) return repos.map(() => "no_user");
       if (!res.ok) {
         refused(res);
-        return "unavailable";
+        return rest("unavailable");
       }
       const stars = (await res.json()) as { full_name: string }[];
-      if (stars.some((r) => r.full_name.toLowerCase() === wanted)) {
+      for (const { full_name } of stars) {
+        const name = full_name.toLowerCase();
+        if (!wanted.delete(name)) continue;
+        results.set(name, "starred");
         if (confirmed.size > 5000) confirmed.clear();
-        confirmed.set(key, Date.now() + CONFIRMED_MS);
-        return "starred";
+        confirmed.set(key(name), Date.now() + CONFIRMED_MS);
       }
-      if (stars.length < size) return "not_starred";
+      if (stars.length < size) break;
     }
-    return "not_starred";
+    return rest("not_starred");
   } catch (error) {
     console.error("GitHub star check failed:", error);
-    return "unavailable";
+    return rest("unavailable");
   }
 }
 
-export function starMessage(result: StarResult, username: string, repo: string): string {
-  switch (result) {
+export const checkStar = async (username: string, repo: string, newestOnly = false) => (await checkStars(username, [repo], newestOnly))[0];
+
+/** One answer for a whole star check: what is wrong first, and "starred" only if every repository is. */
+export function overall(results: StarResult[]): StarResult {
+  return (["no_user", "not_starred", "unavailable"] as const).find((result) => results.includes(result)) ?? "starred";
+}
+
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+
+/** What to tell the person. "results" and "repos" are in the same order. */
+export function starsMessage(results: StarResult[], username: string, repos: string[]): string {
+  const missing = repos.filter((_, i) => results[i] === "not_starred");
+  switch (overall(results)) {
     case "starred":
-      return `${username} has already starred ${repo}.`;
+      return `${username} has already starred ${repos.length === 1 ? repos[0] : repos.length === 2 ? "both repositories" : `all ${repos.length} repositories`}.`;
     case "not_starred":
-      return `${username} hasn't starred ${repo} yet. Star it on GitHub, then come back: it is checked again for you.`;
+      return missing.length === 1
+        ? `${username} hasn't starred ${missing[0]} yet. Star it on GitHub, then come back: it is checked again for you.`
+        : `${username} hasn't starred ${listed(missing)} yet. Star them on GitHub, then come back: they are checked again for you.`;
     case "no_user":
       return `There is no GitHub user called ${username}.`;
     case "unavailable":
       return "GitHub isn't answering right now. Wait a minute, then try again.";
   }
 }
+
+export const starMessage = (result: StarResult, username: string, repo: string) => starsMessage([result], username, [repo]);
 
 /* ---- Proving who the respondent is, when a GitHub OAuth app is configured ---- */
 

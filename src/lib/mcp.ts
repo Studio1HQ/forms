@@ -14,7 +14,7 @@ const field = z.object({
   type: z
     .enum(FIELD_TYPES)
     .describe(
-      "section starts a new step and is not a question. github_star checks that the person starred a repository. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
+      "section starts a new step and is not a question. github_star checks that the person starred a repository. upload takes one picture, such as a screenshot, which is deleted 40 days after the response. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
     ),
   label: z.string().max(300).describe("The question, or the section title."),
   help: z.string().max(500).default("").describe("Hint under the question, only if the label isn't enough."),
@@ -28,6 +28,8 @@ const field = z.object({
   maxLabel: z.string().max(60).optional().describe("scale only: what the highest number means."),
   media: z.string().max(500).optional().describe("video: a YouTube or Vimeo link. image: people upload pictures in the editor, so leave this out."),
   repo: z.string().max(200).default("").describe('github_star only: the repository to star, as "owner/name".'),
+  repos: z.array(z.string().max(200)).max(4).optional().describe('github_star only: up to four more repositories to star, each as "owner/name". One username is checked against all of them.'),
+  repoLinks: z.array(z.string().max(300)).max(5).optional().describe('github_star only: the link each "Star on GitHub" button opens instead of the repository\'s page, such as a short link that counts clicks. In the order of repo and then repos, with "" for none. Leave out unless the person gives such links.'),
   signIn: z.boolean().optional().describe("github_star only: people sign in to GitHub to prove the account is theirs. Leave out and they type a username, whose public stars are checked."),
   showIfField: z.string().max(60).default("").describe("Show only if this earlier select, radio, checkboxes or consent field…"),
   showIfValue: z.string().max(200).default("").describe("…has exactly this answer."),
