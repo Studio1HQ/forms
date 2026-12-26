@@ -4,6 +4,7 @@ import { ArrowUpRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Star }
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { parseGithubUser, reposOf, starTargets, starVia, type Field } from "@/lib/form";
+import { plainText } from "@/lib/links";
 import styles from "./form.module.css";
 
 /** "proof" is set after signing in from inside another site, where our cookie is blocked. */
@@ -106,7 +107,9 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
   }, [waiting, username]);
 
   // The form uses this to keep people on this page until the stars are there.
-  const missing = current && (current.result === "not_starred" || current.result === "no_user") ? current.text : "";
+  const left = repos.filter((name) => !current?.starred.includes(name));
+  const leftNames = left.length === 1 ? left[0] : left.length === 2 ? "both" : `all ${left.length}`;
+  const missing = current?.result === "not_starred" ? `Star ${leftNames} to continue.` : current?.result === "no_user" ? current.text : "";
   const tellMissing = useEffectEvent((text: string) => onMissing?.(text));
   useEffect(() => tellMissing(missing), [missing]);
 
@@ -114,6 +117,9 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
   // The form's owner can send people through a link of their own, to count who went to star. Only the button
   // does, and it says where it goes: a button that names GitHub must not lead somewhere else unseen.
   const targets = starTargets(field);
+  // With pictures, each repository is a card: its picture, then whether it is starred. What is said about them all comes after.
+  const pictured = targets.some((target) => target.picture);
+  const listed = several || pictured;
   const hrefOf = (name: string) => targets.find((target) => target.repo === name)?.href ?? `https://github.com/${name}`;
   const viaOf = (name: string) => starVia(hrefOf(name), name);
   const linkTo = (name: string) => (
@@ -140,8 +146,29 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
   // While it checks again, the message stays, so the button under it doesn't move.
   const rechecking = busy && Boolean(current);
   const offerCheck = (canCheck || rechecking) && current?.result !== "starred";
-  // One repository has its button under the message: once it is known not to be starred, or from the start with a link of the owner's.
-  const offerStar = !several && Boolean(repo) && (!busy || rechecking) && (current ? current.result === "not_starred" : Boolean(viaOf(repo)));
+  // One repository without a picture has its button under the message: once it is known not to be starred, or from the start with a link of the owner's.
+  const offerStar = !listed && Boolean(repo) && (!busy || rechecking) && (current ? current.result === "not_starred" : Boolean(viaOf(repo)));
+  const said = pictured && current?.result === "not_starred" ? `Star ${leftNames} on GitHub, then press Recheck.` : current?.text;
+  const list = listed && (
+    <ul className={styles.repos}>
+      {targets.map(({ repo: name, picture }) => {
+        const starred = read && current.starred.includes(name);
+        const canStar = pictured || ((read || viaOf(name)) && (!busy || rechecking));
+        return (
+          <li key={name} data-starred={starred || undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
+            {picture && <img src={`/api/banners/${picture}`} alt="" />}
+            {starred ? <CircleCheck size={16} aria-hidden="true" /> : <Star size={16} aria-hidden="true" />}
+            <span>
+              {nameOf(name)}
+              {pictured && read ? <span className={styles.state}>{starred ? "Starred" : "Not starred yet"}</span> : starred && <span className="sr-only"> is starred</span>}
+            </span>
+            {canStar && !starred && starButton(name)}
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <div className="space-y-3">
@@ -168,7 +195,7 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
         )
       ) : given ? (
         <p id={inputProps.id} aria-describedby={inputProps["aria-describedby"]} className="text-sm">
-          Your GitHub account is <strong className="font-medium">{given.username}</strong>, from your answer to “{given.from.label || "GitHub profile"}”. To use another account, change that answer.
+          Your GitHub account is <strong className="font-medium">{given.username}</strong>, from your answer to “{plainText(given.from.label) || "GitHub profile"}”. To use another account, change that answer.
         </p>
       ) : (
         // A label, so a click on "github.com/" lands in the box.
@@ -200,7 +227,8 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
           />
         </label>
       )}
-      <div className={styles.task} data-result={busy ? undefined : current?.result}>
+      <div className={styles.task} data-result={busy ? undefined : current?.result} data-pictured={pictured || undefined}>
+        {pictured && list}
         {busy ? (
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
         ) : current?.result === "starred" ? (
@@ -216,7 +244,7 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
           ) : busy && !rechecking ? (
             `Checking ${username}’s stars…`
           ) : current ? (
-            current.text
+            said
           ) : !slug && username ? (
             "Checks run on the published form."
           ) : (
@@ -226,23 +254,7 @@ export function GithubStar({ field, value, onChange, slug, github, given, referr
             </>
           )}
         </p>
-        {several && (
-          <ul className={styles.repos}>
-            {repos.map((name) => {
-              const starred = read && current.starred.includes(name);
-              return (
-                <li key={name} data-starred={starred || undefined}>
-                  {starred ? <CircleCheck size={16} aria-hidden="true" /> : <Star size={16} aria-hidden="true" />}
-                  <span>
-                    {nameOf(name)}
-                    {starred && <span className="sr-only"> is starred</span>}
-                  </span>
-                  {(read || viaOf(name)) && !starred && (!busy || rechecking) && starButton(name)}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        {!pictured && list}
         {(offerStar || offerCheck) && (
           <div className={styles.taskActions}>
             {offerStar && starButton(repo)}

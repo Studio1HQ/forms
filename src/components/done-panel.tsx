@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { webUrl, type FormDoc } from "@/lib/form";
+import type { FormDoc } from "@/lib/form";
+import { webUrl } from "@/lib/links";
 import { DONE_LINK_PLAN } from "@/lib/plans";
 
 type Props = { link: FormDoc["doneLink"]; included: boolean; onChange: (link: FormDoc["doneLink"]) => void };

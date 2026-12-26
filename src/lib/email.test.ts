@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { ARTS, type Design } from "./design";
-import { confirmation, newResponse, orgInvite, requestUpdated, viewerAdded } from "./email-templates";
+import { confirmation, confirmationFor, newResponse, orgInvite, requestUpdated, viewerAdded } from "./email-templates";
 import { emailsOf, keepExtras, normalizeDoc } from "./form";
 import { deliver, type Payload } from "./resend";
 import { TEMPLATES } from "./templates";
@@ -55,6 +55,12 @@ test("a confirmation names One Forms only when the plan does", () => {
   assert.doesNotMatch(own.text + own.html, /One Forms|-logo/);
 });
 
+test("a confirmation shows the links and styles of its message, and nothing else of it as markup", () => {
+  const { html, text } = confirmation({ form: "F", title: "T", message: "**See you!** <b>x</b>\nFollow us on [Insta<gram>](https://a.com/?x=1&y=\"2) or https://b.com", branded: true });
+  assert.match(html, /<strong[^>]*>See you!<\/strong> &#60;b&#62;x&#60;\/b&#62;<br>Follow us on <a href="https:\/\/a\.com\/\?x=1&#38;y=%222"[^>]*>Insta&#60;gram&#62;<\/a> or <a href="https:\/\/b\.com\/"/);
+  assert.match(text, /See you! <b>x<\/b>\nFollow us on Insta<gram> \(https:\/\/a\.com\/\?x=1&y=%222\) or https:\/\/b\.com/);
+});
+
 test("a confirmation looks like its form, and other emails like One Forms", () => {
   const like = (design?: Design) => confirmation({ form: "Hack Day", title: "You're in", message: "", design, branded: true }).html;
   assert.match(like({ theme: "light", banner: "tide" }), /email\/tide\.jpg/);
@@ -79,4 +85,25 @@ test("forms send confirmations until told otherwise, and AI edits keep the choic
   const saved = normalizeDoc({ ...doc, emails });
   assert.deepEqual(emailsOf(saved), emails);
   assert.deepEqual(emailsOf(normalizeDoc(keepExtras(doc, saved))), emails);
+});
+
+test("a form's confirmation has its own words, or else those shown after submitting", () => {
+  const doc = normalizeDoc({ ...TEMPLATES.rsvp.doc, title: "Hack Day", successTitle: "You're in", successMessage: "See you there" });
+  const plan = { unbranded: false, doneLink: false };
+  const usual = confirmationFor(doc, plan);
+  assert.equal(usual.subject, "We have your response: Hack Day");
+  assert.match(usual.text, /^You're in\n\nYour response to “Hack Day” was received\.\n\nSee you there/);
+  const own = normalizeDoc({ ...doc, emails: { confirm: true, notify: false, subject: "  Your seat\nis saved ", title: "", message: "Join us on [Discord](https://discord.gg/x)" } });
+  assert.deepEqual(own.emails, { confirm: true, notify: false, subject: "Your seat\nis saved", message: "Join us on [Discord](https://discord.gg/x)" });
+  const letter = confirmationFor(own, plan);
+  assert.equal(letter.subject, "Your seat is saved");
+  assert.match(letter.text, /^You're in\n\nJoin us on Discord \(https:\/\/discord\.gg\/x\)\n/);
+  // Whatever the owner writes, it says which form it came from and why.
+  assert.match(letter.text, /entered on the form “Hack Day”/);
+  // The AI doesn't change what the emails say.
+  assert.deepEqual(keepExtras(doc, own).emails, own.emails);
+  // Lists and headings are drawn as such, and written out in the plain version.
+  const structured = confirmationFor({ ...own, emails: { ...own.emails!, message: "Hi **there**,\n\n## Next\n- Join [Discord](https://discord.gg/x)\n- Bring <ID>\n\n1. Rest\n2. Win" } }, plan);
+  assert.match(structured.html, /<p [^>]*>Hi <strong[^>]*>there<\/strong>,<\/p>\n<h2 [^>]*>Next<\/h2>\n<ul [^>]*><li [^>]*>Join <a [^>]*>Discord<\/a><\/li><li [^>]*>Bring &#60;ID&#62;<\/li><\/ul>\n<ol start="1" [^>]*><li [^>]*>Rest/);
+  assert.match(structured.text, /Hi there,\n\nNext\n\n- Join Discord \(https:\/\/discord\.gg\/x\)\n- Bring <ID>\n\n1\. Rest\n2\. Win\n/);
 });

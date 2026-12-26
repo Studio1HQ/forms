@@ -26,7 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const t = schema.banners;
   const [{ id }] = await db.insert(t).values({ formId: form.id, jpeg: bytes.toString("base64") }).returning({ id: t.id });
   // Keep what the saved form shows, and recent ones for edits that aren't saved yet or get undone.
-  const used = [form.doc.design?.banner, ...form.doc.fields.map((f) => f.media)].filter((m): m is string => Boolean(m && isImageId(m)));
+  const used = [form.doc.design?.banner, ...form.doc.fields.flatMap((f) => [f.media, ...(f.repoPictures ?? [])])].filter((m): m is string => Boolean(m && isImageId(m)));
   const latest = db.select({ id: t.id }).from(t).where(eq(t.formId, form.id)).orderBy(desc(t.createdAt)).limit(KEPT);
   await db.delete(t).where(and(eq(t.formId, form.id), notInArray(t.id, latest), used.length ? notInArray(t.id, used) : undefined));
   return Response.json({ id });

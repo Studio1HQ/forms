@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { FIELD_LABELS, type Field } from "@/lib/form";
+import { plainText } from "@/lib/links";
 import styles from "./editor.module.css";
 import { Popup } from "./popup";
 
@@ -64,7 +65,7 @@ export function ImportQuestions({ formId, onImport, onClose }: { formId: string;
               <label key={q.id} className={styles.source}>
                 <input type="checkbox" className="tick" checked={chosen.includes(q.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, q.id] : chosen.filter((id) => id !== q.id))} />
                 <span className="min-w-0 break-words">
-                  {q.label || "Untitled question"}
+                  {plainText(q.label) || "Untitled question"}
                   <span className="block text-dim">{FIELD_LABELS[q.type]}</span>
                 </span>
               </label>

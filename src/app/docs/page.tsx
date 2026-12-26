@@ -84,9 +84,14 @@ export default function Docs() {
             body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height.</p>,
           },
           {
+            id: "text",
+            title: "Links, bold text and lists",
+            body: <p>Questions, descriptions, the introduction, the note above the button and the message after submitting can have links, bold and italic. Select some words, then press Bold, Italic or Link beside the box, or paste a link over them. You can also type it: <code>[our rules](https://example.com)</code>, <code>**bold**</code> and <code>*italic*</code>. The introduction, section and text descriptions, the message after submitting and the confirmation email can also have lists, with <code>-</code> or <code>1.</code> at the start of each line, and headings, with <code>##</code>. Links open in a new tab, so nobody loses their answers. Options and the form&apos;s title stay plain, and so do people&apos;s answers.</p>,
+          },
+          {
             id: "stars",
             title: "GitHub star checks",
-            body: <p>Add the question and enter the repository as owner/name. People type their GitHub username or paste a link to their profile, and One Forms looks up that account&apos;s public stars, so it works for any public repository, including one you don&apos;t own. The check runs by itself as they finish typing. Someone who hasn&apos;t starred yet gets a button that opens the repository, and is checked again when they come back. Use &quot;Add another repository&quot; to ask for up to five: people enter their username once and see a tick or a button for each. Put the question after a section to give it a page of its own. It accepts one response per GitHub account. Turn on &quot;Ask people to sign in to GitHub&quot; on the question when you need proof that the account is theirs. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
+            body: <p>Add the question and enter the repository as owner/name. People type their GitHub username or paste a link to their profile, and One Forms looks up that account&apos;s public stars, so it works for any public repository, including one you don&apos;t own. The check runs by itself as they finish typing. Someone who hasn&apos;t starred yet gets a button that opens the repository, and is checked again when they come back. Use &quot;Add another repository&quot; to ask for up to five: people enter their username once and see a tick or a button for each. Use &quot;Add a picture&quot; under a repository to show, say, the project&apos;s banner: each one then gets its own card, with the picture above its star. Put the question after a section to give it a page of its own. It accepts one response per GitHub account. Turn on &quot;Ask people to sign in to GitHub&quot; on the question when you need proof that the account is theirs. GitHub can take a moment to show a new star. Only a person&apos;s 1,000 most recent stars are searched.</p>,
           },
           {
             id: "referrals",
@@ -119,7 +124,7 @@ export default function Docs() {
             title: "Emails",
             body: (
               <>
-                <p>If your form has an Email question, people get a confirmation at the address they enter. It has your form&apos;s theme and banner, and shows the heading and message you set for after submitting, but not their answers. If you don&apos;t want it, open the form&apos;s Settings in the editor and turn off &ldquo;Email people a confirmation&rdquo;.</p>
+                <p>If your form has an Email question, people get a confirmation at the address they enter. It has your form&apos;s theme and banner, and shows the heading and message you set for after submitting, but not their answers. To write your own, open the form&apos;s Settings in the editor and press &ldquo;Edit the email&rdquo;: you can change its subject, heading and message, see how it looks, and send yourself a test. If you don&apos;t want it, turn off &ldquo;Email people a confirmation&rdquo; there.</p>
                 <p>Turn on &ldquo;Email me new responses&rdquo; in the same place to hear about each response. A form sends at most 20 of these a day, to the person who made it.</p>
               </>
             ),

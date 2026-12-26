@@ -4,8 +4,8 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { sendEmail } from "./email";
-import { confirmation, newResponse } from "./email-templates";
-import { emailsOf, MOST_CONFIRMATIONS, MOST_NOTICES, type StoredAnswer } from "./form";
+import { confirmationFor, newResponse } from "./email-templates";
+import { emailsOf, MOST_CONFIRMATIONS, MOST_NOTICES, type FormDoc, type StoredAnswer } from "./form";
 import { ownerPlan } from "./forms";
 import { allow } from "./http";
 import { provenEmail } from "./orgs";
@@ -22,9 +22,18 @@ async function confirm({ id, doc, ownerId }: Form, email: string) {
   if (!emailsOf(doc).confirm || !z.email().safeParse(email).success) return;
   if (!(await allow("confirm-email", email.toLowerCase(), 5, 3600))) return;
   if (!(await allow("confirm-form", id, MOST_CONFIRMATIONS.form, 86_400)) || !(await allow("confirm-owner", ownerId, MOST_CONFIRMATIONS.owner, 86_400))) return;
-  const { unbranded, doneLink } = await ownerPlan(ownerId);
-  const letter = confirmation({ form: doc.title, title: doc.successTitle, message: doc.successMessage, link: doneLink ? doc.doneLink : undefined, design: doc.design, branded: !unbranded });
-  await sendEmail(email, letter, { sender: unbranded ? doc.title : undefined });
+  const plan = await ownerPlan(ownerId);
+  await sendEmail(email, confirmationFor(doc, plan), { sender: plan.unbranded ? doc.title : undefined });
+}
+
+/** The confirmation as it would arrive, to the person editing the form and nobody else. Says what went wrong, or "". */
+export async function sendTest(doc: FormDoc, ownerId: string, user: { id: string; email: string; emailVerified: boolean }): Promise<string> {
+  if (!provenEmail(user)) return "Confirm your email address first, then send yourself a test.";
+  if (!(await allow("test-email", user.id, 10, 3600))) return "That was the tenth test this hour. Try again later.";
+  const plan = await ownerPlan(ownerId);
+  const letter = confirmationFor(doc, plan);
+  const sent = await sendEmail(user.email, { ...letter, subject: `Test: ${letter.subject}` }, { sender: plan.unbranded ? doc.title : undefined, once: true });
+  return sent ? "" : "The email couldn't be sent. Try again in a few minutes.";
 }
 
 /** To the person who made the form, if they asked for it. */

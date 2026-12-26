@@ -1,4 +1,14 @@
-import { webUrl } from "./form";
+/** A web address, with https:// added if it's missing. Returns "" for anything else, such as "javascript:". */
+export function webUrl(input: string): string {
+  const text = input.trim();
+  if (!text) return "";
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
+    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url.href : "";
+  } catch {
+    return "";
+  }
+}
 
 const unopened = (address: string) => address.split(/[)\]]/).length > address.split(/[([]/).length;
 
@@ -19,3 +29,80 @@ export function linkParts(text: string): { text: string; href?: string }[] {
   if (end < text.length) parts.push({ text: text.slice(end) });
   return parts;
 }
+
+/** Some text in one style. "named" is a link whose words the form's owner chose. */
+export type Run = { text: string; href?: string; named?: true; bold?: true; italic?: true };
+
+/** An address first, so a star or bracket inside it is left alone. Then [words](address), **bold** and *italic*. */
+const STYLES =
+  /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)|\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/gi;
+
+/** The site that words on a link seem to name, such as "google.com". */
+const NAMED_SITE = /(?<![\w.-])(?:[a-z\d-]+\.)+(?:com|org|net|io|dev|ai|app|co|in|gov|edu|me|xyz)(?![\w-])/i;
+
+/** Words that name one site must not open another. Such a link shows the site it does open. */
+function honest(words: string, href: string) {
+  const site = words.match(NAMED_SITE)?.[0].toLowerCase().replace(/^www\./, "");
+  const host = new URL(href).hostname.replace(/^www\./, "");
+  return !site || host === site || host.endsWith(`.${site}`) ? words : host;
+}
+
+/**
+ * What the owner of a form wrote, in its styles: **bold**, *italic*, [words](address), and addresses as they are.
+ * Anything half written stays as typed. Answers are never read this way: people get back exactly what they wrote.
+ */
+export function styledRuns(text: string, style: Omit<Run, "text"> = {}): Run[] {
+  const runs: Run[] = [];
+  let end = 0;
+  const upTo = (to: number) => {
+    if (to > end) runs.push(...linkParts(text.slice(end, to)).map((part) => ({ ...part, ...style })));
+  };
+  for (const match of text.matchAll(STYLES)) {
+    const [whole, address, words, url, bold, italic] = match;
+    const href = words && webUrl(url);
+    if (address || (words && !href)) continue;
+    upTo(match.index);
+    if (href) runs.push(...styledRuns(honest(words, href), { ...style, href, named: true }));
+    else runs.push(...styledRuns(bold ?? italic, { ...style, ...(bold ? { bold: true } : { italic: true }) }));
+    end = match.index + whole.length;
+  }
+  upTo(text.length);
+  return runs;
+}
+
+/** The words alone, for places that can't show styles: column names, emails' subjects, and names read aloud. */
+export const plainText = (text: string) => styledRuns(text).map((run) => run.text).join("");
+
+/** A piece of a longer text. Its words can still have styles: read them with styledRuns. */
+export type Block = { kind: "text"; text: string } | { kind: "heading"; text: string } | { kind: "list"; start?: number; items: string[] };
+
+/**
+ * The structure of a longer text: paragraphs with an empty line between them, "- " or "1. " lists, and "## " headings.
+ * "start" is the first number of a numbered list. A line that only looks like one of these is a paragraph.
+ */
+export function blocksOf(text: string): Block[] {
+  const blocks: Block[] = [];
+  let joined = false;
+  for (const line of text.split(/\r?\n/)) {
+    const last = blocks.at(-1);
+    const [, dash, number, item] = line.match(/^ {0,3}(?:([-*•])|(\d{1,2})[.)]) +(\S.*)$/) ?? [];
+    const heading = line.match(/^#{1,3} +(\S.*)$/)?.[1];
+    if (item) {
+      // Items with empty lines between them are still one list.
+      if (last?.kind === "list" && (last.start === undefined) === Boolean(dash)) last.items.push(item);
+      else blocks.push({ kind: "list", ...(number && { start: Number(number) }), items: [item] });
+    } else if (heading) blocks.push({ kind: "heading", text: heading });
+    else if (line.trim()) {
+      if (joined && last?.kind === "text") last.text += `\n${line}`;
+      else blocks.push({ kind: "text", text: line });
+    }
+    joined = Boolean(line.trim()) && !item && !heading;
+  }
+  return blocks;
+}
+
+/** A longer text without its styles, for emails' plain version and link previews. "words" says how to write a piece of it. */
+export const plainBlocks = (text: string, words = plainText) =>
+  blocksOf(text)
+    .map((block) => (block.kind === "list" ? block.items.map((item, i) => `${block.start === undefined ? "-" : `${block.start + i}.`} ${words(item)}`).join("\n") : words(block.text)))
+    .join("\n\n");

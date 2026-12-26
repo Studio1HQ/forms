@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGithubProfile, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field, type FieldType, type ProfileSite } from "@/lib/form";
+import { plainText } from "@/lib/links";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
 import { IconButton } from "./icon-button";
+import { Styled } from "./linked";
 import { PictureButton } from "./picture-button";
 import { SilverIcon, type IconName } from "./silver";
+import { styledBox, TextTools } from "./text-tools";
 
 type Props = {
   formId: string;
@@ -98,13 +101,36 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
   const source = sources.find((f) => f.id === field.showIfField);
   /** The question that already asks for the GitHub account a star check needs. */
   const givenBy = earlier.find(isGithubProfile);
+  const box = useRef<HTMLDivElement>(null);
   const [asksIf, setAsksIf] = useState(false);
   const [ownLinks, setOwnLinks] = useState(Boolean(field.repoLinks?.some(Boolean)));
-  /** The box for a repository's own link. "place" counts the first repository as 0. */
+  const pictured = Boolean(field.repoPictures?.some(Boolean));
+  /** Sets the link or picture of one repository. "place" counts the first repository as 0. */
+  const setOwn = (key: "repoLinks" | "repoPictures", place: number, next: string) => {
+    const list = field[key] ?? [];
+    set({ [key]: Array.from({ length: Math.max(place + 1, list.length) }, (_, i) => (i === place ? next : (list[i] ?? ""))) });
+  };
+  const pictureBox = (place: number) => {
+    const picture = field.repoPictures?.[place];
+    return (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
+        {picture && <img src={`/api/banners/${picture}`} alt="" className={styles.media} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <PictureButton formId={formId} label={picture ? "Change picture" : "Add a picture"} name={`Picture for repository ${place + 1}`} onUpload={(id) => setOwn("repoPictures", place, id)} />
+          {picture && (
+            <button type="button" className="pill" onClick={() => setOwn("repoPictures", place, "")}>
+              Remove picture
+            </button>
+          )}
+        </div>
+      </>
+    );
+  };
+  /** The box for a repository's own link. */
   const linkBox = (place: number) => {
-    const links = field.repoLinks ?? [];
-    const value = links[place] ?? "";
-    const change = (next: string) => set({ repoLinks: Array.from({ length: Math.max(place + 1, links.length) }, (_, i) => (i === place ? next : (links[i] ?? ""))) });
+    const value = field.repoLinks?.[place] ?? "";
+    const change = (next: string) => setOwn("repoLinks", place, next);
     return (
       ownLinks && (
         <>
@@ -129,12 +155,13 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
   }
 
   const card = open ? (
-    <div data-card data-open className={`${styles.card} space-y-4 text-sm`}>
+    <div ref={box} data-card data-open className={`${styles.card} space-y-4 text-sm`}>
       <div className={question ? "grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]" : ""}>
         {question ? (
-          <input className="control" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(e) => set({ label: e.target.value })} />
+          <input className="control" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(e) => set({ label: e.target.value })} {...styledBox} />
         ) : (
           <input
+            {...styledBox}
             className={`${styles.plain} ${heading ? "text-xl font-medium tracking-tight" : "text-base"}`}
             autoFocus
             aria-label={TITLES[type]}
@@ -161,7 +188,10 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
       </div>
 
       {type !== "image" && type !== "video" && (
-        <textarea className={styles.plain} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} />
+        <div className="flex items-end gap-2">
+          <textarea className={styles.plain} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} {...styledBox} />
+          <TextTools within={box} lists={heading} />
+        </div>
       )}
 
       {hasOptions(type) && <Options name="Option" type={type} options={field.options} onChange={(options) => set({ options })} />}
@@ -180,12 +210,12 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
             // "i" is its place among the further repositories.
             const i = place - 1;
             const others = (change: (list: string[]) => string[]) => set({ repos: change([...(field.repos ?? [])]) });
-            // A repository takes its own link with it when it goes.
-            const remove = () => set({ repos: (field.repos ?? []).toSpliced(i, 1), ...(field.repoLinks && { repoLinks: field.repoLinks.toSpliced(place, 1) }) });
+            // A repository takes its own link and picture with it when it goes.
+            const remove = () => set({ repos: (field.repos ?? []).toSpliced(i, 1), ...(field.repoLinks && { repoLinks: field.repoLinks.toSpliced(place, 1) }), ...(field.repoPictures && { repoPictures: field.repoPictures.toSpliced(place, 1) }) });
             return (
               // The place is part of the key, so an empty box that was just added keeps the cursor.
-              // With links of their own, each repository is a box that says which line is checked and which is opened.
-              <div key={place === 0 ? "first" : `${i} ${repo}`} className={ownLinks ? "border-hair grid gap-2 rounded border p-3" : "grid gap-2"}>
+              // With links or pictures of their own, each repository is a box. With links, it says which line is checked and which is opened.
+              <div key={place === 0 ? "first" : `${i} ${repo}`} className={ownLinks || pictured ? "border-hair grid gap-2 rounded border p-3" : "grid gap-2"}>
                 {ownLinks && <span className="text-dim text-sm">Repository {place + 1}: its stars are checked on GitHub</span>}
                 {place === 0 ? (
                   <RepoBox key={field.repo} repo={field.repo} label="Repository 1" onSave={(next) => set({ repo: next })} />
@@ -197,6 +227,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
                 )}
                 {ownLinks && <span className="text-dim text-sm">Link its “Star on GitHub” button opens. Leave it empty to open GitHub.</span>}
                 {linkBox(place)}
+                {repo && pictureBox(place)}
               </div>
             );
           })}
@@ -237,7 +268,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
       )}
       {type === "github_star" && !field.signIn && givenBy && (
         <p className="text-dim">
-          The GitHub account comes from “{givenBy.label || "Untitled question"}”, so people aren’t asked for it again. Those who left that empty get a box here, with the description above.
+          The GitHub account comes from “{plainText(givenBy.label) || "Untitled question"}”, so people aren’t asked for it again. Those who left that empty get a box here, with the description above.
         </p>
       )}
       {type === "github_star" && githubSignIn && (
@@ -263,7 +294,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
         <>
           <input type="url" className="control" aria-label="Video link" placeholder="YouTube or Vimeo link" maxLength={500} value={field.media ?? ""} onChange={(e) => set({ media: e.target.value })} />
           {field.media && !videoPlayer(field.media) && <p className="text-bad">Use a link to a YouTube or Vimeo video.</p>}
-          {videoPlayer(field.media ?? "") && <iframe className={styles.video} src={videoPlayer(field.media!)} title={field.label || "Video"} loading="lazy" allowFullScreen />}
+          {videoPlayer(field.media ?? "") && <iframe className={styles.video} src={videoPlayer(field.media!)} title={plainText(field.label) || "Video"} loading="lazy" allowFullScreen />}
         </>
       )}
 
@@ -282,7 +313,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
               <option value="">Always show</option>
               {sources.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.label || "Untitled question"}
+                  {plainText(f.label) || "Untitled question"}
                 </option>
               ))}
             </select>
@@ -320,17 +351,17 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
     <button type="button" data-card onClick={onOpen} className={styles.card}>
       {(field.label || UNTITLED[type] !== "") && (
         <span className={`block ${heading ? "text-xl font-medium tracking-tight" : ""}`}>
-          {field.label || (UNTITLED[type] ?? "Untitled question")}
+          {field.label ? <Styled text={field.label} still /> : (UNTITLED[type] ?? "Untitled question")}
           {field.required && question && <span className={styles.star}> *</span>}
         </span>
       )}
       {!field.label && (type === "image" || type === "video") && <span className="sr-only">{FIELD_LABELS[type]}</span>}
-      {field.help && <span className="mt-1 block text-sm whitespace-pre-line text-dim">{field.help}</span>}
+      {field.help && <span className="mt-1 block text-sm whitespace-pre-line text-dim"><Styled text={field.help} still /></span>}
       <AnswerGhost field={field} />
       {source && (
         <span className="mt-3 flex items-center gap-2 text-sm text-dim">
           <SilverIcon name="condition" size={18} />
-          Shown if “{source.label}” is {field.showIfValue}
+          Shown if “{plainText(source.label)}” is {field.showIfValue}
         </span>
       )}
       {!source && field.showIfField && (
@@ -356,7 +387,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
           type="button"
           data-keep
           className={styles.grip}
-          aria-label={`Move “${field.label || FIELD_LABELS[type]}”, ${place}. Drag it, or press the up and down arrow keys.`}
+          aria-label={`Move “${plainText(field.label) || FIELD_LABELS[type]}”, ${place}. Drag it, or press the up and down arrow keys.`}
           onKeyDown={onGripKey}
           {...grip}
         />

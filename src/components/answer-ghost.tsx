@@ -1,4 +1,4 @@
-import { FIELD_LABELS, isGrid, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field } from "@/lib/form";
+import { FIELD_LABELS, isGrid, PROFILE_SITES, reposOf, scaleOf, siteOf, starTargets, type Field } from "@/lib/form";
 import styles from "./editor.module.css";
 import { SilverIcon } from "./silver";
 
@@ -59,6 +59,19 @@ export function AnswerGhost({ field }: { field: Field }) {
     );
   }
   if (type === "consent") return null;
+  if (type === "github_star" && starTargets(field).some((target) => target.picture)) {
+    return (
+      <span className={`${styles.ghost} space-y-3`}>
+        {starTargets(field).map(({ repo, picture }) => (
+          <span key={repo} className="block">
+            {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
+            {picture && <img src={`/api/banners/${picture}`} alt="" className={`${styles.media} mb-2`} />}
+            {repo}
+          </span>
+        ))}
+      </span>
+    );
+  }
   return (
     <span className={styles.ghost}>
       <span className={styles.line} data-long={type === "long_text" || undefined}>

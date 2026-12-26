@@ -4,7 +4,7 @@ import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
 import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
-import { linkParts } from "./links";
+import { blocksOf, linkParts, plainBlocks, plainText, styledRuns, type Run } from "./links";
 import { personOf, pictureOf } from "./responses";
 import { addMonths, currentPlan, planDates, settled } from "./plans";
 import { can, grantable, ROLES } from "./roles";
@@ -397,15 +397,15 @@ test("a star check's buttons can open the owner's own links", () => {
   // Without links, every button opens the repository on GitHub, and nothing more is stored.
   assert.equal("repoLinks" in doc([{ ...star, repos: ["acme/two"], repoLinks: ["", "javascript:alert(1)"] }]).fields[0], false);
   assert.deepEqual(starTargets(doc([{ ...star, repos: ["acme/two"] }]).fields[0]), [
-    { repo: "acme/one", href: "https://github.com/acme/one" },
-    { repo: "acme/two", href: "https://github.com/acme/two" },
+    { repo: "acme/one", href: "https://github.com/acme/one", picture: "" },
+    { repo: "acme/two", href: "https://github.com/acme/two", picture: "" },
   ]);
   // A link stays with its repository when a repeated or empty one before it is dropped.
   const [saved] = doc([{ ...star, repos: ["ACME/one", "", "acme/two", "acme/three"], repoLinks: ["s.gy/one", "s.gy/again", "s.gy/empty", "", "https://s.gy/three"] }]).fields;
   assert.deepEqual(starTargets(saved), [
-    { repo: "acme/one", href: "https://s.gy/one" },
-    { repo: "acme/two", href: "https://github.com/acme/two" },
-    { repo: "acme/three", href: "https://s.gy/three" },
+    { repo: "acme/one", href: "https://s.gy/one", picture: "" },
+    { repo: "acme/two", href: "https://github.com/acme/two", picture: "" },
+    { repo: "acme/three", href: "https://s.gy/three", picture: "" },
   ]);
   // In the editor a box can be empty for a moment. The links below it keep their places.
   assert.deepEqual(starTargets({ repo: "acme/one", repos: ["", "acme/two"], repoLinks: ["", "", "s.gy/two"] }).map((t) => t.href), ["https://github.com/acme/one", "https://s.gy/two"]);
@@ -484,4 +484,68 @@ test("a star check uses the GitHub profile given before it", () => {
   assert.equal(givenGithub(made([star, profile]), { gh: "octocat" }), null);
   assert.equal(givenGithub(made([{ ...profile, showIfField: "no", showIfValue: "Yes" }, star]), { gh: "octocat" }), null);
   assert.equal(givenGithub(made([profile, { ...star, signIn: true }]), { gh: "octocat" }), null);
+});
+
+test("a form's own text can have links, bold and italic", () => {
+  const show = (runs: Run[]) => runs.map((r) => [r.bold && "b", r.italic && "i", r.href && `<${r.href}>`, r.text].filter(Boolean).join("|"));
+  assert.deepEqual(show(styledRuns("Read **the rules** and *enjoy* it")), ["Read ", "b|the rules", " and ", "i|enjoy", " it"]);
+  assert.deepEqual(show(styledRuns("Follow [Studio1](instagram.com/studio1_hq/) now.")), ["Follow ", "<https://instagram.com/studio1_hq/>|Studio1", " now."]);
+  assert.deepEqual(show(styledRuns("**See [our *best* page](https://a.com/x_(y))**!")), ["b|See ", "b|<https://a.com/x_(y)>|our ", "b|i|<https://a.com/x_(y)>|best", "b|<https://a.com/x_(y)>| page", "!"]);
+  assert.deepEqual(show(styledRuns("***both***")), ["b|i|both"]);
+  assert.deepEqual(show(styledRuns("**https://a.com** or www.b.com.")), ["b|<https://a.com/>|https://a.com", " or ", "<https://www.b.com/>|www.b.com", "."]);
+  // Ordinary text with stars and brackets in it stays as it was typed.
+  for (const text of ["", "2 * 3 * 4", "Fields with * are required. Others aren't *", "a*b*c", "** not bold **", "[x] done (yes)", "*one\ntwo*", "[a](javascript:alert(1))", "[a]()", "[a](https://)", "5*, 4* and 3*", "https://a.com/*x*/y"])
+    assert.equal(styledRuns(text).map((r) => r.text).join(""), text, text);
+  assert.ok(!styledRuns("[a](javascript:alert(1)) [b](data:text/html,x)").some((r) => r.href));
+  // A link can't pass for a site it doesn't open.
+  assert.equal(plainText("[google.com](https://evil.example/login)"), "evil.example");
+  assert.equal(plainText("[Log in at https://accounts.google.com](https://evil.example)"), "evil.example");
+  assert.equal(plainText("[studio1hq.com](https://www.studio1hq.com/x) and [forms](https://a.com) and [Next.js](https://nextjs.org)"), "studio1hq.com and forms and Next.js");
+  assert.equal(plainText("I agree to the **[rules](https://a.com)**"), "I agree to the rules");
+  // Long and hostile text is read quickly.
+  const began = Date.now();
+  for (const text of ["*a".repeat(1500), "**a ".repeat(750), "[a](".repeat(750), "[".repeat(3000), "[a](" + "(".repeat(2900), "[a](" + "()".repeat(1450)]) styledRuns(text);
+  assert.ok(Date.now() - began < 500, `${Date.now() - began} ms`);
+});
+
+test("a question's styles don't reach its answers' names", () => {
+  const consent = { ...newField("consent", "ok"), label: "I agree to the [rules](https://a.com)", required: true };
+  const doc = { ...normalizeDoc({ title: "T", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [] }), fields: [consent] };
+  assert.equal(validateAnswers(doc, { ok: true }).stored[0].label, "I agree to the rules");
+  // What people write is kept as they wrote it.
+  const text = { ...newField("short_text", "t"), label: "Name" };
+  assert.equal(validateAnswers({ ...doc, fields: [text] }, { t: "**me** [x](https://a.com)" }).stored[0].value, "**me** [x](https://a.com)");
+});
+
+test("each repository of a star check keeps its own picture", () => {
+  const [one, two] = ["3913cfc6-7069-4167-8f00-3ca5720d9e08", "c72ee747-7872-43c9-9154-6efa5a9f81ec"];
+  const star = { ...newField("github_star", "star"), label: "GitHub", repo: "acme/one", repos: ["acme/two"], repoPictures: [one, two] };
+  const of = (field: Field) => normalizeDoc({ title: "T", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [field] });
+  const saved = of(star);
+  assert.deepEqual(starTargets(saved.fields[0]).map((t) => [t.repo, t.picture]), [["acme/one", one], ["acme/two", two]]);
+  // Not a picture's id, or no picture at all: nothing is kept.
+  assert.deepEqual(starTargets(of({ ...star, repoPictures: ["https://a.com/x.png", two] }).fields[0]).map((t) => t.picture), ["", two]);
+  assert.equal("repoPictures" in of({ ...star, repoPictures: ["", ""] }).fields[0], false);
+  // A repeated repository goes, and the pictures after it stay with theirs.
+  assert.deepEqual(starTargets(of({ ...star, repos: ["acme/one", "acme/two"], repoPictures: [one, "", two] }).fields[0]).map((t) => t.picture), [one, two]);
+  // The AI doesn't know about pictures. They follow their repositories when it moves or adds some.
+  const { repoPictures, ...plain } = saved.fields[0];
+  assert.equal(repoPictures?.length, 2);
+  const moved = keepExtras({ ...saved, fields: [{ ...plain, repo: "acme/two", repos: ["acme/new", "acme/one"] }] }, saved).fields[0];
+  assert.deepEqual(starTargets(moved).map((t) => t.picture), [two, "", one]);
+});
+
+test("a longer text has paragraphs, lists and headings", () => {
+  assert.deepEqual(blocksOf("One\ntwo\n\nThree\n## Bring\n- a\n\n- b\n3. c\n4) d\nEnd"), [
+    { kind: "text", text: "One\ntwo" },
+    { kind: "text", text: "Three" },
+    { kind: "heading", text: "Bring" },
+    { kind: "list", items: ["a", "b"] },
+    { kind: "list", start: 3, items: ["c", "d"] },
+    { kind: "text", text: "End" },
+  ]);
+  // These only look like it.
+  for (const text of ["-5 degrees", "#hackathon", "2026. A good year", "*all* of it", "**Bold** start", "-", "1.", "10.30 is when we start"]) assert.deepEqual(blocksOf(text), [{ kind: "text", text }], text);
+  assert.deepEqual(blocksOf(" \n\n"), []);
+  assert.equal(plainBlocks("## Hi\n- **a**\n- [b](https://b.com)"), "Hi\n\n- a\n- b");
 });

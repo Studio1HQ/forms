@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { designOf, designSchema, isImageId, type Design } from "./design";
+import { plainText, webUrl } from "./links";
 import { videoPlayer } from "./video";
 
 export const FIELD_TYPES = [
@@ -116,6 +117,8 @@ export const fieldSchema = z.object({
    * counts clicks. In the order of "repo" and then "repos", with "" for the repository's own page. Read them with starTargets.
    */
   repoLinks: z.array(z.string().max(300)).max(10).optional(),
+  /** GitHub star check: the id of an uploaded picture shown above each repository, in the same order, with "" for none. */
+  repoPictures: z.array(z.string().max(60)).max(10).optional(),
   /** Social profile: which site it asks for. LinkedIn when missing. */
   site: z.enum(PROFILE_SITE_IDS).optional(),
 });
@@ -159,7 +162,16 @@ export const formDocSchema = z.object({
   /** The button after someone submits. Shown only when the owner's plan has it. */
   doneLink: z.object({ label: z.string().max(60), url: z.string().max(500) }).optional(),
   /** What is emailed when a response arrives. Missing until someone changes it. Read it with emailsOf. */
-  emails: z.object({ confirm: z.boolean(), notify: z.boolean() }).optional(),
+  emails: z
+    .object({
+      confirm: z.boolean(),
+      notify: z.boolean(),
+      /** The confirmation's own words. Without them it has the heading and message shown after submitting. Read them with confirmationOf. */
+      subject: z.string().max(150).optional(),
+      title: z.string().max(200).optional(),
+      message: z.string().max(2000).optional(),
+    })
+    .optional(),
 });
 
 export type Field = z.infer<typeof fieldSchema>;
@@ -169,23 +181,16 @@ export type Answers = Record<string, AnswerValue>;
 export type StoredAnswer = { id: string; label: string; type: FieldType; value: AnswerValue };
 
 /** "confirm" goes to the person who answered, "notify" to the person who made the form. */
-export const emailsOf = (doc: Pick<FormDoc, "emails">) => doc.emails ?? { confirm: true, notify: false };
+export const emailsOf = (doc: Pick<FormDoc, "emails">): NonNullable<FormDoc["emails"]> => doc.emails ?? { confirm: true, notify: false };
+/** The words of the confirmation. "own" says the owner wrote its message for this email. */
+export function confirmationOf(doc: Pick<FormDoc, "title" | "successTitle" | "successMessage" | "emails">) {
+  const { subject, title, message } = emailsOf(doc);
+  return { subject: subject || `We have your response: ${doc.title}`, title: title || doc.successTitle, message: message || doc.successMessage, own: Boolean(message) };
+}
 /** The most "notify" emails for one form in a day. */
 export const MOST_NOTICES = 20;
 /** The most "confirm" emails in a day, for one form and for all the forms of one person. Whoever made a form chooses their words. */
 export const MOST_CONFIRMATIONS = { form: 1000, owner: 2000 };
-
-/** A web address, with https:// added if it's missing. Returns "" for anything else, such as "javascript:". */
-export function webUrl(input: string): string {
-  const text = input.trim();
-  if (!text) return "";
-  try {
-    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
-    return /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url.href : "";
-  } catch {
-    return "";
-  }
-}
 
 /** Accepts "owner/name" or any github.com URL. Returns "" when it isn't a repository. */
 export function parseRepo(input: string): string {
@@ -298,10 +303,10 @@ export function cleanLink(input: string): string {
   }
 }
 
-/** Each repository of a star check, with the link that opens it: the owner's own link, or its page on GitHub. */
-export function starTargets(field: { repo: string; repos?: string[]; repoLinks?: string[] }): { repo: string; href: string }[] {
+/** Each repository of a star check, with its picture, if it has one, and the link that opens it: the owner's own link, or its page on GitHub. */
+export function starTargets(field: { repo: string; repos?: string[]; repoLinks?: string[]; repoPictures?: string[] }): { repo: string; href: string; picture: string }[] {
   return [field.repo, ...(field.repos ?? [])]
-    .map((repo, i) => ({ repo, href: cleanLink(field.repoLinks?.[i] ?? "") || `https://github.com/${repo}` }))
+    .map((repo, i) => ({ repo, href: cleanLink(field.repoLinks?.[i] ?? "") || `https://github.com/${repo}`, picture: pictureId(field.repoPictures?.[i] ?? "") }))
     .filter((target) => target.repo);
 }
 
@@ -317,17 +322,21 @@ export function starVia(href: string, repo: string): string {
   return path.toLowerCase() === `/${repo}`.toLowerCase() ? "" : `${host}${path}`;
 }
 
-/** A star check's own links, moved along with its repositories when those are tidied. Empty when there are none. */
-function linksFor(field: { repo: string; repos?: string[]; repoLinks?: string[] }): string[] {
+const pictureId = (id: string) => (isImageId(id) ? id : "");
+
+/** The links or pictures of a star check's repositories, moved along with them when those are tidied. Empty when there are none. */
+function perRepo(field: { repo: string; repos?: string[] }, list: string[] | undefined, clean: (value: string) => string): string[] {
   const typed = [field.repo, ...(field.repos ?? [])].map((repo) => parseRepo(repo).toLowerCase());
   const kept = [parseRepo(field.repo), ...moreRepos(field)];
-  const links = kept.map((repo, i) => cleanLink(field.repoLinks?.[i === 0 ? 0 : typed.indexOf(repo.toLowerCase(), 1)] ?? ""));
-  return links.some(Boolean) ? links : [];
+  const own = kept.map((repo, i) => clean(list?.[i === 0 ? 0 : typed.indexOf(repo.toLowerCase(), 1)] ?? ""));
+  return own.some(Boolean) ? own : [];
 }
 
 function extras(field: Field): Partial<Field> {
   const { type, media = "" } = field;
   const { min, max } = scaleOf(field);
+  const repoLinks = perRepo(field, field.repoLinks, cleanLink);
+  const repoPictures = perRepo(field, field.repoPictures, pictureId);
   return {
     ...(isGrid(type) && { rows: unique(field.rows ?? []) }),
     ...(type === "scale" && { min, max, minLabel: field.minLabel?.trim() ?? "", maxLabel: field.maxLabel?.trim() ?? "" }),
@@ -337,7 +346,8 @@ function extras(field: Field): Partial<Field> {
     ...(type === "profile" && { site: siteOf(field) }),
     ...(type === "github_star" && field.signIn && { signIn: true }),
     ...(type === "github_star" && moreRepos(field).length > 0 && { repos: moreRepos(field) }),
-    ...(type === "github_star" && linksFor(field).length > 0 && { repoLinks: linksFor(field) }),
+    ...(type === "github_star" && repoLinks.length > 0 && { repoLinks }),
+    ...(type === "github_star" && repoPictures.length > 0 && { repoPictures }),
   };
 }
 
@@ -360,9 +370,12 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
       // The links belong to the repositories in their places, so they stay only while those do.
       const sameRepos = before?.repo === field.repo && (repos ?? []).join() === (before.repos ?? []).join();
       const repoLinks = field.repoLinks ?? (sameRepos ? before?.repoLinks : undefined);
+      // A picture belongs to its repository, wherever that is now.
+      const had = before ? [before.repo, ...(before.repos ?? [])] : [];
+      const repoPictures = field.repoPictures?.length ? field.repoPictures : before?.repoPictures && [field.repo, ...(repos ?? [])].map((repo) => before.repoPictures?.[had.indexOf(repo)] ?? "");
       // A profile question keeps its site when the change doesn't name one.
       const site = field.site ?? before?.site;
-      return media || signIn || repos || repoLinks || site ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }), ...(site && { site }) } : field;
+      return media || signIn || repos || repoLinks || repoPictures || site ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }), ...(repoPictures && { repoPictures }), ...(site && { site }) } : field;
     }),
   };
 }
@@ -406,6 +419,8 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
   });
 
   const link = webUrl(doc.doneLink?.url ?? "");
+  const { confirm, notify, ...words } = emailsOf(doc);
+  const written = Object.fromEntries(Object.entries(words).map(([key, text]) => [key, text?.trim()]).filter(([, text]) => text));
   return {
     title: doc.title.trim() || "Untitled form",
     intro: doc.intro.trim(),
@@ -416,7 +431,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     fields,
     ...(doc.design && { design: designOf(doc) }),
     ...(link && { doneLink: { label: doc.doneLink!.label.trim() || "Continue", url: link } }),
-    ...(doc.emails && { emails: doc.emails }),
+    ...(doc.emails && { emails: { confirm, notify, ...written } }),
   };
 }
 
@@ -425,7 +440,7 @@ export function publishProblems(doc: FormDoc): string[] {
   const problems: string[] = [];
   if (!doc.fields.some((f) => isQuestion(f.type))) problems.push("Add at least one question.");
   for (const field of doc.fields) {
-    const name = field.label || FIELD_LABELS[field.type];
+    const name = plainText(field.label) || FIELD_LABELS[field.type];
     if (field.type === "image" && !field.media) problems.push("Choose a picture for the empty image block, or remove it.");
     if (field.type === "video" && !field.media) problems.push("Add a YouTube or Vimeo link to the empty video block, or remove it.");
     if (field.type === "text" && !field.label && !field.help) problems.push("Write something in the empty text block, or remove it.");
@@ -593,7 +608,7 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
       const problem = checkValue(field, value);
       if (problem) errors[field.id] = problem;
     }
-    stored.push({ id: field.id, label: field.label, type: field.type, value });
+    stored.push({ id: field.id, label: plainText(field.label), type: field.type, value });
   }
   return { errors, stored };
 }

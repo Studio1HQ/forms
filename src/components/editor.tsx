@@ -24,6 +24,7 @@ import { IconButton } from "./icon-button";
 import { ImportQuestions } from "./import-questions";
 import { Popup } from "./popup";
 import type { IconName } from "./silver";
+import { styledBox, StyledSetting, TextTools } from "./text-tools";
 
 type Props = {
   id: string;
@@ -80,6 +81,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   const version = useRef(initialVersion);
   const [conflict, setConflict] = useState(false);
   const leaving = useRef(false);
+  const introBox = useRef<HTMLDivElement>(null);
   const dirty = doc !== savedDoc;
 
   async function save(sent: FormDoc, nextStatus?: FormStatus) {
@@ -392,7 +394,10 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
                     {...text("title", 200)}
                     onChange={(e) => setDoc({ ...doc, title: e.target.value.replace(/\n/g, " ") })}
                   />
-                  <textarea aria-label="Introduction" rows={1} placeholder="Description" className={`${styles.plain} mt-4 text-base sm:text-sm`} {...text("intro", 3000)} />
+                  <div ref={introBox} className="mt-4 flex items-end gap-2">
+                    <textarea aria-label="Introduction" rows={1} placeholder="Description" className={`${styles.plain} text-base sm:text-sm`} {...text("intro", 3000)} {...styledBox} />
+                    {selected === TITLE && <TextTools within={introBox} lists />}
+                  </div>
                 </div>
                 {selected === TITLE && adders}
               </div>
@@ -431,10 +436,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
       )}
       {settings && (
         <Popup title="Settings" onClose={closeSettings}>
-          <label className="block">
-            <span className="mb-2 block font-medium">Note above the button</span>
-            <input className="control" {...text("note", 500)} />
-          </label>
+          <StyledSetting label="Note above the button">{(box) => <input id={box} className="control" {...text("note", 500)} {...styledBox} />}</StyledSetting>
           <label className="block">
             <span className="mb-2 block font-medium">Button text</span>
             <input className="control" {...text("submitLabel", 60)} />
@@ -443,12 +445,9 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             <span className="mb-2 block font-medium">Heading after submitting</span>
             <input className="control" {...text("successTitle", 200)} />
           </label>
-          <label className="block">
-            <span className="mb-2 block font-medium">Message after submitting</span>
-            <textarea rows={3} className="control" {...text("successMessage", 1000)} />
-          </label>
+          <StyledSetting label="Message after submitting" lists>{(box) => <textarea id={box} rows={3} className="control" {...text("successMessage", 1000)} {...styledBox} />}</StyledSetting>
           <DonePanel link={doc.doneLink} included={planOf(plan).doneLink} onChange={(doneLink) => setDoc((now) => ({ ...now, doneLink }))} />
-          <EmailPanel doc={doc} onChange={(emails) => setDoc((now) => ({ ...now, emails }))} />
+          <EmailPanel formId={id} plan={planOf(plan)} doc={doc} onChange={(emails) => setDoc((now) => ({ ...now, emails }))} />
           <p role="alert" className="text-bad empty:hidden">
             {error}
           </p>

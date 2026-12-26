@@ -1,12 +1,14 @@
 import { artHue, BANNER, designOf, type Design } from "./design";
+import { confirmationOf, type FormDoc } from "./form";
+import { blocksOf, plainBlocks, styledRuns, type Block } from "./links";
 import { ROLE_NAMES, type Role } from "./roles";
 import { siteUrl } from "./site";
 
 /** "kind" labels the email in Resend and in the logs. */
 export type Email = { kind: string; subject: string; html: string; text: string };
 
-/** A paragraph, a button, words somebody else wrote, or a list of names and values. */
-type Part = string | { button: string; url: string } | { quote: string } | { facts: [string, string][] };
+/** A paragraph, a text with the structure, styles and links its writer gave it, a button, words somebody else wrote, or a list of names and values. */
+type Part = string | { styled: string } | { button: string; url: string } | { quote: string } | { facts: [string, string][] };
 type Letter = {
   kind: string;
   subject: string;
@@ -40,8 +42,27 @@ const DARK = { page: "#000000", card: "#0d0d0d", ink: "#ffffff", dim: "#a3a3a3",
 type Colors = typeof LIGHT;
 const FONT = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
 
+/** The words of a form's owner, with their bold, italic and links. */
+const styled = (text: string, c: Colors) =>
+  styledRuns(text)
+    .map((run) => {
+      let shown = lines(run.text);
+      if (run.italic) shown = `<em>${shown}</em>`;
+      if (run.bold) shown = `<strong style="font-weight:600">${shown}</strong>`;
+      return run.href ? `<a href="${escape(run.href)}" style="color:${c.ink};text-decoration:underline">${shown}</a>` : shown;
+    })
+    .join("");
+
+function blockHtml(block: Block, c: Colors) {
+  if (block.kind === "heading") return `<h2 style="margin:24px 0 8px;font-size:18px;line-height:1.3;font-weight:600;letter-spacing:-0.015em">${styled(block.text, c)}</h2>`;
+  if (block.kind === "text") return `<p style="margin:0 0 16px">${styled(block.text, c)}</p>`;
+  const [tag, start] = block.start === undefined ? ["ul", ""] : ["ol", ` start="${block.start}"`];
+  return `<${tag}${start} style="margin:0 0 16px;padding:0 0 0 24px">${block.items.map((item) => `<li style="margin:0 0 6px">${styled(item, c)}</li>`).join("")}</${tag}>`;
+}
+
 function html(part: Part, c: Colors) {
   if (typeof part === "string") return `<p style="margin:0 0 16px">${lines(part)}</p>`;
+  if ("styled" in part) return blocksOf(part.styled).map((block) => blockHtml(block, c)).join("\n");
   if ("quote" in part) return `<p style="margin:0 0 16px;padding:14px 18px;border-radius:14px;background:${c.raised}">${lines(part.quote)}</p>`;
   if ("facts" in part) {
     const rows = part.facts.map(
@@ -56,6 +77,8 @@ function html(part: Part, c: Colors) {
 
 function plain(part: Part) {
   if (typeof part === "string") return part;
+  // A link's address follows its words, since there is nothing to press here.
+  if ("styled" in part) return plainBlocks(part.styled, (text) => styledRuns(text).map((run, i, all) => (run.named && all[i + 1]?.href !== run.href ? `${run.text} (${run.href})` : run.text)).join(""));
   if ("quote" in part) return part.quote.replace(/^/gm, "> ");
   if ("facts" in part) return part.facts.map(([name, value]) => `${name}: ${value}`).join("\n");
   return `${part.button}: ${part.url}`;
@@ -109,18 +132,22 @@ const NOT_YOU = "If this wasn't you, you can ignore this email.";
 
 // To people who answer forms.
 
-type Confirmation = { form: string; title: string; message: string; link?: { label: string; url: string }; design?: Design; branded: boolean };
+type Confirmation = { form: string; subject?: string; title: string; message: string; own?: boolean; link?: { label: string; url: string }; design?: Design; branded: boolean };
 
 /** Never repeats the answers: anyone can type any address into a form, and shouldn't be able to choose what we send there. */
-export const confirmation = ({ form, title, message, link, design, branded }: Confirmation) =>
+export const confirmation = ({ form, subject = `We have your response: ${form}`, title, message, own, link, design, branded }: Confirmation) =>
   write({
     kind: "confirmation",
-    subject: `We have your response: ${form}`,
+    subject,
     title,
-    parts: [`Your response to “${form}” was received.`, ...(message ? [message] : []), ...(link ? [{ button: link.label, url: link.url }] : [])],
-    why: "You're getting this because this address was entered on the form. If it wasn't you, you can ignore this email. Replies don't reach the people behind the form.",
+    parts: [...(own ? [] : [`Your response to “${form}” was received.`]), ...(message ? [{ styled: message }] : []), ...(link ? [{ button: link.label, url: link.url }] : [])],
+    why: `You're getting this because this address was entered on the form “${oneLine(form)}”. If it wasn't you, you can ignore this email. Replies don't reach the people behind the form.`,
     form: { design: designOf({ design }), branded },
   });
+
+/** The confirmation of a form, as its owner's plan allows it. */
+export const confirmationFor = (doc: FormDoc, plan: { unbranded: boolean; doneLink: boolean }) =>
+  confirmation({ form: doc.title, ...confirmationOf(doc), link: plan.doneLink ? doc.doneLink : undefined, design: doc.design, branded: !plan.unbranded });
 
 // To people who make forms.
 

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { designOf } from "@/lib/design";
 import { findReferral, getFormBySlug, ownerPlan } from "@/lib/forms";
 import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
+import { plainBlocks } from "@/lib/links";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
 import { FormView } from "./form-view";
@@ -15,7 +16,7 @@ export async function formMetadata(slug: string): Promise<Metadata> {
   const form = await getFormBySlug(slug);
   if (!form || form.status === "draft") return { title: "Form not found" };
   const title = form.doc.title;
-  const description = form.doc.intro.slice(0, 200) || undefined;
+  const description = plainBlocks(form.doc.intro).slice(0, 200) || undefined;
   return { title: { absolute: title }, description, openGraph: { title, description }, robots: { index: false } };
 }
 

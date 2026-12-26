@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadPicture } from "@/lib/picture";
 import { SilverIcon } from "./silver";
 
@@ -11,13 +11,18 @@ export function PictureButton({ formId, label, name, onUpload }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  // The question may have changed while the picture was on its way.
+  const uploaded = useRef(onUpload);
+  useEffect(() => {
+    uploaded.current = onUpload;
+  });
 
   async function upload(file: File) {
     setUploading(true);
     const result = await uploadPicture(formId, file);
     setUploading(false);
     setError(result.error ?? "");
-    if (result.error === undefined) onUpload(result.id, result.percent);
+    if (result.error === undefined) uploaded.current(result.id, result.percent);
   }
 
   return (

@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gridKey, hasOptions, isGrid, isQuestion, scaleOf, type Field, type FormDoc } from "./form";
+import { plainText } from "./links";
 
 export type Bar = { label: string; count: number };
 export type Question = { id: string; label: string; answered: number } & (
@@ -107,7 +108,7 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
     }),
     sources: sources.map((s) => ({ label: s.name ?? "Direct", count: s.count })),
     questions: questions.map((field): Question => {
-      const base = { id: field.id, label: field.label, answered: answered.find((a) => a.id === field.id)?.count ?? 0 };
+      const base = { id: field.id, label: plainText(field.label), answered: answered.find((a) => a.id === field.id)?.count ?? 0 };
       const own = values.filter((v) => v.id === field.id);
       const countOf = (value: string) => own.find((v) => v.value === value)?.count ?? 0;
       if (field.type === "consent") {

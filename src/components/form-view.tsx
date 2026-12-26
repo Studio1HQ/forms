@@ -5,13 +5,14 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "@/lib/client";
 import { givenGithub, gridKey, isBlock, isGrid, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
+import { plainText } from "@/lib/links";
 import { useSubmitType } from "@/lib/use-ready";
 import { videoPlayer } from "@/lib/video";
 import { tellHost } from "./embed-bridge";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
 import { GithubStar, type GithubAccess, type GivenGithub } from "./github-star";
-import { Linked } from "./linked";
+import { Linked, Prose, Styled } from "./linked";
 import { PictureAnswer } from "./picture-answer";
 import { ReferralCode } from "./referral-code";
 
@@ -183,7 +184,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
           <h1 ref={doneRef} tabIndex={-1} className={styles.title}>
             {doc.successTitle}
           </h1>
-          {doc.successMessage && <p><Linked text={doc.successMessage} /></p>}
+          {doc.successMessage && <Prose text={doc.successMessage} />}
           {doneLink && doc.doneLink && (
             <a href={doc.doneLink.url} target={embed ? "_blank" : undefined} rel="noreferrer" className={`pill mt-6 ${styles.primary}`}>
               {doc.doneLink.label}
@@ -202,19 +203,15 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
         </Title>
         {current === 0 && doc.intro && (
           <div className={styles.intro}>
-            {doc.intro.split(/\n{2,}/).map((p, i) => (
-              <p key={i} className="whitespace-pre-line">
-                <Linked text={p} />
-              </p>
-            ))}
+            <Prose text={doc.intro} />
           </div>
         )}
         {step.section && (
           <>
             <h2 data-step tabIndex={-1} className={styles.section}>
-              {step.section.label}
+              <Styled text={step.section.label} />
             </h2>
-            {step.section.help && <p><Linked text={step.section.help} /></p>}
+            {step.section.help && <div className={styles.lead}><Prose text={step.section.help} /></div>}
           </>
         )}
         <div className={styles.fields}>
@@ -240,7 +237,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             <input name="website" tabIndex={-1} autoComplete="off" />
           </label>
         </div>
-        {last && doc.note && <p className="mt-5 text-sm italic"><Linked text={doc.note} /></p>}
+        {last && doc.note && <p className="mt-5 text-sm italic"><Styled text={doc.note} /></p>}
         <p role="alert" className="mt-5 text-sm text-bad empty:hidden">
           {message}
         </p>
@@ -279,11 +276,11 @@ function Content({ field }: { field: Field }) {
   if (field.type === "video" && !player) return null;
   return (
     <div className={`${styles.wide} ${styles.content}`}>
-      {field.label && <h3><Linked text={field.label} /></h3>}
-      {field.help && <p><Linked text={field.help} /></p>}
+      {field.label && <h3><Styled text={field.label} /></h3>}
+      {field.help && <Prose text={field.help} />}
       {/* eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded */}
-      {field.type === "image" && <img src={`/api/banners/${field.media}`} alt={field.label} />}
-      {player && <iframe src={player} title={field.label || "Video"} loading="lazy" allowFullScreen />}
+      {field.type === "image" && <img src={`/api/banners/${field.media}`} alt={plainText(field.label)} />}
+      {player && <iframe src={player} title={plainText(field.label) || "Video"} loading="lazy" allowFullScreen />}
     </div>
   );
 }
@@ -313,7 +310,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
   const mark = field.required && <span aria-hidden="true"> *</span>;
   const help = hint && (
     <p id={`${id}-help`} className="mb-2 text-sm text-dim">
-      <Linked text={field.help} />
+      <Styled text={field.help} />
     </p>
   );
   const problem = error && (
@@ -329,7 +326,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
     return (
       <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          <Linked text={label} />
+          <Styled text={label} />
           {mark}
         </legend>
         {help}
@@ -362,7 +359,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
     return (
       <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          <Linked text={label} />
+          <Styled text={label} />
           {mark}
         </legend>
         {help}
@@ -392,7 +389,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
     return (
       <fieldset data-field={field.id} className={`${span} min-w-0`} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
-          <Linked text={label} />
+          <Styled text={label} />
           {mark}
         </legend>
         {help}
@@ -446,13 +443,13 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
         <label className={styles.choice}>
           <input {...shared} type="checkbox" className="tick" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
           <span>
-            <Linked text={label} />
+            <Styled text={label} />
             {mark}
           </span>
         </label>
         {field.help && (
           <p id={`${id}-help`} className="mt-2 text-sm text-dim">
-            <Linked text={field.help} />
+            <Styled text={field.help} />
           </p>
         )}
         {problem}
@@ -484,7 +481,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
       </label>
     );
   } else if (field.type === "upload") {
-    control = <PictureAnswer fieldId={field.id} name={label} value={text} onChange={onChange} slug={slug} inputProps={shared} />;
+    control = <PictureAnswer fieldId={field.id} name={plainText(label)} value={text} onChange={onChange} slug={slug} inputProps={shared} />;
   } else if (field.type === "long_text") {
     control = <textarea {...shared} rows={5} className="control" value={text} onChange={(e) => onChange(e.target.value)} />;
   } else if (field.type === "select") {
@@ -505,7 +502,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
         type={INPUT_TYPES[field.type] ?? "text"}
         inputMode={field.type === "number" ? "decimal" : undefined}
         autoComplete={
-          field.type === "email" ? "email" : field.type === "phone" ? "tel" : AUTOCOMPLETE.find(([r]) => r.test(label))?.[1]
+          field.type === "email" ? "email" : field.type === "phone" ? "tel" : AUTOCOMPLETE.find(([r]) => r.test(plainText(label)))?.[1]
         }
         className="control"
         value={text}
@@ -517,7 +514,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
   return (
     <div data-field={field.id} className={`${span} flex flex-col`}>
       <label htmlFor={id} className="mb-2 text-sm font-medium">
-        <Linked text={label} />
+        <Styled text={label} />
         {mark}
       </label>
       {help}
