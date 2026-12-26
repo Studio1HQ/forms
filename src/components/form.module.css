@@ -211,10 +211,12 @@ button > .banner,
 .handle span {
   color: var(--quiet);
 }
+/* The box takes the room left after the address. It asks for little itself, so two side by side get the same width. */
 .handle input {
-  flex: 1;
+  flex: 1 1 0;
   align-self: stretch;
-  min-width: 0;
+  width: 0;
+  min-width: 4rem;
   background: none;
   outline: none;
 }
