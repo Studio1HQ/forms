@@ -231,20 +231,53 @@ button.card:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.125rem;
-  margin-inline: -0.5rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--hair);
+}
+/* The icon itself lines up with the boxes above, not the empty space around it. */
+.footer > :first-child {
+  margin-left: -0.5rem;
+}
+.footer > button:last-child {
+  margin-right: -0.5rem;
 }
 .required {
   display: flex;
   align-items: center;
   gap: 0.625rem;
   margin-left: 0.5rem;
-  padding: 0.375rem 0.5rem 0.375rem 1rem;
+  padding: 0.375rem 0 0.375rem 1rem;
   border-left: 1px solid var(--hair);
   cursor: pointer;
 }
-.choice {
+/* On phones it has a row of its own, with the switch at the right edge. */
+@container (max-width: 27rem) {
+  .required {
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin: 0.5rem 0 0;
+    padding: 0.75rem 0 0;
+    border-top: 1px solid var(--hair);
+    border-left: 0;
+  }
+  .footer > button:nth-last-child(2) {
+    margin-right: -0.5rem;
+  }
+}
+/* One choice being edited. The text has the same space above it as below, so it lines up with the marks beside it. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.option > input {
+  padding-top: 0.375rem;
+}
+.option > button {
+  margin-right: -0.5rem;
+}
+/* A setting: its text on the left, its switch at the right edge. */
+.setting {
   display: flex;
   align-items: center;
   justify-content: space-between;

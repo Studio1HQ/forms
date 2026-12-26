@@ -33,7 +33,7 @@ export function AnswerGhost({ field }: { field: Field }) {
       <span className={styles.ghost}>
         {options.slice(0, SHOWN).map((option, i) => (
           <span key={i} className={styles.choice}>
-            {type === "select" ? <span className="tabular-nums">{i + 1}.</span> : <SilverIcon name={mark} size={16} />}
+            {type === "select" ? <span className="w-4 flex-none tabular-nums">{i + 1}.</span> : <SilverIcon name={mark} size={16} />}
             {option}
           </span>
         ))}

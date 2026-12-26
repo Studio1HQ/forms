@@ -156,7 +156,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
         </label>
       )}
       {type === "github_star" && githubSignIn && (
-        <label className={styles.choice}>
+        <label className={styles.setting}>
           <span>
             Ask people to sign in to GitHub
             <span className="text-dim block text-sm">Proves the account is theirs. Without it they type their username, and its public stars are checked.</span>
@@ -272,9 +272,9 @@ function Range({ field, set }: { field: Field; set: (patch: Partial<Field>) => v
   );
   if (field.type === "rating") {
     return (
-      <div className="flex max-w-44 items-center gap-3">
-        Stars
-        {pick("Stars", max, 3, 10, (n) => set({ max: n }))}
+      <div className="flex items-center gap-3">
+        <span className="flex-none">Stars</span>
+        <div className="w-24 flex-none">{pick("Stars", max, 3, 10, (n) => set({ max: n }))}</div>
       </div>
     );
   }
@@ -304,7 +304,7 @@ function Options({ name, type, options, onChange }: OptionsProps) {
       <legend className={name === "Option" ? "sr-only" : "mb-2"}>{name}s</legend>
       <div ref={list} className="space-y-1">
         {options.map((option, i) => (
-          <div key={i} className="flex items-center gap-2.5">
+          <div key={i} className={styles.option}>
             <span className="grid w-5 flex-none place-items-center text-muted tabular-nums" aria-hidden="true">
               {mark ? <SilverIcon name={mark} size={18} /> : `${i + 1}.`}
             </span>

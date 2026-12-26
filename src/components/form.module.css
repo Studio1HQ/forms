@@ -134,6 +134,17 @@ button > .banner,
   gap: 1.25rem 1.375rem;
   margin-top: 1.5rem;
 }
+/* Choices and scales are tall and have text under them, so each question needs clear space around it, on short screens too. */
+.sheet .fields:has(fieldset) {
+  row-gap: 1.75rem;
+}
+/* A question and the hint under it read as one. */
+.fields :is(legend, label):has(+ [id$="-help"]) {
+  margin-bottom: 0.25rem;
+}
+.fields :is(legend, label, [id$="-help"]) {
+  text-wrap: pretty;
+}
 /* Thin outlines on a flat surface, with small corners. */
 .sheet :global(.control) {
   min-height: 2.375rem;
