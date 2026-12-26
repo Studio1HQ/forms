@@ -41,6 +41,7 @@ export default function Docs() {
                   <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form.</li>
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
+                  <li>For posters and slides, choose QR code on the Share page and download it as a PNG or SVG.</li>
                   <li>To let someone else see the responses, send them the viewer link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
                   <li>To work on forms with your team, create an <Link href="/settings/organization">organization</Link> in Settings and add people by email or with its invite link. Then add a form there or on its Share page. Each person has a role: viewers see forms and responses, editors also change and publish forms, admins also manage people and can delete any form, and owners can also rename or delete the organization. The invite link makes people viewers unless you choose editor.</li>
                 </ol>

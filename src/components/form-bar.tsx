@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, use, useRef, useState, type MouseEvent } from "react";
@@ -11,6 +12,9 @@ import { toned } from "./icon-button";
 import icon from "./icon-button.module.css";
 import { ResponsesMenu } from "./responses-menu";
 import { SilverIcon, SilverTones, type IconName } from "./silver";
+
+/** Loaded when it is first opened. */
+const QrDialog = dynamic(() => import("./qr-dialog").then((m) => m.QrDialog), { ssr: false });
 
 export type FormStatus = "draft" | "live" | "closed";
 export type EditorTab = "questions" | "design" | "settings";
@@ -62,11 +66,20 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
   const [copied, setCopied] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [qr, setQr] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
+  const linkMenu = useRef<HTMLDivElement>(null);
   const responses = use(FormContext)?.responses ?? 0;
   const waiting = busy || Boolean(editor?.busy);
 
+  /** Opens a menu under the button that was pressed. */
+  function under(target: HTMLElement, list: HTMLElement) {
+    const at = target.getBoundingClientRect();
+    Object.assign(list.style, { top: `${at.bottom + 6}px`, right: `${document.documentElement.clientWidth - at.right}px` });
+  }
+
   async function copyLink() {
+    linkMenu.current?.hidePopover();
     const done = await navigator.clipboard.writeText(`${window.location.origin}/f/${slug}`).then(() => true, () => false);
     setCopied(done ? "Copied" : "Couldn't copy");
     setTimeout(() => setCopied(""), 2000);
@@ -139,7 +152,7 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
             <a href={`/forms/${id}/preview`} target="_blank" className={icon.tool} data-spare={status === "live" || undefined} {...toned(TONE.preview)} aria-label="Preview" data-name="Preview" onClick={editor?.onPreview}>
               <SilverIcon name="preview" tone={TONE.preview} />
             </a>
-            <button type="button" className={`${icon.tool} ${styles.wide}`} {...toned(copied === "Copied" ? TONE.saved : TONE.link)} aria-label="Copy responder link" data-name={copied || "Copy responder link"} onClick={copyLink}>
+            <button type="button" className={`${icon.tool} ${styles.wide}`} {...toned(copied === "Copied" ? TONE.saved : TONE.link)} aria-label="Link and QR code" data-name={copied || "Link and QR code"} popoverTarget="form-link" onClick={(e) => under(e.currentTarget, linkMenu.current!)}>
               {copied === "Copied" ? <SilverIcon name="copied" tone={TONE.saved} /> : <SilverIcon name="link" tone={TONE.link} />}
               <span aria-live="polite" className="sr-only">
                 {copied}
@@ -154,10 +167,7 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
                 className="pill border border-line bg-transparent"
                 popoverTarget="form-status"
                 disabled={waiting}
-                onClick={(e) => {
-                  const box = e.currentTarget.getBoundingClientRect();
-                  Object.assign(menu.current!.style, { top: `${box.bottom + 6}px`, right: `${document.documentElement.clientWidth - box.right}px` });
-                }}
+                onClick={(e) => under(e.currentTarget, menu.current!)}
               >
                 Published
                 <ChevronDown size={16} aria-hidden="true" />
@@ -170,6 +180,25 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
           </div>
         )}
       </div>
+      {canEdit && (
+        <div ref={linkMenu} id="form-link" popover="auto" className={styles.menu}>
+          <button type="button" onClick={copyLink}>
+            <SilverIcon name="link" tone={TONE.link} />
+            Copy link
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              linkMenu.current?.hidePopover();
+              setQr(true);
+            }}
+          >
+            <SilverIcon name="qr" tone={TONE.preview} />
+            QR code
+          </button>
+        </div>
+      )}
+      {qr && <QrDialog link={`${window.location.origin}/f/${slug}`} title={title} live={status === "live"} onClose={() => setQr(false)} />}
       {status === "live" && canEdit && (
         <div ref={menu} id="form-status" popover="auto" className={styles.menu}>
           <a href={`/f/${slug}`} target="_blank" rel="noreferrer">

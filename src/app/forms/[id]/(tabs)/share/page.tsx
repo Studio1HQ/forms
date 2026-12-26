@@ -25,6 +25,7 @@ export default async function Share({ params }: PageProps<"/forms/[id]/share">) 
         <ShareForm
           origin={origin}
           slug={form.slug}
+          title={form.doc.title}
           label={form.doc.submitLabel}
           live={form.status === "live"}
           codes={referrals.filter((r) => r.active).map(({ name, code }) => ({ name, code }))}

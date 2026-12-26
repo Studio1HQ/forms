@@ -120,6 +120,10 @@ input.title:focus {
   color: var(--ink);
   font-size: 0.875rem;
 }
+/* An open menu covers its button's name. */
+:has(> .menu:popover-open) [popovertarget]::after {
+  display: none;
+}
 .menu > * {
   display: flex;
   align-items: center;

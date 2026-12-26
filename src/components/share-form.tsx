@@ -1,19 +1,24 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 import { embedCode, type EmbedKind } from "@/lib/embed-code";
 import { CopyButton } from "./copy-button";
 
-type Props = { origin: string; slug: string; label: string; live: boolean; codes: { name: string; code: string }[]; /** Shown under the link. */ children: ReactNode };
+/** Loaded when it is first opened. */
+const QrDialog = dynamic(() => import("./qr-dialog").then((m) => m.QrDialog), { ssr: false });
+
+type Props = { origin: string; slug: string; title: string; label: string; live: boolean; codes: { name: string; code: string }[]; /** Shown under the link. */ children: ReactNode };
 
 const KINDS: { kind: EmbedKind; label: string; about: string }[] = [
   { kind: "popup", label: "Popup", about: "A button that opens the form over your page. Style the button however you like." },
   { kind: "inline", label: "Inline", about: "The form sits inside your page and grows with its questions." },
 ];
 
-export function ShareForm({ origin, slug, label, live, codes, children }: Props) {
+export function ShareForm({ origin, slug, title, label, live, codes, children }: Props) {
   const [kind, setKind] = useState<EmbedKind>("popup");
   const [ref, setRef] = useState("");
+  const [qr, setQr] = useState(false);
   const link = `${origin}/f/${slug}${ref && `?ref=${ref}`}`;
   const code = embedCode(kind, { origin, slug, label, ref });
 
@@ -48,10 +53,14 @@ export function ShareForm({ origin, slug, label, live, codes, children }: Props)
         <h2 className="text-lg font-medium">Link for responders</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 pl-4">
           <p className="min-w-0 flex-1 basis-48 truncate text-sm" title={link}>
-          {link.replace(/^https?:\/\//, "")}
-        </p>
+            {link.replace(/^https?:\/\//, "")}
+          </p>
+          <button type="button" className="pill" onClick={() => setQr(true)}>
+            QR code
+          </button>
           <CopyButton text={link} label="Copy form link" />
         </div>
+        {qr && <QrDialog link={link} title={title} live={live} onClose={() => setQr(false)} />}
       </section>
 
       {children}
