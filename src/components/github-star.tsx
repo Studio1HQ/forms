@@ -3,7 +3,7 @@
 import { ArrowUpRight, CircleAlert, CircleCheck, LoaderCircle, Star } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/lib/client";
-import { parseGithubUser, reposOf, starTargets, type Field } from "@/lib/form";
+import { parseGithubUser, reposOf, starTargets, starVia, type Field } from "@/lib/form";
 import styles from "./form.module.css";
 
 /** "proof" is set after signing in from inside another site, where our cookie is blocked. */
@@ -109,10 +109,7 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
   // does, and it says where it goes: a button that names GitHub must not lead somewhere else unseen.
   const targets = starTargets(field);
   const hrefOf = (name: string) => targets.find((target) => target.repo === name)?.href ?? `https://github.com/${name}`;
-  const viaOf = (name: string) => {
-    const host = new URL(hrefOf(name)).hostname.replace(/^www\./, "");
-    return host === "github.com" ? "" : host;
-  };
+  const viaOf = (name: string) => starVia(hrefOf(name), name);
   const linkTo = (name: string) => (
     <a className="text-link break-words" href={`https://github.com/${name}`} target="_blank" rel="noreferrer">
       {name}

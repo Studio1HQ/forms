@@ -1,22 +1,14 @@
 import "server-only";
 import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { UPLOAD_DAYS, type StoredAnswer } from "./form";
+import { UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, type StoredAnswer } from "./form";
 
 const DAY = 86_400_000;
 /** A picture nobody sent a response with is deleted after this long: time enough to finish the form. */
-const UNSENT_MS = DAY / 8;
+const UNSENT_MS = UPLOAD_UNSENT_MINUTES * 60_000;
 
-/**
- * The most all pictures together may take, so they can't fill the database that holds everything else.
- * 200 MB is about a thousand pictures. UPLOADS_MAX_MB changes it.
- */
-const mostStored = () => (Number(process.env.UPLOADS_MAX_MB) || 200) * 1_000_000;
-/**
- * Everyone shares that space, so one account can't take it all: the forms a person made get half of it, and
- * their pictures that no response was sent with, which cost nothing to add, a fifth.
- */
-const SHARES = { owner: 1 / 2, unsent: 1 / 5 };
+/** The most all pictures together may take, so they can't fill the database that holds everything else. */
+const mostStored = () => (Number(process.env.UPLOADS_MAX_MB) || UPLOAD_STORE_MB) * 1_000_000;
 
 const t = schema.uploads;
 
@@ -34,11 +26,13 @@ export async function addUpload({ id: formId, ownerId }: { id: string; ownerId: 
   const theirs = sql`${forms.ownerId} = ${ownerId}`;
   const sum = (only?: ReturnType<typeof sql>) => (only ? sql<number>`coalesce(sum(${t.bytes}) filter (where ${only}), 0)` : sql<number>`coalesce(sum(${t.bytes}), 0)`).mapWith(Number);
   const [stored] = await db
-    .select({ all: sum(), owner: sum(theirs), unsent: sum(sql`${theirs} and ${t.submissionId} is null`) })
+    .select({ all: sum(), owner: sum(theirs), unsent: sum(sql`${theirs} and ${t.submissionId} is null`), unsentForm: sum(sql`${t.formId} = ${formId} and ${t.submissionId} is null`) })
     .from(t)
     .innerJoin(forms, eq(forms.id, t.formId));
   const most = mostStored();
-  const full = stored.all + jpeg.length > most ? "all" : stored.owner + jpeg.length > most * SHARES.owner ? "owner" : stored.unsent + jpeg.length > most * SHARES.unsent ? "unsent" : null;
+  // Two pictures that arrive together can both fit by this count. The next one is counted against both, so the space is passed by a few pictures at most.
+  const over = (held: number, share = 1) => held + jpeg.length > most * share;
+  const full = over(stored.all) ? "all" : over(stored.owner, UPLOAD_SHARES.owner) ? "owner" : over(stored.unsent, UPLOAD_SHARES.unsent) ? "unsent" : over(stored.unsentForm, UPLOAD_SHARES.unsentForm) ? "unsent on this form" : null;
   if (full) {
     const mb = (bytes: number) => Math.round(bytes / 1_000_000);
     console.error(`No room for a picture (${full}): ${mb(stored.all)} MB in all, ${mb(stored.owner)} MB for the owner of form ${formId}, ${mb(stored.unsent)} MB of that not sent. UPLOADS_MAX_MB is the limit for all.`);

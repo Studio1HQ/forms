@@ -111,6 +111,15 @@ export const UPLOAD_BYTES = 600_000;
 export const MAX_UPLOADS = 5;
 /** The most pictures a form takes in a day, one network sends to a form in an hour, and one network sends to all forms in an hour. */
 export const MOST_UPLOADS = { form: 500, person: 30, network: 60 };
+/** All pictures together take at most this much, unless UPLOADS_MAX_MB says otherwise. About a thousand pictures. */
+export const UPLOAD_STORE_MB = 200;
+/**
+ * Everyone shares that space, so no one can take it all. The forms one person made get half of it. Pictures that no
+ * response was sent with cost nothing to add, so they get less: a fifth for all of a person's forms, a tenth for one form.
+ * They are deleted after an hour, so what one network may send in an hour (MOST_UPLOADS) stays below both.
+ */
+export const UPLOAD_SHARES = { owner: 1 / 2, unsent: 1 / 5, unsentForm: 1 / 10 };
+export const UPLOAD_UNSENT_MINUTES = 60;
 /** When the pictures sent with a response are deleted. */
 export const uploadsEnd = (sentAt: Date) => new Date(sentAt.getTime() + UPLOAD_DAYS * 86_400_000);
 
@@ -249,6 +258,18 @@ export function starTargets(field: { repo: string; repos?: string[]; repoLinks?:
   return [field.repo, ...(field.repos ?? [])]
     .map((repo, i) => ({ repo, href: cleanLink(field.repoLinks?.[i] ?? "") || `https://github.com/${repo}` }))
     .filter((target) => target.repo);
+}
+
+/**
+ * Where a star button goes when that isn't the repository's own page on GitHub, to say so beside the button.
+ * "" when it is. Another page on GitHub is named in full: github.com alone would pass for the repository.
+ */
+export function starVia(href: string, repo: string): string {
+  const url = new URL(href);
+  const host = url.hostname.replace(/^www\./, "");
+  const path = url.pathname.replace(/\/+$/, "");
+  if (host !== "github.com") return host;
+  return path.toLowerCase() === `/${repo}`.toLowerCase() ? "" : `${host}${path}`;
 }
 
 /** A star check's own links, moved along with its repositories when those are tidied. Empty when there are none. */

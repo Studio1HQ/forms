@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
-import { cleanLink, formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, reposOf, starTargets, UPLOAD_DAYS, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf, pictureOf } from "./responses";
@@ -413,4 +413,23 @@ test("a star check's buttons can open the owner's own links", () => {
   const before = doc([{ ...star, repos: ["acme/two"], repoLinks: ["s.gy/one", "s.gy/two"] }]);
   assert.deepEqual(keepExtras(doc([{ ...star, label: "Your GitHub" }]), before).fields[0].repoLinks, ["https://s.gy/one", "https://s.gy/two"]);
   assert.equal(keepExtras(doc([{ ...star, repo: "other/repo" }]), before).fields[0].repoLinks, undefined);
+});
+
+test("a star button says where it goes unless that is the repository itself", () => {
+  assert.equal(starVia("https://github.com/acme/one", "acme/one"), "");
+  assert.equal(starVia("https://www.github.com/Acme/One/", "acme/one"), "");
+  assert.equal(starVia("https://studio1.s.gy/busbar", "acme/one"), "studio1.s.gy");
+  // Another page on GitHub isn't the repository.
+  assert.equal(starVia("https://github.com/someone/fork", "acme/one"), "github.com/someone/fork");
+  assert.equal(starVia("https://github.com/login/oauth/authorize?client_id=x", "acme/one"), "github.com/login/oauth/authorize");
+  assert.equal(starVia("https://github.com.example.com/acme/one", "acme/one"), "github.com.example.com");
+});
+
+test("one network can't fill the space for pictures that were never sent", () => {
+  // Such a picture is gone within the hour, so a network holds at most an hour's worth of them.
+  assert.ok(UPLOAD_UNSENT_MINUTES <= 60);
+  const store = UPLOAD_STORE_MB * 1_000_000;
+  assert.ok(MOST_UPLOADS.person * UPLOAD_BYTES < store * UPLOAD_SHARES.unsentForm);
+  assert.ok(MOST_UPLOADS.network * UPLOAD_BYTES < store * UPLOAD_SHARES.unsent);
+  assert.ok(UPLOAD_SHARES.unsentForm < UPLOAD_SHARES.unsent && UPLOAD_SHARES.unsent < UPLOAD_SHARES.owner && UPLOAD_SHARES.owner < 1);
 });

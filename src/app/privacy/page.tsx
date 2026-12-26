@@ -178,7 +178,7 @@ export default function Privacy() {
           body: (
             <ul>
               <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, the record of its views, banners and referral codes, and can&apos;t be undone.</li>
-              <li><b>Pictures sent with a response:</b> 40 days from the day the response is sent, then they are deleted. A picture that was added but never sent is deleted after three hours.</li>
+              <li><b>Pictures sent with a response:</b> 40 days from the day the response is sent, then they are deleted. A picture that was added but never sent is deleted after an hour.</li>
               <li><b>Login sessions:</b> they end after 30 days, or when you log out. Expired ones are cleared as people use the site.</li>
               <li><b>Attempt counters:</b> they stop counting within an hour and are cleared in the same way.</li>
               <li><b>Access requests:</b> until we remove them or you ask us to.</li>
