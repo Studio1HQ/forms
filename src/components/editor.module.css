@@ -13,6 +13,7 @@
 .item {
   position: relative;
   min-width: 0;
+  scroll-margin: 5rem 0 1rem;
 }
 /* Ways to add something, next to the card that is open. Under it where there is no room beside. */
 .beside {
@@ -56,6 +57,83 @@
 .cards {
   display: grid;
   gap: 0.75rem;
+  /* Cards that change places would make the browser scroll to follow one of them. */
+  overflow-anchor: none;
+}
+/* While a card is dragged, the others make room for it. */
+.cards[data-sorting] > .item {
+  transition: translate 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+.cards[data-sorting] > .item[data-held] {
+  z-index: 5;
+  transition: none;
+  will-change: translate;
+}
+.body {
+  position: relative;
+  transition: scale 180ms ease-out;
+}
+.item[data-held] .body {
+  scale: 1.012;
+}
+.item[data-held] .card {
+  border-color: #b4b9c1;
+  box-shadow:
+    0 2px 6px rgb(20 24 32 / 0.06),
+    0 16px 40px rgb(20 24 32 / 0.16);
+}
+/* The dots at the top of a card, to drag it by. Shown on hover, on the open card, and always on a touch screen. */
+.grip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 1.25rem;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0;
+  touch-action: none;
+  translate: -50% 0;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    color 150ms ease,
+    opacity 150ms ease;
+}
+.grip::before {
+  content: "";
+  width: 1.3125rem;
+  height: 0.625rem;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 0 / 0.4375rem 0.3125rem;
+}
+.body:hover > .grip,
+.grip:has(+ .card[data-open]),
+.grip:focus-visible,
+.item[data-held] .grip {
+  opacity: 1;
+}
+.grip:hover,
+.item[data-held] .grip {
+  color: var(--dim);
+}
+.grip:active {
+  cursor: grabbing;
+}
+.cards:disabled .grip {
+  display: none;
+}
+/* A finger needs a bigger handle, so it reaches into the space above the card. */
+@media (hover: none) {
+  .grip {
+    top: -0.375rem;
+    width: 6rem;
+    height: 1.75rem;
+    opacity: 1;
+  }
 }
 .card {
   position: relative;

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field, type FieldType, type ProfileSite } from "@/lib/form";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGithubProfile, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field, type FieldType, type ProfileSite } from "@/lib/form";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
@@ -15,6 +15,10 @@ type Props = {
   earlier: Field[];
   /** On sections, once a form has more than one: "Section 2 of 3". */
   tab?: string;
+  /** Its place among the others: "3 of 8". */
+  place: string;
+  /** What makes the handle at the top of the card drag it. */
+  grip: ComponentProps<"button">;
   open: boolean;
   onOpen: () => void;
   onChange: (field: Field) => void;
@@ -85,13 +89,15 @@ function RepoBox({ repo, label, onSave }: { repo: string; label?: string; onSave
 }
 
 /** One question, section, text, picture or video. Click to edit it in place. */
-export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders, githubSignIn }: Props) {
+export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders, githubSignIn }: Props) {
   const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
   const { type } = field;
   const question = isQuestion(type);
   const heading = type === "section" || type === "text";
   const sources = earlier.filter((f) => hasOptions(f.type) || f.type === "consent");
   const source = sources.find((f) => f.id === field.showIfField);
+  /** The question that already asks for the GitHub account a star check needs. */
+  const givenBy = earlier.find(isGithubProfile);
   const [asksIf, setAsksIf] = useState(false);
   const [ownLinks, setOwnLinks] = useState(Boolean(field.repoLinks?.some(Boolean)));
   /** The box for a repository's own link. "place" counts the first repository as 0. */
@@ -229,6 +235,11 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
           <span className="text-dim mt-2 block text-sm">People type their username after “{PROFILE_SITES[siteOf(field)].prefix}”. A link they paste is cut down to it.</span>
         </label>
       )}
+      {type === "github_star" && !field.signIn && givenBy && (
+        <p className="text-dim">
+          The GitHub account comes from “{givenBy.label || "Untitled question"}”, so people aren’t asked for it again. Those who left that empty get a box here, with the description above.
+        </p>
+      )}
       {type === "github_star" && githubSignIn && (
         <label className={styles.setting}>
           <span>
@@ -322,13 +333,35 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
           Shown if “{source.label}” is {field.showIfValue}
         </span>
       )}
+      {!source && field.showIfField && (
+        <span className="mt-3 flex items-center gap-2 text-sm text-bad">
+          <SilverIcon name="condition" size={18} />
+          Shown to everyone, because the choice it depends on is no longer above it
+        </span>
+      )}
     </button>
   );
 
+  const onGripKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    (e.key === "ArrowUp" ? onMoveUp : onMoveDown)?.();
+  };
+
   return (
-    <div className={`${styles.item} ${tab ? styles.tabbed : ""}`}>
+    <div data-sort={field.id} className={`${styles.item} ${tab ? styles.tabbed : ""}`}>
       {tab && <span className={styles.tab}>{tab}</span>}
-      {card}
+      <div className={styles.body}>
+        <button
+          type="button"
+          data-keep
+          className={styles.grip}
+          aria-label={`Move “${field.label || FIELD_LABELS[type]}”, ${place}. Drag it, or press the up and down arrow keys.`}
+          onKeyDown={onGripKey}
+          {...grip}
+        />
+        {card}
+      </div>
       {open && adders}
     </div>
   );
@@ -367,6 +400,8 @@ type OptionsProps = { name: "Option" | "Row" | "Column"; type?: FieldType; optio
 function Options({ name, type, options, onChange }: OptionsProps) {
   const list = useRef<HTMLDivElement>(null);
   const mark = type === "radio" ? "radio" : type === "checkboxes" ? "checkbox" : null;
+  // Wide enough for the longest number and its dot, so 20. or 100. stays on one line.
+  const markWidth = mark ? "1.25rem" : `max(1.25rem, ${String(options.length).length}ch + 0.375rem)`;
 
   function addAt(index: number, values = [""]) {
     onChange([...options.slice(0, index), ...values, ...options.slice(index)]);
@@ -374,12 +409,12 @@ function Options({ name, type, options, onChange }: OptionsProps) {
   }
 
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0" style={{ "--mark": markWidth } as CSSProperties}>
       <legend className={name === "Option" ? "sr-only" : "mb-2"}>{name}s</legend>
       <div ref={list} className="space-y-1">
         {options.map((option, i) => (
           <div key={i} className={styles.option}>
-            <span className="grid w-5 flex-none place-items-center text-muted tabular-nums" aria-hidden="true">
+            <span className={`grid w-(--mark) flex-none items-center whitespace-nowrap text-muted tabular-nums ${mark ? "justify-items-center" : "justify-items-end"}`} aria-hidden="true">
               {mark ? <SilverIcon name={mark} size={18} /> : `${i + 1}.`}
             </span>
             <input
@@ -406,7 +441,7 @@ function Options({ name, type, options, onChange }: OptionsProps) {
           </div>
         ))}
       </div>
-      <button type="button" className="mt-2 ml-7.5 py-1.5 text-dim hover:text-ink" onClick={() => addAt(options.length)}>
+      <button type="button" className="mt-2 ml-[calc(var(--mark)+0.625rem)] py-1.5 text-dim hover:text-ink" onClick={() => addAt(options.length)}>
         Add {name.toLowerCase()}
       </button>
     </fieldset>

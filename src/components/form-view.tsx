@@ -3,14 +3,14 @@
 import { Star } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { gridKey, isBlock, isGrid, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
+import { givenGithub, gridKey, isBlock, isGrid, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
 import { useSubmitType } from "@/lib/use-ready";
 import { videoPlayer } from "@/lib/video";
 import { tellHost } from "./embed-bridge";
 import styles from "./form.module.css";
 import { FormSheet } from "./form-sheet";
-import { GithubStar, type GithubAccess } from "./github-star";
+import { GithubStar, type GithubAccess, type GivenGithub } from "./github-star";
 import { Linked } from "./linked";
 import { PictureAnswer } from "./picture-answer";
 import { ReferralCode } from "./referral-code";
@@ -90,7 +90,10 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   const starSignIn = Boolean(star?.signIn && github.signIn);
   // What the star check last said is missing, "" when nothing is.
   const starsMissing = useRef("");
-  const filled = star && starSignIn && github.login ? { ...answers, [star.id]: github.login } : answers;
+  // One that comes after a question for their GitHub profile is answered by that.
+  const given = givenGithub(doc, answers);
+  const starName = starSignIn ? github.login : given?.username;
+  const filled = star && starName ? { ...answers, [star.id]: starName } : answers;
   const missing = validateAnswers(doc, filled).errors;
   const ready = !step.fields.some((f) => missing[f.id]);
 
@@ -110,11 +113,13 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     setErrors(left);
   }
 
-  /** When the stars that were missing are there, what was said about them under the question goes away. */
+  /** What was said about missing stars under the question follows the newest check, and goes away once they are there. */
   function starsMissingNow(text: string) {
     const before = starsMissing.current;
     starsMissing.current = text;
-    if (star && before && !text) clearError(star.id);
+    if (!star || !before) return;
+    if (!text) clearError(star.id);
+    else setErrors((now) => (now[star.id] === before ? { ...now, [star.id]: text } : now));
   }
 
   function setAnswer(id: string, value: AnswerValue) {
@@ -223,6 +228,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
               slug={slug}
               embed={embed}
               github={github}
+              given={field.id === star?.id ? given : null}
               onStarsMissing={starsMissingNow}
               referral={referral}
             />
@@ -290,19 +296,22 @@ type BlockProps = {
   slug: string | null;
   embed: boolean;
   github: GithubAccess;
+  given: GivenGithub;
   referral: string;
   onStarsMissing: (text: string) => void;
 };
 
-function FieldBlock({ field, value, error, onChange, slug, embed, github, referral, onStarsMissing }: BlockProps) {
+function FieldBlock({ field, value, error, onChange, slug, embed, github, given, referral, onStarsMissing }: BlockProps) {
   const id = `f-${field.id}`;
   const text = typeof value === "string" ? value : "";
-  const describedBy = [field.help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
+  // Its hint says how to type a username, which someone who already gave theirs doesn't do.
+  const hint = given ? "" : field.help;
+  const describedBy = [hint && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   const span = field.half ? "" : styles.wide;
   const label = field.label || "Untitled question";
 
   const mark = field.required && <span aria-hidden="true"> *</span>;
-  const help = field.help && (
+  const help = hint && (
     <p id={`${id}-help`} className="mb-2 text-sm text-dim">
       <Linked text={field.help} />
     </p>
@@ -453,7 +462,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
 
   let control: ReactNode;
   if (field.type === "github_star") {
-    control = <GithubStar field={field} value={text} onChange={onChange} slug={slug} github={github} referral={referral} embed={embed} onMissing={onStarsMissing} inputProps={shared} />;
+    control = <GithubStar field={field} value={text} onChange={onChange} slug={slug} github={github} given={given} referral={referral} embed={embed} onMissing={onStarsMissing} inputProps={shared} />;
   } else if (field.type === "referral_code") {
     control = <ReferralCode value={text} onChange={onChange} slug={slug} inputProps={shared} />;
   } else if (field.type === "profile") {

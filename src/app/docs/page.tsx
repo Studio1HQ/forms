@@ -67,7 +67,7 @@ export default function Docs() {
                   <tr><th scope="row">Agreement</th><td>A tick box, for example for your rules or privacy notice.</td></tr>
                   <tr><th scope="row">Social profile</th><td>A LinkedIn, X, Instagram or GitHub profile. People type their username or paste a link, and you get the full address.</td></tr>
                   <tr><th scope="row">Picture upload</th><td>One picture, such as a screenshot or a photo. It is deleted 40 days after the response is sent.</td></tr>
-                  <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository, or up to five repositories.</td></tr>
+                  <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository, or up to five repositories. If a Social profile question before it asks for their GitHub, that account is checked and people aren’t asked again.</td></tr>
                   <tr><th scope="row">Referral code</th><td>A code you created for a community or partner.</td></tr>
                 </tbody>
               </table>

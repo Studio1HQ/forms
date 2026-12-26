@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, CircleAlert, CircleCheck, LoaderCircle, Star } from "lucide-react";
+import { ArrowUpRight, CircleAlert, CircleCheck, LoaderCircle, RefreshCw, Star } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { parseGithubUser, reposOf, starTargets, starVia, type Field } from "@/lib/form";
@@ -9,12 +9,16 @@ import styles from "./form.module.css";
 /** "proof" is set after signing in from inside another site, where our cookie is blocked. */
 export type GithubAccess = { signIn: boolean; login: string | null; proof?: string };
 
+/** The account from an earlier question of the form, and that question. */
+export type GivenGithub = { username: string; from: Field } | null;
+
 type Props = {
   field: Field;
   value: string;
   onChange: (value: string) => void;
   slug: string | null;
   github: GithubAccess;
+  given: GivenGithub;
   referral: string;
   embed: boolean;
   /** Told what is missing, in words, each time a check says the stars aren't there. "" once they are, or when it isn't known. */
@@ -33,15 +37,16 @@ const PAUSE_MS = 700;
 /** GitHub can take a moment to list a new star, so someone who comes back is checked twice, this far apart. */
 const SECOND_LOOK_MS = 3000;
 
-export function GithubStar({ field, value, onChange, slug, github, referral, embed, onMissing, inputProps }: Props) {
+export function GithubStar({ field, value, onChange, slug, github, given, referral, embed, onMissing, inputProps }: Props) {
   // The username being checked, and the newest check, which is the only one whose answer is shown.
   const [checking, setChecking] = useState("");
   const newest = useRef(0);
   const [outcome, setOutcome] = useState<{ username: string; result: Result; text: string; starred: string[] } | null>(null);
-  // Signing in is for questions that ask for it. Everyone else types a username, whose stars are public.
+  // Signing in is for questions that ask for it. For everyone else the username is enough, since its stars are public:
+  // the one they gave earlier in the form, or the one they type here.
   const signIn = github.signIn && Boolean(field.signIn);
   const typed = value.trim();
-  const username = signIn ? (github.login ?? "") : parseGithubUser(typed);
+  const username = signIn ? (github.login ?? "") : (given?.username ?? parseGithubUser(typed));
   const current = outcome?.username === username ? outcome : null;
   const repos = reposOf(field);
   const repo = field.repo;
@@ -68,12 +73,13 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
 
   // Nobody has to press Check: a signed-in account is checked at once, a typed username when the typing pauses.
   const known = Boolean(current);
-  const typingLink = !signIn && LINK_STARTS.some((start) => start.startsWith(typed.toLowerCase()));
+  const pause = signIn || given ? 0 : PAUSE_MS;
+  const typingLink = !signIn && !given && LINK_STARTS.some((start) => start.startsWith(typed.toLowerCase()));
   useEffect(() => {
     if (!live || !username || known || typingLink) return;
-    const timer = setTimeout(() => checkFromEffect(username), signIn ? 0 : PAUSE_MS);
+    const timer = setTimeout(() => checkFromEffect(username), pause);
     return () => clearTimeout(timer);
-  }, [live, username, known, typingLink, signIn]);
+  }, [live, username, known, typingLink, pause]);
 
   // Someone told "not starred" goes to GitHub to star. When they come back, the check runs by itself.
   const waiting = live && current?.result === "not_starred";
@@ -131,9 +137,11 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
   const read = current?.result === "starred" || current?.result === "not_starred";
   const signInUrl = slug ? `/api/github/start?form=${slug}${referral && `&ref=${referral}`}` : undefined;
   const canCheck = live && Boolean(username) && !busy;
-  const offerCheck = canCheck && current?.result !== "starred";
+  // While it checks again, the message stays, so the button under it doesn't move.
+  const rechecking = busy && Boolean(current);
+  const offerCheck = (canCheck || rechecking) && current?.result !== "starred";
   // One repository has its button under the message: once it is known not to be starred, or from the start with a link of the owner's.
-  const offerStar = !several && Boolean(repo) && !busy && (current ? current.result === "not_starred" : Boolean(viaOf(repo)));
+  const offerStar = !several && Boolean(repo) && (!busy || rechecking) && (current ? current.result === "not_starred" : Boolean(viaOf(repo)));
 
   return (
     <div className="space-y-3">
@@ -158,6 +166,10 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
             Continue with GitHub
           </a>
         )
+      ) : given ? (
+        <p id={inputProps.id} aria-describedby={inputProps["aria-describedby"]} className="text-sm">
+          Your GitHub account is <strong className="font-medium">{given.username}</strong>, from your answer to “{given.from.label || "GitHub profile"}”. To use another account, change that answer.
+        </p>
       ) : (
         // A label, so a click on "github.com/" lands in the box.
         <label className={`control ${styles.handle}`}>
@@ -201,7 +213,7 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
         <p role="status">
           {!repo ? (
             "No repository chosen yet."
-          ) : busy ? (
+          ) : busy && !rechecking ? (
             `Checking ${username}’s stars…`
           ) : current ? (
             current.text
@@ -225,7 +237,7 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
                     {nameOf(name)}
                     {starred && <span className="sr-only"> is starred</span>}
                   </span>
-                  {(read || viaOf(name)) && !starred && !busy && starButton(name)}
+                  {(read || viaOf(name)) && !starred && (!busy || rechecking) && starButton(name)}
                 </li>
               );
             })}
@@ -235,8 +247,9 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
           <div className={styles.taskActions}>
             {offerStar && starButton(repo)}
             {offerCheck && (
-              <button type="button" className="pill" onClick={() => check(username)}>
-                {current ? "Check again" : several ? "Check stars" : "Check star"}
+              <button type="button" className="pill" aria-disabled={rechecking || undefined} onClick={() => !rechecking && check(username)}>
+                {current && <RefreshCw size={16} className={rechecking ? "animate-spin" : undefined} aria-hidden="true" />}
+                {current ? (rechecking ? "Checking…" : "Recheck") : several ? "Check stars" : "Check star"}
               </button>
             )}
           </div>

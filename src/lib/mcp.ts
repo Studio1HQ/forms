@@ -14,7 +14,7 @@ const field = z.object({
   type: z
     .enum(FIELD_TYPES)
     .describe(
-      "section starts a new step and is not a question. github_star checks that the person starred a repository. profile asks for a social profile on the site named in site: people type their username or paste a link, and the whole address is stored. upload takes one picture, such as a screenshot, which is deleted 40 days after the response. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
+      "section starts a new step and is not a question. github_star checks that the person starred a repository. It asks for their GitHub username, unless a profile question for github comes before it: then that account is used. profile asks for a social profile on the site named in site: people type their username or paste a link, and the whole address is stored. upload takes one picture, such as a screenshot, which is deleted 40 days after the response. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
     ),
   label: z.string().max(300).describe("The question, or the section title."),
   help: z.string().max(500).default("").describe("Hint under the question, only if the label isn't enough."),

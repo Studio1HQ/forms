@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
-import { cleanLink, formDocSchema, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf, pictureOf } from "./responses";
@@ -463,4 +463,25 @@ test("a profile question takes a username or a link, and stores the whole addres
   // An AI edit that doesn't name the site keeps it.
   const edited = keepExtras({ ...doc, fields: doc.fields.map((f) => ({ ...f, site: undefined })) }, doc);
   assert.equal(normalizeDoc(edited).fields[0].site, "x");
+});
+
+test("a star check uses the GitHub profile given before it", () => {
+  const profile = { ...newField("profile", "gh"), label: "GitHub profile", site: "github" as const };
+  const star = { ...newField("github_star", "star"), label: "GitHub username", repo: "acme/one", required: true };
+  const made = (fields: Field[]) => ({ ...normalizeDoc({ title: "T", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [] }), fields });
+  const starOf = (doc: FormDoc, answers: Record<string, unknown>) => validateAnswers(doc, answers).stored.find((a) => a.id === "star")?.value;
+  const doc = made([profile, star]);
+  assert.equal(starOf(doc, { gh: "octocat" }), "octocat");
+  assert.equal(starOf(doc, { gh: "https://github.com/octocat?tab=stars" }), "octocat");
+  // The profile wins over a username sent for the check itself, so the two can't differ.
+  assert.equal(starOf(doc, { gh: "octocat", star: "someone-else" }), "octocat");
+  // Left empty, or not a profile: the check asks for itself.
+  assert.equal(starOf(doc, { gh: "", star: "typed" }), "typed");
+  assert.equal(validateAnswers(doc, { gh: "" }).errors.star, "This is required.");
+  assert.equal(givenGithub(doc, { gh: "not a name" }), null);
+  // Only a GitHub profile, only one that comes first and is shown, and not when people sign in to GitHub.
+  assert.equal(givenGithub(made([{ ...profile, site: "x" as const }, star]), { gh: "octocat" }), null);
+  assert.equal(givenGithub(made([star, profile]), { gh: "octocat" }), null);
+  assert.equal(givenGithub(made([{ ...profile, showIfField: "no", showIfValue: "Yes" }, star]), { gh: "octocat" }), null);
+  assert.equal(givenGithub(made([profile, { ...star, signIn: true }]), { gh: "octocat" }), null);
 });

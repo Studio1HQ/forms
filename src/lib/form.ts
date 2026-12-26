@@ -530,6 +530,23 @@ function checkValue(field: Field, value: AnswerValue): string | null {
   }
 }
 
+/**
+ * The GitHub account someone gave before the star check, in a question for their GitHub profile, so it isn't asked twice.
+ * Null when there is none: no such question, one that was left empty or hidden, or a star check that asks for sign-in.
+ */
+export function givenGithub(doc: FormDoc, answers: Answers): { username: string; from: Field } | null {
+  let given: { username: string; from: Field } | null = null;
+  for (const field of visibleFields(doc, answers)) {
+    if (field.type === "github_star") return field.signIn ? null : given;
+    const value = answers[field.id];
+    if (given || !isGithubProfile(field) || typeof value !== "string") continue;
+    const username = parseProfile("github", value);
+    if (username) given = { username, from: field };
+  }
+  return null;
+}
+export const isGithubProfile = (field: Field) => field.type === "profile" && siteOf(field) === "github";
+
 /** Runs in the browser for quick feedback and again on the server, which is the one that counts. */
 export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
   const answers: Answers = {};
@@ -549,6 +566,9 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
       answers[field.id] = typeof value === "string" ? cleanCode(value) : "";
     } else answers[field.id] = typeof value === "string" ? value.trim() : "";
   }
+  const star = doc.fields.find((f) => f.type === "github_star");
+  const given = givenGithub(doc, answers);
+  if (star && given) answers[star.id] = given.username;
 
   const errors: Record<string, string> = {};
   const stored: StoredAnswer[] = [];

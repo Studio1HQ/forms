@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { api } from "@/lib/client";
 import { designOf, type Design } from "@/lib/design";
 import { MAX_FIELDS, newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
 import { planOf } from "@/lib/plans";
 import { useHistory } from "@/lib/use-history";
+import { useReorder } from "@/lib/use-reorder";
 import { AddBar } from "./add-bar";
 import { Banner } from "./art";
 import { DeleteDialog } from "./delete-dialog";
@@ -203,11 +205,32 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   }
   const copyOf = (field: Field): Field => ({ ...field, id: newId(field.type) });
 
-  function move(index: number, by: number) {
-    const fields = [...doc.fields];
-    const [field] = fields.splice(index, 1);
-    fields.splice(index + by, 0, field);
-    setFields(fields);
+  const place = (fieldId: string, to: number) =>
+    setDoc((now) => {
+      const from = now.fields.findIndex((f) => f.id === fieldId);
+      return { ...now, fields: now.fields.toSpliced(from, 1).toSpliced(to, 0, now.fields[from]) };
+    });
+
+  /** An open card can be taller than the window, so it is dragged closed and opens again where it lands. */
+  const reopen = useRef(false);
+  const { list, grip, glide } = useReorder<HTMLFieldSetElement>({
+    onLift: (fieldId) => {
+      reopen.current = selected === fieldId;
+      if (reopen.current) setSelected(null);
+    },
+    onDrop: (fieldId, to) => {
+      if (to !== null) place(fieldId, to);
+      if (reopen.current) setSelected(fieldId);
+    },
+    onPress: setSelected,
+  });
+
+  /** One step up or down, with the buttons or the arrow keys. The page follows the card. */
+  function step(fieldId: string, to: number) {
+    glide(fieldId, () => {
+      flushSync(() => place(fieldId, to));
+      list.current?.querySelector(`[data-sort="${CSS.escape(fieldId)}"]`)?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
   }
 
   function afterDelete() {
@@ -354,7 +377,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             </section>
 
             {/* Locked while the AI works, because its result replaces the whole form. */}
-            <fieldset disabled={asking} className={styles.cards}>
+            <fieldset ref={list} disabled={asking} className={styles.cards}>
               {design.banner && (
                 <div className="overflow-hidden rounded-xl">
                   <Banner design={design} />
@@ -381,11 +404,13 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
                   field={field}
                   earlier={doc.fields.slice(0, i)}
                   tab={tabOf(i)}
+                  place={`${i + 1} of ${doc.fields.length}`}
+                  grip={grip(field.id)}
                   open={selected === field.id}
                   onOpen={() => setSelected(field.id)}
                   onChange={updateField}
-                  onMoveUp={i > 0 ? () => move(i, -1) : undefined}
-                  onMoveDown={i < doc.fields.length - 1 ? () => move(i, 1) : undefined}
+                  onMoveUp={i > 0 ? () => step(field.id, i - 1) : undefined}
+                  onMoveDown={i < doc.fields.length - 1 ? () => step(field.id, i + 1) : undefined}
                   adders={adders}
                   githubSignIn={githubSignIn}
                   onDuplicate={() => insert([copyOf(field)], i)}
