@@ -105,19 +105,27 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
   useEffect(() => tellMissing(missing), [missing]);
 
   const several = repos.length > 1;
-  // The form's owner can send people through a link of their own, to count who went to star.
+  // The form's owner can send people through a link of their own, to count who went to star. Only the button
+  // does, and it says where it goes: a button that names GitHub must not lead somewhere else unseen.
   const targets = starTargets(field);
   const hrefOf = (name: string) => targets.find((target) => target.repo === name)?.href ?? `https://github.com/${name}`;
+  const viaOf = (name: string) => {
+    const host = new URL(hrefOf(name)).hostname.replace(/^www\./, "");
+    return host === "github.com" ? "" : host;
+  };
   const linkTo = (name: string) => (
-    <a className="text-link break-words" href={hrefOf(name)} target="_blank" rel="noreferrer">
+    <a className="text-link break-words" href={`https://github.com/${name}`} target="_blank" rel="noreferrer">
       {name}
     </a>
   );
   const starButton = (name: string) => (
-    <a className="pill pill-solid" href={hrefOf(name)} target="_blank" rel="noreferrer">
-      Star on GitHub
-      <ArrowUpRight size={16} aria-hidden="true" />
-    </a>
+    <span className={styles.starLink}>
+      <a className="pill pill-solid" href={hrefOf(name)} target="_blank" rel="noreferrer">
+        Star on GitHub
+        <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
+      {viaOf(name) && <span>Opens through {viaOf(name)}</span>}
+    </span>
   );
   // Once the stars were read, each repository is known to be starred or not.
   const read = current?.result === "starred" || current?.result === "not_starred";

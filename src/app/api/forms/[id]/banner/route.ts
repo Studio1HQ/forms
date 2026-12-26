@@ -3,7 +3,7 @@ import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
 import { isImageId } from "@/lib/design";
 import { getEditableForm } from "@/lib/forms";
-import { allow, fail, isSameOrigin } from "@/lib/http";
+import { allow, fail, isSameOrigin, readBytes } from "@/lib/http";
 
 const MAX_BYTES = 500_000;
 const KEPT = 30;
@@ -18,8 +18,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return fail(413, "This picture is too large.");
   if (!(await allow("banner", user.id, 60, 3600))) return fail(429, "Too many uploads. Try again later.");
 
-  const bytes = Buffer.from(await request.arrayBuffer());
-  if (bytes.length > MAX_BYTES) return fail(413, "This picture is too large.");
+  const bytes = await readBytes(request, MAX_BYTES);
+  if (!bytes) return fail(413, "This picture is too large.");
   if (bytes.subarray(0, 3).toString("hex") !== "ffd8ff") return fail(400, "Choose a JPG, PNG or WebP picture.");
 
   const db = await getDb();

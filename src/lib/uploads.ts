@@ -4,14 +4,19 @@ import { getDb, schema } from "@/db";
 import { UPLOAD_DAYS, type StoredAnswer } from "./form";
 
 const DAY = 86_400_000;
-/** A picture nobody sent a response with is deleted after this long. */
-const UNSENT_MS = DAY;
+/** A picture nobody sent a response with is deleted after this long: time enough to finish the form. */
+const UNSENT_MS = DAY / 8;
 
 /**
  * The most all pictures together may take, so they can't fill the database that holds everything else.
  * 200 MB is about a thousand pictures. UPLOADS_MAX_MB changes it.
  */
 const mostStored = () => (Number(process.env.UPLOADS_MAX_MB) || 200) * 1_000_000;
+/**
+ * Everyone shares that space, so one account can't take it all: the forms a person made get half of it, and
+ * their pictures that no response was sent with, which cost nothing to add, a fifth.
+ */
+const SHARES = { owner: 1 / 2, unsent: 1 / 5 };
 
 const t = schema.uploads;
 
@@ -21,13 +26,22 @@ const t = schema.uploads;
  */
 export const clearUploads = async () => (await getDb()).delete(t).where(lt(t.expiresAt, sql`now()`));
 
-/** Stores a picture someone is about to send with their response. Returns its id, or nothing when the storage is full. */
-export async function addUpload(formId: string, fieldId: string, jpeg: Buffer): Promise<string | null> {
+/** Stores a picture someone is about to send with their response. Returns its id, or nothing when there is no room for it. */
+export async function addUpload({ id: formId, ownerId }: { id: string; ownerId: string }, fieldId: string, jpeg: Buffer): Promise<string | null> {
   const db = await getDb();
   await clearUploads();
-  const [{ stored }] = await db.select({ stored: sql<number>`coalesce(sum(${t.bytes}), 0)`.mapWith(Number) }).from(t);
-  if (stored + jpeg.length > mostStored()) {
-    console.error(`Uploads are full: ${Math.round(stored / 1_000_000)} MB stored. Raise UPLOADS_MAX_MB or wait for pictures to be deleted.`);
+  const { forms } = schema;
+  const theirs = sql`${forms.ownerId} = ${ownerId}`;
+  const sum = (only?: ReturnType<typeof sql>) => (only ? sql<number>`coalesce(sum(${t.bytes}) filter (where ${only}), 0)` : sql<number>`coalesce(sum(${t.bytes}), 0)`).mapWith(Number);
+  const [stored] = await db
+    .select({ all: sum(), owner: sum(theirs), unsent: sum(sql`${theirs} and ${t.submissionId} is null`) })
+    .from(t)
+    .innerJoin(forms, eq(forms.id, t.formId));
+  const most = mostStored();
+  const full = stored.all + jpeg.length > most ? "all" : stored.owner + jpeg.length > most * SHARES.owner ? "owner" : stored.unsent + jpeg.length > most * SHARES.unsent ? "unsent" : null;
+  if (full) {
+    const mb = (bytes: number) => Math.round(bytes / 1_000_000);
+    console.error(`No room for a picture (${full}): ${mb(stored.all)} MB in all, ${mb(stored.owner)} MB for the owner of form ${formId}, ${mb(stored.unsent)} MB of that not sent. UPLOADS_MAX_MB is the limit for all.`);
     return null;
   }
   const [{ id }] = await db

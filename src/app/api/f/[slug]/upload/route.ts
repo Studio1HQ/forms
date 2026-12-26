@@ -1,6 +1,6 @@
 import { MOST_UPLOADS, UPLOAD_BYTES } from "@/lib/form";
 import { getFormBySlug } from "@/lib/forms";
-import { allow, clientIp, fail } from "@/lib/http";
+import { allow, clientIp, fail, readBytes } from "@/lib/http";
 import { addUpload } from "@/lib/uploads";
 
 /**
@@ -15,7 +15,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   if (!form.doc.fields.some((f) => f.id === fieldId && f.type === "upload")) return fail(404, "This question doesn't take a picture.");
 
   if (Number(request.headers.get("content-length")) > UPLOAD_BYTES) return fail(413, "This picture is too large.");
-  if (!(await allow("upload", `${form.id}|${clientIp(request)}`, MOST_UPLOADS.person, 3600))) {
+  const ip = clientIp(request);
+  // One network gets so many on one form, and so many on all forms together.
+  if (!(await allow("upload", `${form.id}|${ip}`, MOST_UPLOADS.person, 3600)) || !(await allow("upload-network", ip, MOST_UPLOADS.network, 3600))) {
     return fail(429, "Too many pictures from this network. Try again in an hour.");
   }
   // A form can't be used to fill the storage.
@@ -23,9 +25,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     return fail(429, "This form has taken too many pictures today. Try again tomorrow.");
   }
 
-  const bytes = Buffer.from(await request.arrayBuffer());
-  if (bytes.length > UPLOAD_BYTES) return fail(413, "This picture is too large.");
+  const bytes = await readBytes(request, UPLOAD_BYTES);
+  if (!bytes) return fail(413, "This picture is too large.");
   if (bytes.subarray(0, 3).toString("hex") !== "ffd8ff") return fail(400, "Choose a JPG, PNG or WebP picture.");
-  const id = await addUpload(form.id, fieldId, bytes);
+  const id = await addUpload(form, fieldId, bytes);
   return id ? Response.json({ id }) : fail(503, "Pictures can't be added right now. Try again later.");
 }

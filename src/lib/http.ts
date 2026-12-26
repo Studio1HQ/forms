@@ -28,6 +28,28 @@ export async function readJson(request: Request, maxBytes = 200_000): Promise<un
   }
 }
 
+/**
+ * The body of a request as bytes, or nothing when it is larger than "most". Reading stops at that point,
+ * so a body that says nothing about its size, or lies about it, is never held whole.
+ */
+export async function readBytes(request: Request, most: number): Promise<Buffer | null> {
+  if (Number(request.headers.get("content-length")) > most) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    size += value.byteLength;
+    if (size > most) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+}
+
 // On Cloudflare the visitor can put anything at the start of x-forwarded-for, but not in cf-connecting-ip.
 export const clientIp = (request: Request) =>
   (onWorkers && request.headers.get("cf-connecting-ip")) ||

@@ -243,7 +243,7 @@ export const uploads = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
     fieldId: text("field_id").notNull(),
-    /** Empty until the response is sent. A picture that never gets one is deleted after a day. */
+    /** Empty until the response is sent. A picture that never gets one is deleted after three hours. */
     submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
     jpeg: text("jpeg").notNull(),
     bytes: integer("bytes").notNull(),

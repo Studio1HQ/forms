@@ -109,8 +109,8 @@ export const UPLOAD_DAYS = 40;
 export const UPLOAD_BYTES = 600_000;
 /** The most picture upload questions in one form. */
 export const MAX_UPLOADS = 5;
-/** The most pictures a form takes in a day, and one network in an hour. */
-export const MOST_UPLOADS = { form: 1000, person: 30 };
+/** The most pictures a form takes in a day, one network sends to a form in an hour, and one network sends to all forms in an hour. */
+export const MOST_UPLOADS = { form: 500, person: 30, network: 60 };
 /** When the pictures sent with a response are deleted. */
 export const uploadsEnd = (sentAt: Date) => new Date(sentAt.getTime() + UPLOAD_DAYS * 86_400_000);
 

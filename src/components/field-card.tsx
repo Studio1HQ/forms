@@ -197,7 +197,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
               Use my own links for the buttons
             </button>
           )}
-          {ownLinks && <p className="text-dim text-sm">People who press “Star on GitHub” go through your link, so you can count them. The stars are still checked on the repository itself.</p>}
+          {ownLinks && <p className="text-dim text-sm">People who press “Star on GitHub” go through your link, so you can count them. The button says which site it opens. The stars are still checked on the repository itself.</p>}
         </div>
       )}
       {type === "github_star" && githubSignIn && (
