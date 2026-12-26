@@ -92,6 +92,9 @@ export default async function Requests({ searchParams }: PageProps<"/settings/re
                 {label}
               </Link>
             ))}
+            <Link href="/settings/accounts" className="pill">
+              Accounts
+            </Link>
           </nav>
         )}
         {view === "customers" ? <Customers /> : view === "access" ? <Access /> : <Mine user={user} kind={REQUEST_KINDS.find((k) => !k.setup && k.id === kind)?.id} />}

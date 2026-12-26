@@ -3,7 +3,7 @@ import { cache } from "react";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, isReferralCode } from "./form";
-import { planOf } from "./plans";
+import { currentPlan, planOf } from "./plans";
 import { can, EDITING_ROLES, type Role } from "./roles";
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
@@ -72,8 +72,10 @@ export const getFormBySlug = cache(async (slug: string) => {
 
 export const ownerPlan = cache(async (ownerId: string) => {
   const db = await getDb();
-  const [owner] = await db.select({ plan: schema.users.plan }).from(schema.users).where(eq(schema.users.id, ownerId));
-  return planOf(owner?.plan ?? "free");
+  const { plan, planUntil, creditsResetAt } = schema.users;
+  const [owner] = await db.select({ plan, planUntil, creditsResetAt }).from(schema.users).where(eq(schema.users.id, ownerId));
+  // Their plan may have run out since they last opened One Forms.
+  return owner ? currentPlan(owner) : planOf("free");
 });
 
 /** Finds a code that is currently accepted. */

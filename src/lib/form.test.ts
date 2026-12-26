@@ -6,6 +6,7 @@ import { formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, par
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf } from "./responses";
+import { addMonths, currentPlan, planDates, settled } from "./plans";
 import { can, grantable, ROLES } from "./roles";
 import { askedIn, fillIn } from "./questions";
 import { TEMPLATES } from "./templates";
@@ -318,4 +319,33 @@ test("each role in an organization can do what the one below it can, and more", 
   assert.deepEqual(grantable("owner"), ["owner", "admin", "editor", "viewer"]);
   assert.deepEqual(grantable("admin"), ["admin", "editor", "viewer"]);
   assert.deepEqual([grantable("editor"), grantable("viewer"), grantable(undefined)], [[], [], []]);
+});
+
+test("a paid plan ends, and its credits are made new each month", () => {
+  const at = (text: string) => new Date(`${text}T00:00:00Z`);
+  // The 31st becomes the last day of a shorter month, and a year is twelve months.
+  assert.deepEqual(addMonths(at("2027-01-31"), 1), at("2027-02-28"));
+  assert.deepEqual(addMonths(at("2026-12-26"), 1), at("2027-01-26"));
+
+  // A month ends before its credits would be made new. A year gets new ones every month.
+  assert.deepEqual(planDates("monthly", at("2026-12-26")), { planUntil: at("2027-01-26"), creditsResetAt: null });
+  assert.deepEqual(planDates("yearly", at("2026-12-26")), { planUntil: at("2027-12-26"), creditsResetAt: at("2027-01-26") });
+
+  const yearly = { plan: "starter", planUntil: at("2027-12-26"), creditsResetAt: at("2027-01-26") };
+  assert.equal(settled(yearly, at("2027-01-25")), null);
+  assert.deepEqual(settled(yearly, at("2027-01-26")), { credits: 175, creditsResetAt: at("2027-02-26") });
+  // Nobody opened the account for three months: the credits are made new once, not three times over.
+  assert.deepEqual(settled(yearly, at("2027-04-10")), { credits: 175, creditsResetAt: at("2027-04-26") });
+  // The last month has no day after it.
+  assert.deepEqual(settled({ ...yearly, creditsResetAt: at("2027-11-26") }, at("2027-11-27")), { credits: 175, creditsResetAt: null });
+
+  // A plan that ran out stays for two days, then the account is on Free with no credits.
+  const monthly = { plan: "growth", planUntil: at("2027-01-26"), creditsResetAt: null };
+  assert.equal(settled(monthly, at("2027-01-27")), null);
+  assert.deepEqual(settled(monthly, at("2027-01-28")), { plan: "free", planPeriod: null, planUntil: null, creditsResetAt: null, credits: 0 });
+  assert.equal(currentPlan(monthly, at("2027-01-27")).id, "growth");
+  assert.equal(currentPlan(monthly, at("2027-02-01")).id, "free");
+  // Free accounts, and paid ones from before plans had an end, are left alone.
+  assert.equal(settled({ plan: "free", planUntil: null, creditsResetAt: null }), null);
+  assert.equal(settled({ plan: "scale", planUntil: null, creditsResetAt: null }), null);
 });

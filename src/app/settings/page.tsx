@@ -10,6 +10,8 @@ import { PLANS } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Profile" };
 
+const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+
 /** Where the link in the email that confirms an address leads, too. */
 export default async function Profile({ searchParams }: PageProps<"/settings">) {
   const user = await requireUser();
@@ -36,8 +38,10 @@ export default async function Profile({ searchParams }: PageProps<"/settings">) 
           <Link href="/settings/plans" className={styles.line}>
             <span>
               {plan.name} plan
+              {user.planUntil && plan.id !== "free" && ` until ${day.format(user.planUntil)}`}
               <small>
                 {user.credits} {user.credits === 1 ? "credit" : "credits"} left
+                {user.creditsResetAt && plan.id !== "free" && `. You get ${plan.credits} new ones on ${day.format(user.creditsResetAt)}`}
               </small>
             </span>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -199,11 +199,15 @@ Prices and credits are in `src/lib/plans.ts`. New accounts get 30 credits once. 
 
 Which Claude model makes an edit is set in `src/lib/ai-models.ts`. Small changes to an existing form go to a cheaper model, and building a form, long briefs and changes to the whole form go to the best one. People on the free plan get the better model for small changes too. If the cheaper model's answer can't be used, the next better one tries. Every edit logs its model and token counts as `AI edit: …`, which is what the real cost per credit is worked out from. Starting a form is free. People in India see prices in rupees first, and anyone can switch to dollars.
 
-Payments don't update accounts yet, and monthly credits aren't added automatically. After someone pays, and again each month, run:
+A paid plan has an end, and its credits are made new each month: see `settled` in `src/lib/plans.ts` and `src/lib/billing.ts`.
 
-```sql
-update users set plan = 'starter', credits = credits + 175 where email = 'person@example.com';
-```
+- **Setting a plan:** `setPlan` is the one way an account gets a plan. It gives the plan's full credits, in place of what was left, and sets the plan to end a month or a year later. Paying again for the same plan before it ends adds the time to what was already paid for, and the new credits come when that time starts.
+- **Each month of a yearly plan:** the credits go back to the plan's number. Unused ones don't carry over.
+- **When the time paid for is over:** the account goes back to Free with no credits, two days later, so a late payment doesn't take the plan away.
+- Nothing runs on a timer. An account is brought up to date when its owner opens a page, and a form reads its owner's current plan each time.
+- `plan_changes` keeps every change: who it was for, who or what made it, and until when.
+
+No payment provider is connected yet. After someone pays, a Studio1 member sets their plan under Settings → Requests → Accounts. When a provider is added, its webhook calls `setPlan` with `source` set to the provider's name, `until` to the end of the paid period, and `ref` to the event's id, which makes an event that arrives twice count once.
 
 ### Not built yet
 

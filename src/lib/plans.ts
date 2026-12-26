@@ -22,6 +22,48 @@ export type Plan = (typeof PLANS)[number];
 
 export const planOf = (id: string): Plan => PLANS.find((plan) => plan.id === id) ?? PLANS[0];
 
+export const PERIODS = ["monthly", "yearly"] as const;
+
+/** What an account keeps about its plan. Free accounts, and paid ones from before plans had an end, have no dates. */
+export type PlanState = { plan: string; planUntil: Date | null; creditsResetAt: Date | null };
+
+/** A payment that arrives late doesn't take the plan away at once. */
+export const GRACE_DAYS = 2;
+const DAY_MS = 86_400_000;
+
+/** The same day some months on. The 31st becomes the last day of a shorter month. */
+export function addMonths(date: Date, months: number) {
+  const next = new Date(date);
+  next.setUTCMonth(next.getUTCMonth() + months, 1);
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  next.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  return next;
+}
+
+/** When a plan that starts on a day is paid until, and when its credits are next made new. Credits never outlast the plan. */
+export function planDates(period: Period, from: Date) {
+  const planUntil = addMonths(from, period === "yearly" ? 12 : 1);
+  const next = addMonths(from, 1);
+  return { planUntil, creditsResetAt: next < planUntil ? next : null };
+}
+
+/**
+ * What time has changed about an account, or null if nothing has.
+ * - The plan ran out: back to Free, and the paid credits go with it.
+ * - A month of a longer plan has passed: the credits are made new, not added to what is left.
+ */
+export function settled({ plan, planUntil, creditsResetAt }: PlanState, now = new Date()) {
+  if (plan === "free" || !planUntil) return null;
+  if (planUntil.getTime() + GRACE_DAYS * DAY_MS <= now.getTime()) return { plan: "free", planPeriod: null, planUntil: null, creditsResetAt: null, credits: 0 };
+  if (!creditsResetAt || creditsResetAt > now || now >= planUntil) return null;
+  let next = creditsResetAt;
+  for (let months = 1; next <= now; months++) next = addMonths(creditsResetAt, months);
+  return { credits: planOf(plan).credits, creditsResetAt: next < planUntil ? next : null };
+}
+
+/** The plan that counts right now, for an account nobody has opened since its plan ran out. */
+export const currentPlan = (state: PlanState, now = new Date()): Plan => planOf(settled(state, now)?.plan ?? state.plan);
+
 /** The first plan with the button to the owner's own site. */
 export const DONE_LINK_PLAN = PLANS.find((plan) => plan.doneLink)!.name;
 

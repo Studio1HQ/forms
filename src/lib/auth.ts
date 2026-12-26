@@ -10,11 +10,13 @@ import { and, eq, lt, notExists } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { NOT_A_MEMBER, mayEnter, teamCodeWorks } from "./access";
+import { settleAccount } from "./billing";
 import { emailLater } from "./email";
 import { confirmEmail, passwordChanged, resetPassword, welcome } from "./email-templates";
 import { allow, clearCounters, clientIp, isSameOrigin } from "./http";
 import { claimInvites } from "./orgs";
 import { LOCAL_TEST_USER, OPEN_LOGIN_PATH, openLogin } from "./open-login";
+import { settled } from "./plans";
 import { hashPassword, verifyPassword } from "./password-hash";
 import { isReady, keysOf } from "./providers";
 
@@ -114,6 +116,8 @@ function create(db: Awaited<ReturnType<typeof getDb>>) {
       additionalFields: {
         credits: { type: "number", input: false, defaultValue: 30 },
         plan: { type: "string", input: false, defaultValue: "free" },
+        planUntil: { type: "date", input: false, required: false },
+        creditsResetAt: { type: "date", input: false, required: false },
       },
     },
     session: { expiresIn: 30 * DAY, disableSessionRefresh: true },
@@ -243,8 +247,12 @@ export const getUser = cache(async () => {
   if (!requestHeaders.get("cookie")?.includes("one-forms")) return null;
   const session = await (await getAuth()).api.getSession({ headers: requestHeaders });
   if (!session || !mayEnter(session.user.email)) return null;
-  const { id, name, email, emailVerified, credits, plan } = session.user;
-  return { id, name, email, emailVerified, credits, plan };
+  const { id, name, email, emailVerified } = session.user;
+  const date = (value: unknown) => (value ? new Date(value as string | Date) : null);
+  const state = { plan: session.user.plan, credits: session.user.credits, planUntil: date(session.user.planUntil), creditsResetAt: date(session.user.creditsResetAt) };
+  // A plan that ran out, or a new month of credits. Almost always nothing is due, and then this asks the database nothing.
+  const now = (settled(state) && (await settleAccount(id))) || state;
+  return { id, name, email, emailVerified, credits: now.credits, plan: now.plan, planUntil: now.planUntil, creditsResetAt: now.creditsResetAt };
 });
 
 export async function requireUser() {

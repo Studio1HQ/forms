@@ -2,6 +2,7 @@ import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, u
 import type { FormDoc, StoredAnswer } from "@/lib/form";
 // A relative path, because drizzle-kit reads this file too and doesn't know "@/".
 import { LINK_ROLES, ROLES } from "../lib/roles";
+import { PERIODS } from "../lib/plans";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -17,8 +18,35 @@ export const users = pgTable("users", {
   credits: integer("credits").notNull().default(30),
   /** An id from lib/plans.ts. */
   plan: text("plan").notNull().default("free"),
+  /** How a paid plan is paid. Empty on Free. */
+  planPeriod: text("plan_period", { enum: PERIODS }),
+  /** A paid plan is paid until then. After it the account goes back to Free: see "settled" in lib/plans.ts. */
+  planUntil: timestamp("plan_until", { withTimezone: true }),
+  /** When the credits are next made new. Empty when the plan ends first. */
+  creditsResetAt: timestamp("credits_reset_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/** Every time an account's plan was set, and by what. lib/billing.ts writes these. */
+export const planChanges = pgTable(
+  "plan_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    plan: text("plan").notNull(),
+    period: text("period", { enum: PERIODS }),
+    until: timestamp("until", { withTimezone: true }),
+    /** "team" for a Studio1 member, or the name of the payment provider. */
+    source: text("source").notNull(),
+    /** The member who did it. */
+    byUserId: uuid("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    /** The payment provider's id for the event. Unique, so an event that arrives twice counts once. */
+    ref: text("ref").unique(),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("plan_changes_user_idx").on(t.userId, t.createdAt)],
+);
 
 /** Better Auth reads and writes this table and the next two. */
 export const sessions = pgTable(
