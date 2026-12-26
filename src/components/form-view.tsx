@@ -3,7 +3,7 @@
 import { Star } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { gridKey, isBlock, isGrid, scaleOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
+import { gridKey, isBlock, isGrid, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
 import { useSubmitType } from "@/lib/use-ready";
 import { videoPlayer } from "@/lib/video";
@@ -456,6 +456,24 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, referr
     control = <GithubStar field={field} value={text} onChange={onChange} slug={slug} github={github} referral={referral} embed={embed} onMissing={onStarsMissing} inputProps={shared} />;
   } else if (field.type === "referral_code") {
     control = <ReferralCode value={text} onChange={onChange} slug={slug} inputProps={shared} />;
+  } else if (field.type === "profile") {
+    const site = siteOf(field);
+    control = (
+      // A label, so a click on the start of the address lands in the box.
+      <label className={`control ${styles.handle}`}>
+        <span>{PROFILE_SITES[site].prefix}</span>
+        <input
+          {...shared}
+          value={text}
+          placeholder="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          // A link typed or pasted in becomes its username, as soon as it has one.
+          onChange={(e) => onChange((e.target.value.includes("/") && parseProfile(site, e.target.value)) || e.target.value.replace(/^\s*@/, ""))}
+        />
+      </label>
+    );
   } else if (field.type === "upload") {
     control = <PictureAnswer fieldId={field.id} name={label} value={text} onChange={onChange} slug={slug} inputProps={shared} />;
   } else if (field.type === "long_text") {

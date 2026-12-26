@@ -65,6 +65,7 @@ export default function Docs() {
                   <tr><th scope="row">Email, phone, link, number, date</th><td>Checked for the right format before a response is accepted.</td></tr>
                   <tr><th scope="row">Dropdown, single choice, multiple choice</th><td>Only the options you list.</td></tr>
                   <tr><th scope="row">Agreement</th><td>A tick box, for example for your rules or privacy notice.</td></tr>
+                  <tr><th scope="row">Social profile</th><td>A LinkedIn, X, Instagram or GitHub profile. People type their username or paste a link, and you get the full address.</td></tr>
                   <tr><th scope="row">Picture upload</th><td>One picture, such as a screenshot or a photo. It is deleted 40 days after the response is sent.</td></tr>
                   <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository, or up to five repositories.</td></tr>
                   <tr><th scope="row">Referral code</th><td>A code you created for a community or partner.</td></tr>

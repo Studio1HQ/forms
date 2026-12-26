@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { bannerPrompt } from "./design";
-import { cleanLink, formDocSchema, keepExtras, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { linkParts } from "./links";
 import { personOf, pictureOf } from "./responses";
@@ -426,10 +426,41 @@ test("a star button says where it goes unless that is the repository itself", ()
 });
 
 test("one network can't fill the space for pictures that were never sent", () => {
-  // Such a picture is gone within the hour, so a network holds at most an hour's worth of them.
+  // Such a picture is gone within the hour. The limits count in hours that follow each other, so a network can
+  // send two hours' worth close together, and hold that many at once.
   assert.ok(UPLOAD_UNSENT_MINUTES <= 60);
   const store = UPLOAD_STORE_MB * 1_000_000;
-  assert.ok(MOST_UPLOADS.person * UPLOAD_BYTES < store * UPLOAD_SHARES.unsentForm);
-  assert.ok(MOST_UPLOADS.network * UPLOAD_BYTES < store * UPLOAD_SHARES.unsent);
+  assert.ok(2 * MOST_UPLOADS.person * UPLOAD_BYTES < store * UPLOAD_SHARES.unsentForm);
+  assert.ok(2 * MOST_UPLOADS.network * UPLOAD_BYTES < store * UPLOAD_SHARES.unsent);
   assert.ok(UPLOAD_SHARES.unsentForm < UPLOAD_SHARES.unsent && UPLOAD_SHARES.unsent < UPLOAD_SHARES.owner && UPLOAD_SHARES.owner < 1);
+});
+
+test("a profile question takes a username or a link, and stores the whole address", () => {
+  // The username alone, with an @, or any link to the profile.
+  for (const typed of ["asha_rao", "@asha_rao", "x.com/asha_rao", "https://x.com/asha_rao?s=20", "https://twitter.com/asha_rao/status/1", "https://mobile.twitter.com/asha_rao", " www.x.com/@asha_rao/ "]) {
+    assert.equal(parseProfile("x", typed), "asha_rao", typed);
+  }
+  for (const typed of ["asha-rao-12ab", "linkedin.com/in/asha-rao-12ab", "https://www.linkedin.com/in/asha-rao-12ab/", "https://in.linkedin.com/in/asha-rao-12ab?utm_source=share"]) {
+    assert.equal(parseProfile("linkedin", typed), "asha-rao-12ab", typed);
+  }
+  for (const typed of ["asha.rao", "@asha.rao", "instagram.com/asha.rao", "https://www.instagram.com/asha.rao/?hl=en"]) assert.equal(parseProfile("instagram", typed), "asha.rao", typed);
+  assert.equal(parseProfile("github", "https://github.com/octocat/hello-world"), "octocat");
+  // Another site's link, a page that isn't a profile, and names the site doesn't allow.
+  for (const [site, typed] of [["x", "https://instagram.com/asha"], ["x", "asha rao"], ["x", "a_name_longer_than_fifteen"], ["linkedin", "https://www.linkedin.com/company/acme"], ["linkedin", "https://x.com/asha"], ["instagram", ".asha"], ["instagram", "asha..rao"], ["x", ""], ["x", "https://x.com/"]] as const) {
+    assert.equal(parseProfile(site, typed), "", `${site}: ${typed}`);
+  }
+  assert.equal(profileUrl("linkedin", "asha-rao-12ab"), "https://www.linkedin.com/in/asha-rao-12ab");
+  assert.equal(profileUrl("instagram", "@asha.rao"), "https://www.instagram.com/asha.rao");
+
+  const doc = normalizeDoc({ title: "", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [{ ...newField("profile", "x"), label: "X profile", site: "x", half: true }, { ...newField("profile", "li"), label: "LinkedIn profile", required: true }, { ...newField("short_text", "name"), label: "Name", site: "x" }] });
+  // LinkedIn when no site is given. Other questions have no site. A profile can sit beside another question.
+  assert.deepEqual(doc.fields.map((f) => [f.site, f.half]), [["x", true], ["linkedin", false], [undefined, false]]);
+  const { errors, stored } = validateAnswers(doc, { x: "https://twitter.com/asha_rao", li: " asha-rao-12ab ", name: "Asha" });
+  assert.deepEqual([errors, stored.map((a) => a.value)], [{}, ["https://x.com/asha_rao", "https://www.linkedin.com/in/asha-rao-12ab", "Asha"]]);
+  // The stored address is taken again as it is.
+  assert.deepEqual(validateAnswers(doc, { x: "https://x.com/asha_rao", li: "https://www.linkedin.com/in/asha-rao-12ab", name: "Asha" }).errors, {});
+  assert.deepEqual(validateAnswers(doc, { x: "https://example.com/asha", li: "", name: "Asha" }).errors, { x: "Enter your X username, or paste the link to your profile.", li: "This is required." });
+  // An AI edit that doesn't name the site keeps it.
+  const edited = keepExtras({ ...doc, fields: doc.fields.map((f) => ({ ...f, site: undefined })) }, doc);
+  assert.equal(normalizeDoc(edited).fields[0].site, "x");
 });

@@ -1,4 +1,4 @@
-import { FIELD_LABELS, isGrid, reposOf, scaleOf, type Field } from "@/lib/form";
+import { FIELD_LABELS, isGrid, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field } from "@/lib/form";
 import styles from "./editor.module.css";
 import { SilverIcon } from "./silver";
 
@@ -62,7 +62,7 @@ export function AnswerGhost({ field }: { field: Field }) {
   return (
     <span className={styles.ghost}>
       <span className={styles.line} data-long={type === "long_text" || undefined}>
-        {type === "github_star" ? reposOf(field).join(", ") || "No repository chosen" : `${FIELD_LABELS[type]}${type === "short_text" || type === "long_text" ? " text" : ""}`}
+        {type === "github_star" ? reposOf(field).join(", ") || "No repository chosen" : type === "profile" ? `${PROFILE_SITES[siteOf(field)].prefix}username` : `${FIELD_LABELS[type]}${type === "short_text" || type === "long_text" ? " text" : ""}`}
       </span>
     </span>
   );

@@ -121,13 +121,19 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
         Star on GitHub
         <ArrowUpRight size={16} aria-hidden="true" />
       </a>
-      {viaOf(name) && <span>Opens through {viaOf(name)}</span>}
+      {viaOf(name) && <span>via {viaOf(name)}</span>}
     </span>
   );
+  // With a link of the owner's, the button is the one way to the repository, so every click goes through it.
+  // It is there from the start, since the name beside it is only text.
+  const nameOf = (name: string) => (viaOf(name) ? <span className="break-words">{name}</span> : linkTo(name));
   // Once the stars were read, each repository is known to be starred or not.
   const read = current?.result === "starred" || current?.result === "not_starred";
   const signInUrl = slug ? `/api/github/start?form=${slug}${referral && `&ref=${referral}`}` : undefined;
   const canCheck = live && Boolean(username) && !busy;
+  const offerCheck = canCheck && current?.result !== "starred";
+  // One repository has its button under the message: once it is known not to be starred, or from the start with a link of the owner's.
+  const offerStar = !several && Boolean(repo) && !busy && (current ? current.result === "not_starred" : Boolean(viaOf(repo)));
 
   return (
     <div className="space-y-3">
@@ -203,7 +209,7 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
             "Checks run on the published form."
           ) : (
             <>
-              Star {several ? "these repositories" : linkTo(repo)} on GitHub.{" "}
+              Star {several ? "these repositories" : nameOf(repo)} on GitHub.{" "}
               {signIn ? `We check ${several ? "them" : "it"} once you’re signed in.` : `We check ${several ? "them" : "it"} as soon as you enter your username or profile link.`}
             </>
           )}
@@ -216,21 +222,23 @@ export function GithubStar({ field, value, onChange, slug, github, referral, emb
                 <li key={name} data-starred={starred || undefined}>
                   {starred ? <CircleCheck size={16} aria-hidden="true" /> : <Star size={16} aria-hidden="true" />}
                   <span>
-                    {linkTo(name)}
+                    {nameOf(name)}
                     {starred && <span className="sr-only"> is starred</span>}
                   </span>
-                  {read && !starred && !busy && starButton(name)}
+                  {(read || viaOf(name)) && !starred && !busy && starButton(name)}
                 </li>
               );
             })}
           </ul>
         )}
-        {canCheck && current?.result !== "starred" && (
+        {(offerStar || offerCheck) && (
           <div className={styles.taskActions}>
-            {!several && current?.result === "not_starred" && starButton(repo)}
-            <button type="button" className="pill" onClick={() => check(username)}>
-              {current ? "Check again" : several ? "Check stars" : "Check star"}
-            </button>
+            {offerStar && starButton(repo)}
+            {offerCheck && (
+              <button type="button" className="pill" onClick={() => check(username)}>
+                {current ? "Check again" : several ? "Check stars" : "Check star"}
+              </button>
+            )}
           </div>
         )}
       </div>

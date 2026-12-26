@@ -17,6 +17,7 @@ export const FIELD_TYPES = [
   "email",
   "phone",
   "url",
+  "profile",
   "number",
   "upload",
   "consent",
@@ -45,6 +46,7 @@ export const FIELD_LABELS: Record<FieldType, string> = {
   email: "Email",
   phone: "Phone",
   url: "Link",
+  profile: "Social profile",
   number: "Number",
   upload: "Picture upload",
   consent: "Agreement",
@@ -67,6 +69,19 @@ export const canBeHalf = (type: FieldType) => isQuestion(type) && !FULL_WIDTH.in
 
 /** One choice in a grid. The answer to a grid is a list of these. */
 export const gridKey = (row: string, column: string) => `${row}: ${column}`;
+
+/**
+ * The sites a profile question can ask for. People see the start of the address and type the rest, their username.
+ * A link they paste is cut down to that. "id" says what a username on the site looks like.
+ */
+export const PROFILE_SITES = {
+  linkedin: { name: "LinkedIn", prefix: "linkedin.com/in/", url: "https://www.linkedin.com/in/", hosts: ["linkedin.com"], id: /^[\p{L}\p{N}_%-]{3,100}$/u },
+  x: { name: "X", prefix: "x.com/", url: "https://x.com/", hosts: ["x.com", "twitter.com"], id: /^[A-Za-z0-9_]{1,15}$/ },
+  instagram: { name: "Instagram", prefix: "instagram.com/", url: "https://www.instagram.com/", hosts: ["instagram.com"], id: /^(?!\.)(?!.*\.\.)[A-Za-z0-9._]{1,30}(?<!\.)$/ },
+  github: { name: "GitHub", prefix: "github.com/", url: "https://github.com/", hosts: ["github.com"], id: /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i },
+} as const;
+export type ProfileSite = keyof typeof PROFILE_SITES;
+export const PROFILE_SITE_IDS = Object.keys(PROFILE_SITES) as [ProfileSite, ...ProfileSite[]];
 
 /**
  * Flat, with "" meaning "not set". The AI's structured output uses this same shape, so generated and
@@ -101,6 +116,8 @@ export const fieldSchema = z.object({
    * counts clicks. In the order of "repo" and then "repos", with "" for the repository's own page. Read them with starTargets.
    */
   repoLinks: z.array(z.string().max(300)).max(10).optional(),
+  /** Social profile: which site it asks for. LinkedIn when missing. */
+  site: z.enum(PROFILE_SITE_IDS).optional(),
 });
 
 /** A picture someone uploads with their answer is deleted this many days after they send it. lib/uploads.ts does that. */
@@ -115,10 +132,11 @@ export const MOST_UPLOADS = { form: 500, person: 30, network: 60 };
 export const UPLOAD_STORE_MB = 200;
 /**
  * Everyone shares that space, so no one can take it all. The forms one person made get half of it. Pictures that no
- * response was sent with cost nothing to add, so they get less: a fifth for all of a person's forms, a tenth for one form.
- * They are deleted after an hour, so what one network may send in an hour (MOST_UPLOADS) stays below both.
+ * response was sent with cost nothing to add, so they get less: two fifths for all of a person's forms, a fifth for one form.
+ * They are deleted after an hour. The hourly limits (MOST_UPLOADS) count in hours that follow each other, so one network
+ * can send two hours' worth in a few minutes, at the end of one and the start of the next. Even that stays below both.
  */
-export const UPLOAD_SHARES = { owner: 1 / 2, unsent: 1 / 5, unsentForm: 1 / 10 };
+export const UPLOAD_SHARES = { owner: 1 / 2, unsent: 2 / 5, unsentForm: 1 / 5 };
 export const UPLOAD_UNSENT_MINUTES = 60;
 /** When the pictures sent with a response are deleted. */
 export const uploadsEnd = (sentAt: Date) => new Date(sentAt.getTime() + UPLOAD_DAYS * 86_400_000);
@@ -210,6 +228,33 @@ export function parseGithubUser(input: string): string {
   return isGithubUsername(name) ? name : "";
 }
 
+/** The site a profile question asks for. */
+export const siteOf = (field: { site?: ProfileSite }): ProfileSite => field.site ?? "linkedin";
+
+/**
+ * The username in what someone typed for a profile question: the username itself, "@name", or a link to the
+ * profile on that site. Returns "" for anything else, such as a link to another site or to a page that isn't a profile.
+ */
+export function parseProfile(site: ProfileSite, input: string): string {
+  const { prefix, hosts, id } = PROFILE_SITES[site];
+  let rest = input.trim();
+  const link = rest.match(/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)?([a-z0-9-]+\.[a-z]{2,})\/(.*)$/i);
+  if (link) {
+    // On LinkedIn a profile is under "in/". A company's page is not a profile.
+    const under = prefix.slice(prefix.indexOf("/") + 1);
+    if (!(hosts as readonly string[]).includes(link[1].toLowerCase()) || !link[2].toLowerCase().startsWith(under)) return "";
+    rest = link[2].slice(under.length);
+  }
+  const name = rest.replace(/^@/, "").split(/[/?#]/)[0];
+  return id.test(name) ? name : "";
+}
+
+/** The full address of a profile, which is what is stored and shown to the form's people. "" when there is no username in it. */
+export function profileUrl(site: ProfileSite, input: string): string {
+  const name = parseProfile(site, input);
+  return name ? `${PROFILE_SITES[site].url}${name}` : "";
+}
+
 export function newField(type: FieldType, id: string): Field {
   return {
     id,
@@ -289,6 +334,7 @@ function extras(field: Field): Partial<Field> {
     ...(type === "rating" && { max }),
     ...(type === "image" && { media: isImageId(media) ? media : "" }),
     ...(type === "video" && { media: videoPlayer(media) ? media.trim() : "" }),
+    ...(type === "profile" && { site: siteOf(field) }),
     ...(type === "github_star" && field.signIn && { signIn: true }),
     ...(type === "github_star" && moreRepos(field).length > 0 && { repos: moreRepos(field) }),
     ...(type === "github_star" && linksFor(field).length > 0 && { repoLinks: linksFor(field) }),
@@ -314,7 +360,9 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
       // The links belong to the repositories in their places, so they stay only while those do.
       const sameRepos = before?.repo === field.repo && (repos ?? []).join() === (before.repos ?? []).join();
       const repoLinks = field.repoLinks ?? (sameRepos ? before?.repoLinks : undefined);
-      return media || signIn || repos || repoLinks ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }) } : field;
+      // A profile question keeps its site when the change doesn't name one.
+      const site = field.site ?? before?.site;
+      return media || signIn || repos || repoLinks || site ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }), ...(site && { site }) } : field;
     }),
   };
 }
@@ -458,6 +506,8 @@ function checkValue(field: Field, value: AnswerValue): string | null {
       return z.url({ protocol: /^https?$/ }).safeParse(text).success ? null : "Enter a full link starting with https://";
     case "number":
       return Number.isFinite(Number(text)) ? null : "Enter a number.";
+    case "profile":
+      return parseProfile(siteOf(field), text) ? null : `Enter your ${PROFILE_SITES[siteOf(field)].name} username, or paste the link to your profile.`;
     case "upload":
       // The answer is the id the server gave the picture. Whether it is this form's is checked when the response is sent.
       return isImageId(text) ? null : "Add the picture again.";
@@ -492,6 +542,9 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
     } else if (field.type === "github_star") {
       // A profile link is stored as its username. Anything else stays as typed, and is refused below.
       answers[field.id] = typeof value === "string" ? parseGithubUser(value) || value.trim() : "";
+    } else if (field.type === "profile") {
+      // Stored as the whole address, however it was typed. Anything else stays as typed, and is refused below.
+      answers[field.id] = typeof value === "string" ? profileUrl(siteOf(field), value) || value.trim() : "";
     } else if (field.type === "referral_code") {
       answers[field.id] = typeof value === "string" ? cleanCode(value) : "";
     } else answers[field.id] = typeof value === "string" ? value.trim() : "";

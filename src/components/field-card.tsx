@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, reposOf, scaleOf, type Field, type FieldType } from "@/lib/form";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field, type FieldType, type ProfileSite } from "@/lib/form";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
@@ -47,6 +47,7 @@ const TYPE_ICONS: Record<FieldType, IconName> = {
   email: "email",
   phone: "phone",
   url: "link",
+  profile: "people",
   number: "number",
   upload: "file",
   consent: "agreement",
@@ -101,7 +102,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
     return (
       ownLinks && (
         <>
-          <input type="url" className="control" aria-label={`Link for repository ${place + 1}`} placeholder="Link its button opens, such as a short link" maxLength={300} value={value} onChange={(e) => change(e.target.value)} />
+          <input type="url" className="control" aria-label={`Link for repository ${place + 1}`} placeholder="https://" maxLength={300} value={value} onChange={(e) => change(e.target.value)} />
           {value.trim() && !cleanLink(value) && <p className="text-bad">Use a full link that starts with https://</p>}
         </>
       )
@@ -113,6 +114,7 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
     const fresh = newField(next, field.id);
     set({
       type: next,
+      ...(next === "profile" && !field.label && { label: `${PROFILE_SITES[siteOf(field)].name} profile` }),
       options: hasOptions(next) || isGrid(next) ? (field.options.some(Boolean) ? field.options : fresh.options) : field.options,
       rows: isGrid(next) ? (field.rows ?? fresh.rows) : undefined,
       min: fresh.min,
@@ -167,24 +169,29 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
 
       {type === "github_star" && (
         <div className="grid gap-2">
-          <label className="block">
-            <span className="mb-2 block">{field.repos?.length ? "Repositories people must star" : "Repository people must star"}</span>
-            <RepoBox key={field.repo} repo={field.repo} onSave={(repo) => set({ repo })} />
-          </label>
-          {linkBox(0)}
-          {(field.repos ?? []).map((repo, i) => {
+          <span>{field.repos?.length ? "Repositories people must star" : "Repository people must star"}</span>
+          {[field.repo, ...(field.repos ?? [])].map((repo, place) => {
+            // "i" is its place among the further repositories.
+            const i = place - 1;
             const others = (change: (list: string[]) => string[]) => set({ repos: change([...(field.repos ?? [])]) });
             // A repository takes its own link with it when it goes.
-            const remove = () => set({ repos: (field.repos ?? []).toSpliced(i, 1), ...(field.repoLinks && { repoLinks: field.repoLinks.toSpliced(i + 1, 1) }) });
+            const remove = () => set({ repos: (field.repos ?? []).toSpliced(i, 1), ...(field.repoLinks && { repoLinks: field.repoLinks.toSpliced(place, 1) }) });
             return (
               // The place is part of the key, so an empty box that was just added keeps the cursor.
-              <Fragment key={`${i} ${repo}`}>
-                <div className="flex items-center gap-2">
-                  <RepoBox repo={repo} label={`Repository ${i + 2}`} onSave={(next) => others((list) => list.with(i, next))} />
-                  <IconButton icon="remove" name={`Remove repository ${i + 2}`} onClick={remove} />
-                </div>
-                {linkBox(i + 1)}
-              </Fragment>
+              // With links of their own, each repository is a box that says which line is checked and which is opened.
+              <div key={place === 0 ? "first" : `${i} ${repo}`} className={ownLinks ? "border-hair grid gap-2 rounded border p-3" : "grid gap-2"}>
+                {ownLinks && <span className="text-dim text-sm">Repository {place + 1}: its stars are checked on GitHub</span>}
+                {place === 0 ? (
+                  <RepoBox key={field.repo} repo={field.repo} label="Repository 1" onSave={(next) => set({ repo: next })} />
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <RepoBox repo={repo} label={`Repository ${place + 1}`} onSave={(next) => others((list) => list.with(i, next))} />
+                    <IconButton icon="remove" name={`Remove repository ${place + 1}`} onClick={remove} />
+                  </div>
+                )}
+                {ownLinks && <span className="text-dim text-sm">Link its “Star on GitHub” button opens. Leave it empty to open GitHub.</span>}
+                {linkBox(place)}
+              </div>
             );
           })}
           {reposOf(field).length > 0 && (field.repos?.length ?? 0) < MAX_REPOS - 1 && !field.repos?.includes("") && (
@@ -197,8 +204,30 @@ export function FieldCard({ formId, field, earlier, tab, open, onOpen, onChange,
               Use my own links for the buttons
             </button>
           )}
-          {ownLinks && <p className="text-dim text-sm">People who press “Star on GitHub” go through your link, so you can count them. The button says which site it opens. The stars are still checked on the repository itself.</p>}
+          {ownLinks && <p className="text-dim text-sm">People go to GitHub through your link, so you can count the clicks. The button says which site it opens.</p>}
         </div>
+      )}
+      {type === "profile" && (
+        <label className="block">
+          <span className="mb-2 block">Site</span>
+          <select
+            className="control"
+            value={siteOf(field)}
+            onChange={(e) => {
+              const site = e.target.value as ProfileSite;
+              // The label follows the site until it has been written by hand.
+              const named = Object.values(PROFILE_SITES).some((s) => field.label === `${s.name} profile`);
+              set({ site, ...((!field.label || named) && { label: `${PROFILE_SITES[site].name} profile` }) });
+            }}
+          >
+            {PROFILE_SITE_IDS.map((site) => (
+              <option key={site} value={site}>
+                {PROFILE_SITES[site].name}
+              </option>
+            ))}
+          </select>
+          <span className="text-dim mt-2 block text-sm">People type their username after “{PROFILE_SITES[siteOf(field)].prefix}”. A link they paste is cut down to it.</span>
+        </label>
       )}
       {type === "github_star" && githubSignIn && (
         <label className={styles.setting}>

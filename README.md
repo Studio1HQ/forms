@@ -24,6 +24,7 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Templates:** more than 130, suggested as you describe the form.
 - **AI editing:** ask for a change in plain words.
 - **Sections and conditions:** multi-step forms that show only the relevant questions.
+- **Social profiles:** a question for a LinkedIn, X, Instagram or GitHub profile shows the start of the address, takes a username or a pasted link, and stores the full address.
 - **Picture uploads:** a question can take one picture, such as a screenshot. Pictures are shrunk in the browser, shown only to the people of the form, and deleted 40 days after the response.
 - **GitHub star checks:** confirm that a respondent has starred your repository, or up to five of them. The "Star on GitHub" buttons can open your own short links, to count clicks.
 - **Referral codes:** see which community or partner each registration came from.
@@ -122,7 +123,7 @@ scripts/          Cloudflare build script
 - Edits save automatically, including on a live form.
 - A section starts a new step. If its condition isn't met, all its questions stay hidden.
 - **Design** sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres.
-- A **Picture upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after an hour. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 500 pictures a day. All pictures together take at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database. Of that, the forms one person made get half, and their pictures that were never sent with a response a fifth (a tenth on one form). One network can send 30 pictures an hour to a form and 60 to all forms, which stays below those shares.
+- A **Picture upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after an hour. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 500 pictures a day. All pictures together take at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database. Of that, the forms one person made get half, and their pictures that were never sent with a response two fifths (a fifth on one form). One network can send 30 pictures an hour to a form and 60 to all forms. Two hours' worth of that, sent close together, still stays below those shares, as long as `UPLOADS_MAX_MB` is 200 or more.
 
 ### GitHub star checks
 
