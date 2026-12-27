@@ -1,3 +1,5 @@
+import { BANNER, bannerFile, COVER, isImageId, type Design } from "./design";
+
 const SIZES = [1600, 1200, 800];
 const MAX_BYTES = 400_000;
 
@@ -48,7 +50,70 @@ export async function uploadAnswer(slug: string, fieldId: string, file: File): P
 export async function uploadPicture(formId: string, file: File): Promise<{ id: string; percent: number; error?: undefined } | { error: string }> {
   const picture = await toJpeg(file);
   if (!picture) return { error: NOT_A_PICTURE };
-  const res = await fetch(`/api/forms/${formId}/banner`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: picture.blob }).catch(() => null);
+  const sent = await send(formId, picture.blob);
+  return sent.error === undefined ? { id: sent.id, percent: picture.percent } : sent;
+}
+
+async function send(formId: string, blob: Blob): Promise<{ id: string; error?: undefined } | { error: string }> {
+  const res = await fetch(`/api/forms/${formId}/banner`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob }).catch(() => null);
   const data = await res?.json().catch(() => null);
-  return res?.ok ? { id: data.id, percent: picture.percent } : { error: data?.error ?? NOT_SENT };
+  return res?.ok ? { id: data.id } : { error: data?.error ?? NOT_SENT };
+}
+
+function canvasOf(width: number, height: number) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d")!;
+  context.imageSmoothingQuality = "high";
+  return { canvas, context };
+}
+
+function averageOf(canvas: HTMLCanvasElement) {
+  const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  return [0, 1, 2].map((channel) => Math.round(data.filter((_, i) => i % 4 === channel).reduce((sum, value) => sum + value, 0) / (data.length / 4)));
+}
+
+/**
+ * Makes the picture for a form's link from its banner, and uploads it. Apps show about twice as wide as high and cut off
+ * the rest, which would take the ends off a banner. So all of it is shown, and its colours fill the rest. The arts are
+ * only colours, so they are stretched over the whole picture. Returns its id, or null.
+ */
+export async function makeCover(formId: string, design: Design): Promise<string | null> {
+  const { banner, bannerX = 50, bannerY = 50 } = design;
+  const image = Object.assign(new Image(), { src: bannerFile(banner) });
+  if (!(await image.decode().then(() => true, () => false))) return null;
+
+  // The part of the picture that the form shows.
+  const { width, height } = COVER;
+  const tall = isImageId(banner) ? Math.round((width * (design.bannerHeight ?? BANNER.percent)) / 100) : height;
+  const strip = canvasOf(width, tall);
+  const scale = Math.max(width / image.naturalWidth, tall / image.naturalHeight);
+  const [w, h] = isImageId(banner) ? [image.naturalWidth * scale, image.naturalHeight * scale] : [width, tall];
+  strip.context.drawImage(image, ((width - w) * bannerX) / 100, ((tall - h) * bannerY) / 100, w, h);
+
+  const { canvas, context } = canvasOf(width, height);
+  const top = (height - tall) / 2;
+  // Above and below, the colours along that edge go on, and turn into their average further out.
+  for (const [edge, y] of [[0, 0], [tall - 4, height - top]]) {
+    if (top <= 0) break;
+    let row = canvasOf(8, 1).canvas;
+    row.getContext("2d")!.drawImage(strip.canvas, 0, edge, width, 4, 0, 0, 8, 1);
+    const [r, g, b] = averageOf(row);
+    // Doubling it step by step keeps it soft. Safari has no blur for canvases.
+    while (row.width < width / 2) {
+      const next = canvasOf(row.width * 2, 1);
+      next.context.drawImage(row, 0, 0, next.canvas.width, 1);
+      row = next.canvas;
+    }
+    context.drawImage(row, 0, y, width, top);
+    const fade = context.createLinearGradient(0, edge ? y : top, 0, edge ? height : 0);
+    fade.addColorStop(0, `rgb(${r} ${g} ${b} / 0)`);
+    fade.addColorStop(1, `rgb(${r} ${g} ${b})`);
+    context.fillStyle = fade;
+    context.fillRect(0, y, width, top);
+  }
+  context.drawImage(strip.canvas, 0, top);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  if (!blob) return null;
+  const sent = await send(formId, blob);
+  return sent.error === undefined ? sent.id : null;
 }

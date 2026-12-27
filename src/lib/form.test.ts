@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
-import { bannerPrompt } from "./design";
+import { bannerKey, bannerPrompt, coverPicture, designOf, needsCover, type Design } from "./design";
 import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { blocksOf, linkParts, plainBlocks, plainText, styledRuns, type Run } from "./links";
@@ -554,6 +554,28 @@ test("each repository of a star check keeps its own picture", () => {
   assert.equal(repoPictures?.length, 2);
   const moved = keepExtras({ ...saved, fields: [{ ...plain, repo: "acme/two", repos: ["acme/new", "acme/one"] }] }, saved).fields[0];
   assert.deepEqual(starTargets(moved).map((t) => t.picture), [two, "", one]);
+});
+
+test("a form's link shows its banner, or its owner's own picture", () => {
+  const [banner, cover, other] = ["3913cfc6-7069-4167-8f00-3ca5720d9e08", "c72ee747-7872-43c9-9154-6efa5a9f81ec", "0f9f3f0c-1b7e-4c53-8a51-6a3f1b1c2d3e"];
+  const plain: Design = { theme: "light", banner };
+  assert.equal(coverPicture({ theme: "light", banner: "" }), null);
+  // Until one is made, the banner itself.
+  assert.deepEqual(coverPicture(plain), { url: `/api/banners/${banner}` });
+  assert.deepEqual(coverPicture({ ...plain, banner: "glow" }), { url: "/email/glow.jpg" });
+  const made = { ...plain, cover, coverOf: bannerKey(plain) };
+  assert.deepEqual(coverPicture(made), { url: `/api/banners/${cover}`, width: 1200, height: 630 });
+  assert.deepEqual([needsCover(plain), needsCover(made), needsCover({ ...made, bannerY: 10 }), needsCover({ ...made, theme: "dark" })], [true, false, true, false]);
+  // One made from an earlier banner isn't shown.
+  assert.deepEqual(coverPicture({ ...made, banner: other }), { url: `/api/banners/${other}` });
+  // The owner's own stays whatever happens to the banner, also when the AI or an agent changes it.
+  const own = { ...plain, cover, coverOf: "own" };
+  assert.equal(needsCover(own), false);
+  for (const design of [own, { ...own, banner: "" }, { ...own, banner: other }]) assert.deepEqual(coverPicture(designOf({ design })), { url: `/api/banners/${cover}` });
+  const doc = (design: Design) => normalizeDoc({ title: "T", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [], design });
+  assert.equal(coverPicture(keepExtras(doc({ theme: "dark", banner: "tide" }), doc(own)).design!)?.url, `/api/banners/${cover}`);
+  assert.equal(keepExtras(doc({ theme: "dark", banner: "tide" }), doc(made)).design!.cover, undefined);
+  assert.equal(designOf({ design: { ...made, cover: "https://a.com/x.png" } }).cover, undefined);
 });
 
 test("a longer text has paragraphs, lists and headings", () => {

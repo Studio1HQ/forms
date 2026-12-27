@@ -46,6 +46,7 @@ const texts = {
 };
 const arts = ARTS.map((a) => `"${a.id}" (${a.name.toLowerCase()})`).join(", ");
 const design = designSchema
+  .omit({ cover: true, coverOf: true })
   .extend({
     banner: designSchema.shape.banner.describe(`Strip across the top: ${arts}, or "" for none. People upload their own picture in the editor.`),
   })

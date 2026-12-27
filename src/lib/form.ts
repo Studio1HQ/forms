@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { designOf, designSchema, isImageId, type Design } from "./design";
+import { designOf, designSchema, hasOwnCover, isImageId, type Design } from "./design";
 import { plainText, webUrl } from "./links";
 import { videoPlayer } from "./video";
 
@@ -355,7 +355,11 @@ function extras(field: Field): Partial<Field> {
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
   const { doneLink, emails } = current;
   // A banner keeps its height and position until it is swapped for another.
-  const design = next.design && next.design.banner !== current.design?.banner ? next.design : { ...current.design, ...next.design };
+  const design =
+    next.design && next.design.banner !== current.design?.banner
+      ? // The owner's own picture for links has nothing to do with the banner.
+        { ...(current.design && hasOwnCover(current.design) && { cover: current.design.cover, coverOf: current.design.coverOf }), ...next.design }
+      : { ...current.design, ...next.design };
   return {
     ...(doneLink && { doneLink }),
     ...(emails && { emails }),

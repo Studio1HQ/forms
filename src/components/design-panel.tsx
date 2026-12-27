@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ARTS, BANNER, bannerPixels, bannerPrompt, type Design } from "@/lib/design";
+import { ARTS, BANNER, bannerPixels, bannerPrompt, COVER, coverPicture, hasOwnCover, OWN_COVER, type Design } from "@/lib/design";
 import { Banner } from "./art";
 import { BannerFrame } from "./banner-frame";
 import { CopyButton } from "./copy-button";
@@ -12,11 +12,13 @@ const WIDE = 50;
 
 type Props = { formId: string; title: string; design: Design; onChange: (change: Partial<Design>) => void };
 
-/** Black or white, and a banner. The typeface is the same on every form. */
+/** Black or white, a banner, and the picture for the form's link. The typeface is the same on every form. */
 export function DesignPanel({ formId, title, design, onChange }: Props) {
   const [idea, setIdea] = useState("");
   const prompt = bannerPrompt(title, idea, design.theme, design.bannerHeight);
   const size = bannerPixels(design.bannerHeight);
+  const cover = coverPicture(design);
+  const own = hasOwnCover(design);
   const adjusted = design.bannerHeight !== undefined || design.bannerX !== undefined || design.bannerY !== undefined;
   /** A new picture starts centred. The banner takes the shape of a wide one, so all of it shows. */
   const choose = (banner: string, percent = 0) =>
@@ -66,6 +68,28 @@ export function DesignPanel({ formId, title, design, onChange }: Props) {
           {size.width} × {size.height} pixels
         </p>
       </fieldset>
+
+      <section>
+        <h2 className="mb-3 font-medium">Link preview</h2>
+        <div className="overflow-hidden rounded-xl border border-line">
+          {cover && (
+            // eslint-disable-next-line @next/next/no-img-element -- already resized when it was uploaded
+            <img src={cover.url} alt="Picture shown with the link" className="block w-full object-cover" style={{ aspectRatio: COVER.width / COVER.height }} />
+          )}
+          <p className="truncate px-4 py-3 font-medium">{title || "Untitled form"}</p>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <PictureButton formId={formId} label={own ? "Change picture" : "Use another picture"} name="Link preview picture" onUpload={(id) => onChange({ cover: id, coverOf: OWN_COVER })} />
+          {own && (
+            <button type="button" className="pill" onClick={() => onChange({ cover: undefined, coverOf: undefined })}>
+              {design.banner ? "Use the banner" : "Remove"}
+            </button>
+          )}
+        </div>
+        <p className="mt-3 text-dim">
+          {own || cover ? "Shown when the form's link is shared." : "Add a banner or a picture to show one when the form's link is shared."} Best at {COVER.width} × {COVER.height} pixels.
+        </p>
+      </section>
 
       <section>
         <h2 className="mb-3 font-medium">Make a banner with AI</h2>

@@ -1,7 +1,7 @@
 import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { designOf } from "@/lib/design";
+import { coverPicture, designOf } from "@/lib/design";
 import { findReferral, getFormBySlug, ownerPlan } from "@/lib/forms";
 import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
 import { plainBlocks } from "@/lib/links";
@@ -17,7 +17,8 @@ export async function formMetadata(slug: string): Promise<Metadata> {
   if (!form || form.status === "draft") return { title: "Form not found" };
   const title = form.doc.title;
   const description = plainBlocks(form.doc.intro).slice(0, 200) || undefined;
-  return { title: { absolute: title }, description, openGraph: { title, description }, robots: { index: false } };
+  const picture = coverPicture(designOf(form.doc));
+  return { title: { absolute: title }, description, openGraph: { title, description, ...(picture && { images: [{ ...picture, alt: title }] }) }, robots: { index: false } };
 }
 
 /** A published form, on its own page or inside another site. */

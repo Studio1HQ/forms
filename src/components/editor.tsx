@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { api } from "@/lib/client";
-import { designOf, type Design } from "@/lib/design";
+import { bannerKey, designOf, needsCover, type Design } from "@/lib/design";
 import { MAX_FIELDS, newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
+import { makeCover } from "@/lib/picture";
 import { planOf } from "@/lib/plans";
 import { useHistory } from "@/lib/use-history";
 import { useReorder } from "@/lib/use-reorder";
@@ -55,12 +56,13 @@ const sameFields = (a: FormDoc, b: FormDoc) => a.fields.length === b.fields.leng
 const TITLE = "";
 
 const SAVE_DELAY = 900;
+const COVER_DELAY = 700;
 const newId = (type: FieldType) => `${type}_${Math.random().toString(36).slice(2, 8)}`;
 
 export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initialVersion, initialSuggestions, githubSignIn, plan, canDelete }: Props) {
   const router = useRouter();
   const url = `/api/forms/${id}`;
-  const { now: doc, change: setDoc, undo, redo, canUndo, canRedo } = useHistory(initialDoc, sameFields);
+  const { now: doc, change: setDoc, amend, undo, redo, canUndo, canRedo } = useHistory(initialDoc, sameFields);
   const [savedDoc, setSavedDoc] = useState(initialDoc);
   const [rejectedDoc, setRejectedDoc] = useState<FormDoc | null>(null);
   const [status, setStatus] = useState(initialStatus);
@@ -250,6 +252,29 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   const preview = normalizeDoc(doc);
   const design = designOf(doc);
   const setDesign = (change: Partial<Design>) => setDoc((now) => ({ ...now, design: { ...designOf(now), ...change } }));
+
+  // The picture for the form's link follows the banner. Just opening a form doesn't change it, so nobody else's edits are held up.
+  const banner = bannerKey(design);
+  const [firstBanner] = useState(banner);
+  const covers = useRef(new Map<string, Promise<string | null>>());
+  const coverDue = needsCover(design) && (view === "design" || banner !== firstBanner);
+  useEffect(() => {
+    if (!coverDue) return;
+    // Waits until a banner that is being dragged stays put.
+    const timer = setTimeout(async () => {
+      const made = covers.current.get(banner) ?? makeCover(id, design);
+      covers.current.set(banner, made);
+      const cover = await made;
+      if (!cover) return void covers.current.delete(banner);
+      amend((now) => {
+        const current = designOf(now);
+        return needsCover(current) && bannerKey(current) === banner ? { ...now, design: { ...current, cover, coverOf: banner } } : now;
+      });
+    }, COVER_DELAY);
+    return () => clearTimeout(timer);
+    // The rest of the design doesn't change the picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverDue, banner]);
 
   // Questions before the first section are a page of their own.
   const pages = doc.fields.filter((f) => f.type === "section").length;

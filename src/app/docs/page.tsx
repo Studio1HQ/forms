@@ -83,7 +83,7 @@ export default function Docs() {
           {
             id: "design",
             title: "Design",
-            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height.</p>,
+            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height. The banner is also the picture people see when the form&apos;s link is shared. To show another one, upload it under Link preview, best at 1200 × 630 pixels. Apps remember a link&apos;s picture for a while, so a link you already shared can keep the old one.</p>,
           },
           {
             id: "text",

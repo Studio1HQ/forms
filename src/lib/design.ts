@@ -25,8 +25,33 @@ export const designSchema = z.object({
   /** Which part of the picture shows when it doesn't all fit: 0 is the left or top, 100 the right or bottom. */
   bannerX: z.number().min(0).max(100).optional(),
   bannerY: z.number().min(0).max(100).optional(),
+  /** The id of the picture shown with the form's link. Read it with coverPicture. */
+  cover: z.string().max(60).optional(),
+  /** "own" if the owner uploaded that picture. Otherwise the banner it was made from, as bannerKey writes it. */
+  coverOf: z.string().max(120).optional(),
 });
 export type Design = z.infer<typeof designSchema>;
+
+/** The size apps show a link's picture in. */
+export const COVER = { width: 1200, height: 630 };
+export const OWN_COVER = "own";
+
+/** The banner as it shows on the form. A cover made from another one is out of date. */
+export const bannerKey = ({ banner, bannerHeight = BANNER.percent, bannerX = 50, bannerY = 50 }: Design) => (banner ? [banner, bannerHeight, bannerX, bannerY].join(" ") : "");
+export const hasOwnCover = (design: Design) => design.coverOf === OWN_COVER && isImageId(design.cover ?? "");
+/** Whether a cover still has to be made from the banner. */
+export const needsCover = (design: Design) => Boolean(design.banner) && !hasOwnCover(design) && design.coverOf !== bannerKey(design);
+
+/** Where a banner's picture is. The arts are drawn by the browser, so their pictures are the ones made for emails. */
+export const bannerFile = (banner: string) => (isImageId(banner) ? `/api/banners/${banner}` : `/email/${banner}.jpg`);
+
+/** The picture shown with a form's link: the owner's own, the one made from its banner, or until that is made the banner itself. Null without any. */
+export function coverPicture(design: Design): { url: string; width?: number; height?: number } | null {
+  const url = `/api/banners/${design.cover}`;
+  if (hasOwnCover(design)) return { url };
+  if (!design.banner) return null;
+  return needsCover(design) || !design.cover ? { url: bannerFile(design.banner) } : { url, ...COVER };
+}
 
 export const DEFAULT_DESIGN: Design = { theme: "dark", banner: "" };
 
@@ -51,7 +76,8 @@ export const artHue = (id: string) => ARTS.find((a) => a.id === id)?.hue;
 /** A form's look, with anything unknown replaced. Forms saved before designs existed have none. */
 export function designOf({ design }: { design?: Design }): Design {
   if (!design) return DEFAULT_DESIGN;
-  const { theme, banner, bannerHeight, bannerX, bannerY } = design;
-  if (!ART_IDS.includes(banner) && !isImageId(banner)) return { theme, banner: "" };
-  return { theme, banner, ...(bannerHeight !== undefined && { bannerHeight }), ...(bannerX !== undefined && { bannerX }), ...(bannerY !== undefined && { bannerY }) };
+  const { theme, banner, bannerHeight, bannerX, bannerY, cover = "", coverOf } = design;
+  const covered = isImageId(cover) && coverOf ? { cover, coverOf } : {};
+  if (!ART_IDS.includes(banner) && !isImageId(banner)) return { theme, banner: "", ...(coverOf === OWN_COVER && covered) };
+  return { theme, banner, ...(bannerHeight !== undefined && { bannerHeight }), ...(bannerX !== undefined && { bannerX }), ...(bannerY !== undefined && { bannerY }), ...covered };
 }
