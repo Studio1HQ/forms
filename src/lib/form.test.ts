@@ -519,6 +519,16 @@ test("a form's own text can have links, bold and italic", () => {
   assert.ok(Date.now() - began < 500, `${Date.now() - began} ms`);
 });
 
+test("a form's own text can have codes to copy", () => {
+  assert.deepEqual(styledRuns("Use `STUDIO-1*00*` or **`B`** now"), [{ text: "Use " }, { text: "STUDIO-1*00*", code: true }, { text: " or " }, { text: "B", bold: true, code: true }, { text: " now" }]);
+  assert.equal(plainText("Use `SAVE10`."), "Use SAVE10.");
+  // An address in a code is only a code, and a code can't hide where a link goes.
+  assert.deepEqual(styledRuns("`https://a.com`"), [{ text: "https://a.com", code: true }]);
+  assert.equal(plainText("[`google.com`](https://evil.example)"), "evil.example");
+  // Half written, or empty: as it was typed.
+  for (const text of ["a ` b", "``", "` `", "`one\ntwo`", "` a `"]) assert.deepEqual(styledRuns(text), [{ text }], text);
+});
+
 test("a question's styles don't reach its answers' names", () => {
   const consent = { ...newField("consent", "ok"), label: "I agree to the [rules](https://a.com)", required: true };
   const doc = { ...normalizeDoc({ title: "T", intro: "", note: "", submitLabel: "", successTitle: "", successMessage: "", fields: [] }), fields: [consent] };

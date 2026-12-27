@@ -1,5 +1,6 @@
 /** What changed for people who make forms, newest first. The help menu shows the newest three marked main: new features, not improvements. */
 export const CHANGES: { date: string; title: string; text: string; main?: true }[] = [
+  { date: "2026-12-27", title: "Codes with a Copy button", text: "Put backticks around a coupon or another code in a text block, and people get a Copy button beside it. It also works in the introduction, section descriptions and the message after submitting." },
   { date: "2026-12-27", title: "Invite people by email", main: true, text: "Open a form's Share page and paste the addresses of the people you want to answer it. Each gets one email with your name and a link. You can invite 50 people a week." },
   { date: "2026-12-27", title: "Your own confirmation email", main: true, text: "Write the subject, heading and message of the email people get after answering. Open a form's Settings and press Edit the email. You see how it looks as you type, and can send yourself a test." },
   { date: "2026-12-27", title: "Links, bold text and lists", main: true, text: "Questions, descriptions, the introduction and the message after submitting can have links, bold and italic. Select words and press Link, Bold or Italic beside the box, or paste a link over them. Longer texts can have lists and headings too." },

@@ -16,7 +16,7 @@ Form copy
 - submitLabel: one to three words saying what happens, such as "Register".
 - successTitle and successMessage: shown after submitting. Promise only what the request says will happen.
 - Write in the language of the request, in sentence case.
-- label, help, intro, note and successMessage may have [words](https://address) links, **bold** and *italic*. Link only addresses the request gives, and style little: most forms need none. intro, successMessage and the help of a section or text can also have "- " lists.
+- label, help, intro, note and successMessage may have [words](https://address) links, **bold** and *italic*. Link only addresses the request gives, and style little: most forms need none. intro, successMessage and the help of a section or text can also have "- " lists, and a coupon or other code to copy goes in \`backticks\` there.
 
 Fields
 - id: short unique snake_case.

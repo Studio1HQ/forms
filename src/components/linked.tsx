@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { blocksOf, linkParts, styledRuns } from "@/lib/links";
+import { CopyCode } from "./copy-code";
 
 const link = { target: "_blank", rel: "noopener noreferrer" };
 
@@ -16,10 +17,11 @@ export function Linked({ text }: { text: string }) {
   );
 }
 
-/** What the owner of a form wrote: bold, italic and links. "still" shows links without opening them, for text inside a button. */
-export function Styled({ text, still = false }: { text: string; still?: boolean }) {
+/** What the owner of a form wrote: bold, italic, codes and links. "still" shows links without opening them, for text inside a button. "copy" gives codes a button that copies them. */
+export function Styled({ text, still = false, copy = false }: { text: string; still?: boolean; copy?: boolean }) {
   return styledRuns(text).map((run, i) => {
-    let shown: ReactNode = run.text;
+    if (run.code && copy && !run.href) return <CopyCode key={i} text={run.text} />;
+    let shown: ReactNode = run.code ? <code className="font-mono">{run.text}</code> : run.text;
     if (run.italic) shown = <em>{shown}</em>;
     if (run.bold) shown = <strong className="font-semibold">{shown}</strong>;
     if (!run.href) return <span key={i}>{shown}</span>;
@@ -34,7 +36,7 @@ export function Styled({ text, still = false }: { text: string; still?: boolean 
   });
 }
 
-/** A longer text its owner wrote: paragraphs, lists and headings, each with its bold, italic and links. */
+/** A longer text its owner wrote: paragraphs, lists and headings, each with its bold, italic and links. Codes in it can be copied. */
 export function Prose({ text }: { text: string }) {
   return blocksOf(text).map((block, i) => {
     if (block.kind === "heading") {
@@ -47,7 +49,7 @@ export function Prose({ text }: { text: string }) {
     if (block.kind === "text") {
       return (
         <p key={i} className="whitespace-pre-line">
-          <Styled text={block.text} />
+          <Styled text={block.text} copy />
         </p>
       );
     }
@@ -56,7 +58,7 @@ export function Prose({ text }: { text: string }) {
       <List key={i} start={block.start} className={`space-y-1 pl-5 text-left ${block.start === undefined ? "list-disc" : "list-decimal"}`}>
         {block.items.map((item, n) => (
           <li key={n}>
-            <Styled text={item} />
+            <Styled text={item} copy />
           </li>
         ))}
       </List>

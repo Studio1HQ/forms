@@ -49,6 +49,7 @@ const styled = (text: string, c: Colors) =>
   styledRuns(text)
     .map((run) => {
       let shown = lines(run.text);
+      if (run.code) shown = `<code style="font-family:ui-monospace,Menlo,Consolas,monospace">${shown}</code>`;
       if (run.italic) shown = `<em>${shown}</em>`;
       if (run.bold) shown = `<strong style="font-weight:600">${shown}</strong>`;
       return run.href ? `<a href="${escape(run.href)}" style="color:${c.ink};text-decoration:underline">${shown}</a>` : shown;

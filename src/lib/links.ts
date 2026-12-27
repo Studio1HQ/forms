@@ -31,11 +31,11 @@ export function linkParts(text: string): { text: string; href?: string }[] {
 }
 
 /** Some text in one style. "named" is a link whose words the form's owner chose. */
-export type Run = { text: string; href?: string; named?: true; bold?: true; italic?: true };
+export type Run = { text: string; href?: string; named?: true; bold?: true; italic?: true; code?: true };
 
-/** An address first, so a star or bracket inside it is left alone. Then [words](address), **bold** and *italic*. */
+/** An address first, so a star or bracket inside it is left alone. Then [words](address), **bold**, *italic* and `code`. */
 const STYLES =
-  /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)|\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/gi;
+  /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)|\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])|`(?=\S)([^`\n]+)(?<=\S)`/gi;
 
 /** Sites that words seem to name, such as "google.com", in any alphabet. Characters that can't be seen and other kinds of dots count too. */
 const NAMED_SITE = /(?:[\p{L}\p{N}\p{M}\p{Cf}-]+[.。．｡․])+[\p{L}\p{M}\p{Cf}][\p{L}\p{N}\p{M}\p{Cf}-]+/gu;
@@ -74,7 +74,7 @@ function honest(runs: Run[]): Run[] {
 }
 
 /**
- * What the owner of a form wrote, in its styles: **bold**, *italic*, [words](address), and addresses as they are.
+ * What the owner of a form wrote, in its styles: **bold**, *italic*, `code`, [words](address), and addresses as they are.
  * Anything half written stays as typed. Answers are never read this way: people get back exactly what they wrote.
  */
 export const styledRuns = (text: string): Run[] => honest(runsOf(text));
@@ -86,11 +86,12 @@ function runsOf(text: string, style: Omit<Run, "text"> = {}): Run[] {
     if (to > end) runs.push(...linkParts(text.slice(end, to)).map((part) => ({ ...part, ...style })));
   };
   for (const match of text.matchAll(STYLES)) {
-    const [whole, address, words, url, bold, italic] = match;
+    const [whole, address, words, url, bold, italic, code] = match;
     const href = words && webUrl(url);
     if (address || (words && !href)) continue;
     upTo(match.index);
     if (href) runs.push(...runsOf(words, { ...style, href, named: true }));
+    else if (code) runs.push({ text: code, ...style, code: true });
     else runs.push(...runsOf(bold ?? italic, { ...style, ...(bold ? { bold: true } : { italic: true }) }));
     end = match.index + whole.length;
   }

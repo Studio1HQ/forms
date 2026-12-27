@@ -88,7 +88,7 @@ export default function Docs() {
           {
             id: "text",
             title: "Links, bold text and lists",
-            body: <p>Questions, descriptions, the introduction, the note above the button and the message after submitting can have links, bold and italic. Select some words, then press Bold, Italic or Link beside the box, or paste a link over them. You can also type it: <code>[our rules](https://example.com)</code>, <code>**bold**</code> and <code>*italic*</code>. The introduction, section and text descriptions, the message after submitting and the confirmation email can also have lists, with <code>-</code> or <code>1.</code> at the start of each line, and headings, with <code>##</code>. Links open in a new tab, so nobody loses their answers. Options and the form&apos;s title stay plain, and so do people&apos;s answers.</p>,
+            body: <p>Questions, descriptions, the introduction, the note above the button and the message after submitting can have links, bold and italic. Select some words, then press Bold, Italic or Link beside the box, or paste a link over them. You can also type it: <code>[our rules](https://example.com)</code>, <code>**bold**</code> and <code>*italic*</code>. The introduction, section and text descriptions, the message after submitting and the confirmation email can also have lists, with <code>-</code> or <code>1.</code> at the start of each line, and headings, with <code>##</code>. In those texts on the form, a coupon or other code typed as <code>`SAVE10`</code> gets a Copy button. Links open in a new tab, so nobody loses their answers. Options and the form&apos;s title stay plain, and so do people&apos;s answers.</p>,
           },
           {
             id: "stars",
