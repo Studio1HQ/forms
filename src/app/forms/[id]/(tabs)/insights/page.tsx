@@ -10,6 +10,7 @@ import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { SourceIcon } from "@/components/source-icon";
 import { ViewsChart } from "@/components/views-chart";
 import { percent } from "@/lib/chart-image";
+import { statusNow } from "@/lib/form";
 import { openEditableForm } from "@/lib/open-form";
 import { insights, RANGES, SLOT, type Range, type Share } from "@/lib/views";
 
@@ -84,7 +85,7 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
   return (
     <>
       <RefreshOnReturn />
-      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="insights" />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={statusNow(form)} tab="insights" />
       <div className={charts.page}>
         <header className={styles.head}>
           <div>

@@ -15,7 +15,7 @@ export default function Privacy() {
   return (
     <DocPage
       title="Privacy Policy"
-      updated="December 26, 2026"
+      updated="December 27, 2026"
       intro="This policy explains what personal data One Forms handles, why, and what you can do about it. One Forms is a product of Studio1 (“Studio1”, “we”, “us”)."
       highlights={[
         { title: "We don’t sell your data", text: "No ads, and no advertising trackers." },
@@ -79,7 +79,7 @@ export default function Privacy() {
                 </tr>
                 <tr>
                   <th scope="row">You answer a form</th>
-                  <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. If the form asks for your email address, we may send a confirmation there. Form owners don&apos;t see your IP address.</td>
+                  <td>Your answers, the time you sent them and the referral code you used. If the form shows a video, YouTube or Vimeo plays it and receives your IP address and browser type. If the form checks for a GitHub star, also your GitHub username. If the form asks for your email address, we may send a confirmation there, and the people who manage the form can write to you through us. Each of those emails has a link that stops all messages from that form&apos;s owner. To remember that, we keep a one-way coded version of your address. If the form&apos;s owner connected Slack or Google Sheets, your answers are also sent to their channel or spreadsheet. Those copies are under the owner&apos;s control, and stay when the form is deleted here. Form owners don&apos;t see your IP address.</td>
                 </tr>
                 <tr>
                   <th scope="row">Someone invites you</th>
@@ -179,6 +179,7 @@ export default function Privacy() {
             <ul>
               <li><b>Account, forms and responses:</b> until you delete the form or ask us to delete the account. Deleting a form also deletes its responses, the record of its views, the list of people invited to it, banners and referral codes, and can&apos;t be undone.</li>
               <li><b>Pictures sent with a response:</b> 40 days from the day the response is sent, then they are deleted. A picture that was added but never sent is deleted after an hour.</li>
+              <li><b>Files sent with a response,</b> such as a logo, on forms that ask for the original: as long as the response. The question says so. One that was added but never sent is deleted after an hour.</li>
               <li><b>Login sessions:</b> they end after 30 days, or when you log out. Expired ones are cleared as people use the site.</li>
               <li><b>Attempt counters:</b> they stop counting within an hour and are cleared in the same way.</li>
               <li><b>Access requests:</b> until we remove them or you ask us to.</li>

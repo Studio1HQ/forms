@@ -2,6 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { coverPicture, designOf } from "@/lib/design";
+import { endedBy, statusNow } from "@/lib/form";
 import { findReferral, getFormBySlug, ownerPlan } from "@/lib/forms";
 import { githubSignInEnabled, provenGithubLogin } from "@/lib/github";
 import { plainBlocks } from "@/lib/links";
@@ -27,12 +28,12 @@ export async function PublicForm({ slug, query, embed = false }: { slug: string;
   if (!form || form.status === "draft") notFound();
 
   const { unbranded, doneLink } = await ownerPlan(form.ownerId);
-  if (form.status === "closed") {
+  if (statusNow(form) === "closed") {
     return (
       <FormSheet design={designOf(form.doc)} embed={embed} branded={!unbranded}>
         <div className={styles.done}>
           <h1 className={styles.title}>{form.doc.title}</h1>
-          <p>This form has closed and no longer takes responses.</p>
+          <p>{endedBy(form) === "limit" ? "This form is full and no longer takes responses." : "This form has closed and no longer takes responses."}</p>
         </div>
       </FormSheet>
     );

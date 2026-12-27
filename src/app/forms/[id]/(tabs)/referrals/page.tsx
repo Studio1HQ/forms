@@ -4,6 +4,7 @@ import { FormBar } from "@/components/form-bar";
 import { ReferralManager } from "@/components/referral-manager";
 import { ShareTabs } from "@/components/share-tabs";
 import { getDb, schema } from "@/db";
+import { statusNow } from "@/lib/form";
 import { listReferrals } from "@/lib/forms";
 import { openEditableForm } from "@/lib/open-form";
 
@@ -20,7 +21,7 @@ export default async function Referrals({ params }: PageProps<"/forms/[id]/refer
 
   return (
     <>
-      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="share" />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={statusNow(form)} tab="share" />
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
         <ShareTabs id={form.id} page="referrals" />
         <h1 className="display text-3xl">Referrals</h1>

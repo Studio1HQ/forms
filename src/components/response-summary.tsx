@@ -83,6 +83,19 @@ export function QuestionCard({ question, more }: { question: Question; more?: st
         </dl>
       )}
       {question.kind === "bars" && question.pie ? <Pie bars={question.bars} of={answered} /> : !written && <Bars bars={question.bars} of={answered} />}
+      {question.kind === "bars" && question.typed && (
+        <div className="mt-5">
+          <p className={styles.note}>Typed for “{question.typed.choice}”</p>
+          <ul className={styles.answers} tabIndex={0} aria-label={`Typed for “${question.typed.choice}”`}>
+            {question.typed.answers.map((answer) => (
+              <li key={answer.label}>
+                <Linked text={answer.label} />
+                {answer.count > 1 && <span className="text-dim"> × {number.format(answer.count)}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {written && more && question.answers.length > 0 && (
         <ul className={styles.answers} tabIndex={0} aria-label={label}>
           {question.answers.map((answer, i) => (

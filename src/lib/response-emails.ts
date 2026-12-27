@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
+import { passOn } from "./connections";
 import { sendEmail } from "./email";
 import { confirmationFor, formSender, newResponse } from "./email-templates";
 import { emailsOf, MOST_CONFIRMATIONS, MOST_NOTICES, type FormDoc, type StoredAnswer } from "./form";
@@ -45,12 +46,12 @@ async function notify({ id, doc, ownerId }: Form, from: string, origin: string) 
   await sendEmail(owner.email, newResponse({ form: doc.title, design: doc.design, from, url: `${origin}/forms/${id}/responses`, most: MOST_NOTICES }));
 }
 
-/** Everything that is emailed when a response arrives, after the person has their answer. */
-export async function emailAboutResponse(form: Form, answers: StoredAnswer[]) {
-  const { name, email } = personOf(answers);
+/** Everything that is sent when a response arrives, by email and to Slack and Google Sheets, after the person has their answer. One that fails doesn't stop the others. */
+export async function tellAboutResponse(form: Form, response: { id: string; answers: StoredAnswer[] }) {
+  const { name, email } = personOf(response.answers);
   const origin = await siteOrigin();
   after(async () => {
-    const results = await Promise.allSettled([confirm(form, email), notify(form, name || email, origin)]);
-    for (const result of results) if (result.status === "rejected") console.error("Emailing about a response failed:", result.reason);
+    const results = await Promise.allSettled([confirm(form, email), notify(form, name || email, origin), passOn(form, response, origin)]);
+    for (const result of results) if (result.status === "rejected") console.error("Telling about a response failed:", result.reason);
   });
 }

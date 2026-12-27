@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
+import { buttonStyle, embedCode, inkOn } from "./embed-code";
 import { bannerKey, bannerPrompt, coverPicture, designOf, needsCover, type Design } from "./design";
 import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
@@ -384,7 +385,7 @@ test("an upload question's answer is a picture's id, and the picture has an end"
   assert.equal(pictureOf(undefined, sent), null);
 
   const many = Array.from({ length: 6 }, (_, i) => ({ ...newField("upload", `p${i}`), label: `Picture ${i + 1}` }));
-  assert.ok(publishProblems({ ...doc, title: "Photos", fields: many }).includes("Use at most 5 picture uploads per form."));
+  assert.ok(publishProblems({ ...doc, title: "Photos", fields: many }).includes("Use at most 5 file uploads per form."));
 });
 
 test("a star check's buttons can open the owner's own links", () => {
@@ -576,6 +577,19 @@ test("a form's link shows its banner, or its owner's own picture", () => {
   assert.equal(coverPicture(keepExtras(doc({ theme: "dark", banner: "tide" }), doc(own)).design!)?.url, `/api/banners/${cover}`);
   assert.equal(keepExtras(doc({ theme: "dark", banner: "tide" }), doc(made)).design!.cover, undefined);
   assert.equal(designOf({ design: { ...made, cover: "https://a.com/x.png" } }).cover, undefined);
+});
+
+test("code for other websites is safe and complete", () => {
+  const options = { origin: "https://f.example", slug: "abc", label: 'Join "us" <b> & co', title: 'A "form"', ref: "CLUB" };
+  const look = { fill: "solid", color: "#ffee00", corners: "soft" } as const;
+  assert.equal(embedCode("popup", { ...options, ref: "", label: "Go" }), '<button type="button" data-one-form="abc">Go</button>\n<script src="https://f.example/embed.js" async></script>');
+  assert.match(embedCode("popup", { ...options, look }), /^<button type="button" data-one-form="abc" data-ref="CLUB" style="[^"]*background:#ffee00;color:#000000;[^"]*">Join &quot;us&quot; &lt;b> &amp; co<\/button>\n<script /);
+  assert.match(embedCode("link", { ...options, look: { ...look, fill: "outline" } }), /^<a href="https:\/\/f\.example\/f\/abc\?ref=CLUB" target="_blank" rel="noopener" style="[^"]*background:transparent;color:#ffee00;/);
+  assert.match(embedCode("iframe", { ...options, height: 900 }), /^<iframe src="https:\/\/f\.example\/embed\/abc\?ref=CLUB" title="A &quot;form&quot;" [^>]*height:900px[^>]*><\/iframe>$/);
+  // Only the two that need the script have it.
+  assert.deepEqual((["popup", "link", "inline", "iframe"] as const).filter((kind) => embedCode(kind, options).includes("<script")), ["popup", "inline"]);
+  assert.deepEqual([buttonStyle({ ...look, fill: "none" }), buttonStyle({ ...look, color: 'red" onclick="x' })], ["", ""]);
+  assert.deepEqual(["#111111", "#ffffff", "#1f6fea", "#ff8800"].map(inkOn), ["#ffffff", "#000000", "#ffffff", "#000000"]);
 });
 
 test("a longer text has paragraphs, lists and headings", () => {

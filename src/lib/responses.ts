@@ -10,9 +10,13 @@ export function answerColumns(doc: FormDoc, rows: { answers: StoredAnswer[] }[])
   return [...columns].map(([id, label]) => ({ id, label }));
 }
 
-/** The picture sent as this answer, when it is deleted, and whether that has happened by now. Nothing when the answer isn't a picture. */
-export function pictureOf(answer: StoredAnswer | undefined, sentAt: Date, now = new Date()): { id: string; ends: Date; gone: boolean } | null {
+/** A picture has a day it is deleted. A file that is kept as it was sent has a name instead, and stays. */
+type Sent = { id: string; ends: Date; gone: boolean; file?: undefined } | { id: string; file: string; gone: false; ends?: undefined };
+
+/** The picture sent as this answer, when it is deleted, and whether that has happened by now. Or the file. Nothing when the answer is neither. */
+export function pictureOf(answer: StoredAnswer | undefined, sentAt: Date, now = new Date()): Sent | null {
   if (answer?.type !== "upload" || typeof answer.value !== "string" || !isImageId(answer.value)) return null;
+  if (answer.file) return { id: answer.value, file: answer.file, gone: false };
   const ends = uploadsEnd(sentAt);
   return { id: answer.value, ends, gone: ends <= now };
 }

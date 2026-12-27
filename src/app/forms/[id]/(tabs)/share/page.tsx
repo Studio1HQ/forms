@@ -7,6 +7,7 @@ import { ShareForm } from "@/components/share-form";
 import { ShareTabs } from "@/components/share-tabs";
 import { listAdmins } from "@/lib/admins";
 import { offersEmail } from "@/lib/email";
+import { statusNow } from "@/lib/form";
 import { listInvites } from "@/lib/form-invites";
 import { listReferrals } from "@/lib/forms";
 import { openEditableForm } from "@/lib/open-form";
@@ -18,10 +19,11 @@ export const metadata: Metadata = { title: "Share" };
 
 export default async function Share({ params }: PageProps<"/forms/[id]/share">) {
   const { user, form, own } = await openEditableForm((await params).id);
+  const live = statusNow(form) === "live";
   const [referrals, admins, origin, orgs, invites] = await Promise.all([listReferrals(form.id), listAdmins(form.id), siteOrigin(), own ? listOrgs(user.id) : [], offersEmail() ? listInvites(form.id, user.id) : null]);
   return (
     <>
-      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="share" />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={statusNow(form)} tab="share" />
       <div className="mx-auto w-full max-w-3xl flex-1 px-5 py-10">
         <ShareTabs id={form.id} page="share" />
         <h1 className="display text-3xl">Share</h1>
@@ -30,10 +32,10 @@ export default async function Share({ params }: PageProps<"/forms/[id]/share">) 
           slug={form.slug}
           title={form.doc.title}
           label={form.doc.submitLabel}
-          live={form.status === "live"}
+          live={live}
           codes={referrals.filter((r) => r.active).map(({ name, code }) => ({ name, code }))}
         >
-          {invites && <InvitePeople formId={form.id} live={form.status === "live"} initial={invites} />}
+          {invites && <InvitePeople formId={form.id} live={live} initial={invites} />}
           {/* A viewer can't put forms in an organization, but can still take their own out of it. */}
           {own && <OrgPicker formId={form.id} current={form.orgId} orgs={orgs.filter((org) => can(org.role, "editForms") || org.id === form.orgId)} />}
           <AdminList formId={form.id} origin={origin} initialToken={form.adminToken} initial={admins} />

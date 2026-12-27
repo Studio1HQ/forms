@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** A window over the page. Render it only while it should be open. Escape, Done and a click outside close it. */
-export function Popup({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A window over the page. Render it only while it should be open. Escape, Done and a click outside close it. "close" is what that button says where "Done" could be taken for sending something. */
+export function Popup({ title, close = "Done", onClose, children }: { title: string; close?: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   return (
@@ -21,7 +21,7 @@ export function Popup({ title, onClose, children }: { title: string; onClose: ()
             {title}
           </h2>
           <button type="button" className="pill pill-solid" onClick={() => dialog.current?.close()}>
-            Done
+            {close}
           </button>
         </div>
         <div className="min-h-0 space-y-5 overflow-y-auto p-6">{children}</div>

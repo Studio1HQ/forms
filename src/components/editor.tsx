@@ -1,17 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { use, useEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { api } from "@/lib/client";
 import { bannerKey, designOf, needsCover, type Design } from "@/lib/design";
-import { MAX_FIELDS, newField, normalizeDoc, type Field, type FieldType, type FormDoc } from "@/lib/form";
+import { MAX_FIELDS, newField, normalizeDoc, statusNow, type Field, type FieldType, type FormDoc } from "@/lib/form";
 import { makeCover } from "@/lib/picture";
 import { planOf } from "@/lib/plans";
 import { useHistory } from "@/lib/use-history";
 import { useReorder } from "@/lib/use-reorder";
 import { AddBar } from "./add-bar";
 import { Banner } from "./art";
+import { ClosingPanel } from "./closing-panel";
+import { ConnectionsPanel } from "./connections-panel";
 import { DeleteDialog } from "./delete-dialog";
 import { DesignPanel } from "./design-panel";
 import { DonePanel } from "./done-panel";
@@ -19,6 +21,7 @@ import { EmailPanel } from "./email-panel";
 import styles from "./editor.module.css";
 import { FieldCard } from "./field-card";
 import { FormBar, type EditorTab, type FormStatus } from "./form-bar";
+import { FormContext } from "./form-context";
 import { FormStage } from "./form-stage";
 import { FormView } from "./form-view";
 import { IconButton } from "./icon-button";
@@ -85,6 +88,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   const leaving = useRef(false);
   const introBox = useRef<HTMLDivElement>(null);
   const dirty = doc !== savedDoc;
+  const responses = use(FormContext)?.responses ?? 0;
 
   async function save(sent: FormDoc, nextStatus?: FormStatus) {
     setSaving(true);
@@ -244,7 +248,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
     router.refresh();
   }
 
-  const text = (key: Exclude<keyof FormDoc, "fields" | "design" | "doneLink" | "emails">, maxLength: number) => ({
+  const text = (key: Exclude<keyof FormDoc, "fields" | "design" | "doneLink" | "emails" | "closes">, maxLength: number) => ({
     value: doc[key],
     maxLength,
     onChange: (e: { target: { value: string } }) => setDoc({ ...doc, [key]: e.target.value }),
@@ -296,7 +300,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
         id={id}
         slug={slug}
         title={doc.title}
-        status={status}
+        status={statusNow({ status, doc, responses })}
         tab={settings ? "settings" : view}
         editor={{
           saved: saving ? "saving" : !dirty ? "saved" : conflict || doc === rejectedDoc ? "failed" : "pending",
@@ -472,7 +476,9 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
           </label>
           <StyledSetting label="Message after submitting" lists>{(box) => <textarea id={box} rows={3} className="control" {...text("successMessage", 1000)} {...styledBox} />}</StyledSetting>
           <DonePanel link={doc.doneLink} included={planOf(plan).doneLink} onChange={(doneLink) => setDoc((now) => ({ ...now, doneLink }))} />
+          <ClosingPanel doc={doc} responses={responses} onChange={(closes) => setDoc((now) => ({ ...now, closes }))} />
           <EmailPanel formId={id} plan={planOf(plan)} doc={doc} onChange={(emails) => setDoc((now) => ({ ...now, emails }))} />
+          <ConnectionsPanel formId={id} />
           <p role="alert" className="text-bad empty:hidden">
             {error}
           </p>

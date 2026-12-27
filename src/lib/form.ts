@@ -49,7 +49,7 @@ export const FIELD_LABELS: Record<FieldType, string> = {
   url: "Link",
   profile: "Social profile",
   number: "Number",
-  upload: "Picture upload",
+  upload: "File upload",
   consent: "Agreement",
   github_star: "GitHub star check",
   referral_code: "Referral code",
@@ -121,6 +121,10 @@ export const fieldSchema = z.object({
   repoPictures: z.array(z.string().max(60)).max(10).optional(),
   /** Social profile: which site it asks for. LinkedIn when missing. */
   site: z.enum(PROFILE_SITE_IDS).optional(),
+  /** Multiple choice, checkboxes and dropdown: one more choice, last in the list, where people type what they mean. Missing when there is none. Read an answer to it with typedOther. */
+  other: z.string().max(60).optional(),
+  /** File upload: keeps the file exactly as it was sent, for as long as the response. Without it the file is a picture, made smaller and deleted after UPLOAD_DAYS. */
+  original: z.boolean().optional(),
 });
 
 /** A picture someone uploads with their answer is deleted this many days after they send it. lib/uploads.ts does that. */
@@ -143,6 +147,17 @@ export const UPLOAD_SHARES = { owner: 1 / 2, unsent: 2 / 5, unsentForm: 1 / 5 };
 export const UPLOAD_UNSENT_MINUTES = 60;
 /** When the pictures sent with a response are deleted. */
 export const uploadsEnd = (sentAt: Date) => new Date(sentAt.getTime() + UPLOAD_DAYS * 86_400_000);
+
+/** The largest file an "original" upload question takes. */
+export const FILE_BYTES = 4_000_000;
+/**
+ * Files stay as long as their response, so nothing makes room for new ones. They get at most half of the space for pictures,
+ * and those of one person's forms a quarter of it, which is half of that person's own share. So pictures always have room left.
+ * What was never sent is counted apart for files and for pictures, each up to UPLOAD_SHARES.
+ */
+export const FILE_SHARES = { all: 1 / 2, owner: 1 / 4 };
+/** Files differ a lot in size, so an hour's limit counts their bytes: what one network sends to a form, and to all forms. MOST_UPLOADS counts them too. */
+export const MOST_FILE_BYTES = { person: 16_000_000, network: 20_000_000 };
 
 /** The most repositories one star check asks for. */
 export const MAX_REPOS = 5;
@@ -172,13 +187,44 @@ export const formDocSchema = z.object({
       message: z.string().max(2000).optional(),
     })
     .optional(),
+  /** When a published form stops taking responses by itself: at a time, as an ISO date, or after so many responses. Read it with closesOf and statusNow. */
+  closes: z.object({ at: z.string().max(40).optional(), after: z.number().optional() }).optional(),
 });
 
 export type Field = z.infer<typeof fieldSchema>;
 export type FormDoc = z.infer<typeof formDocSchema>;
 export type AnswerValue = string | string[] | boolean;
 export type Answers = Record<string, AnswerValue>;
-export type StoredAnswer = { id: string; label: string; type: FieldType; value: AnswerValue };
+export type StoredAnswer = {
+  id: string;
+  label: string;
+  type: FieldType;
+  value: AnswerValue;
+  /** The name of a file that is kept as it was sent. The server adds it. Missing on pictures, which are deleted after UPLOAD_DAYS. */
+  file?: string;
+};
+
+/** The most responses a form can be told to stop at. */
+export const MOST_RESPONSES = 1_000_000;
+
+/** When a form stops by itself, without anything that isn't a date or a number. */
+export function closesOf({ closes }: Pick<FormDoc, "closes">): { at?: string; after?: number } {
+  const time = Date.parse(closes?.at ?? "");
+  const after = Math.round(closes?.after ?? 0);
+  return { ...(Number.isFinite(time) && { at: new Date(time).toISOString() }), ...(after >= 1 && { after: Math.min(after, MOST_RESPONSES) }) };
+}
+
+type Published = { status: "draft" | "live" | "closed"; responses: number; doc: Pick<FormDoc, "closes"> };
+
+/** What has stopped a form by itself: its date, or the number of its responses. Null while neither has. */
+export function endedBy({ doc, responses }: Pick<Published, "doc" | "responses">, now = new Date()): "date" | "limit" | null {
+  const { at, after } = closesOf(doc);
+  if (at && Date.parse(at) <= now.getTime()) return "date";
+  return after && responses >= after ? "limit" : null;
+}
+
+/** Whether people can answer a form right now. Nothing runs on a timer, so a published form that has ended still says "live" in the database. */
+export const statusNow = (form: Published, now = new Date()): Published["status"] => (form.status === "live" && endedBy(form, now) ? "closed" : form.status);
 
 /** "confirm" goes to the person who answered, "notify" to the person who made the form. */
 export const emailsOf = (doc: Pick<FormDoc, "emails">): NonNullable<FormDoc["emails"]> => doc.emails ?? { confirm: true, notify: false };
@@ -215,6 +261,28 @@ function moreRepos(field: { repo: string; repos?: string[] }) {
   const seen = new Set([first]);
   const more = (field.repos ?? []).map(parseRepo).filter((repo) => repo && !seen.has(repo.toLowerCase()) && seen.add(repo.toLowerCase()));
   return more.slice(0, MAX_REPOS - 1);
+}
+
+/**
+ * What someone typed for the extra choice of a question: "" when they chose it and typed nothing yet.
+ * Null when the answer is one of the other choices, or none at all.
+ */
+export function typedOther({ options, other }: { options: string[]; other?: string }, value: string): string | null {
+  if (!other || options.includes(value)) return null;
+  if (value === other) return "";
+  return value.startsWith(`${other}: `) ? value.slice(other.length + 2) : null;
+}
+/** The answer to the extra choice: its words, then what was typed. */
+export const otherAnswer = (other: string, typed: string) => (typed ? `${other}: ${typed}` : other);
+
+/** A link someone typed as an answer, with https:// in front if they left it out. "" when it isn't one, such as an email address or a number. */
+export function answerLink(input: string): string {
+  const text = input.trim();
+  const full = /^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+  const address = webUrl(full);
+  if (!address || /\s/.test(text)) return "";
+  const { hostname, username } = new URL(address);
+  return !username && /\.[a-z][a-z\d-]+$/i.test(hostname) ? full : "";
 }
 
 /** Codes are typed from posters and chat messages, so case and spaces don't matter. */
@@ -344,6 +412,8 @@ function extras(field: Field): Partial<Field> {
     ...(type === "image" && { media: isImageId(media) ? media : "" }),
     ...(type === "video" && { media: videoPlayer(media) ? media.trim() : "" }),
     ...(type === "profile" && { site: siteOf(field) }),
+    ...(hasOptions(type) && field.other?.trim() && { other: field.other.trim() }),
+    ...(type === "upload" && field.original && { original: true }),
     ...(type === "github_star" && field.signIn && { signIn: true }),
     ...(type === "github_star" && moreRepos(field).length > 0 && { repos: moreRepos(field) }),
     ...(type === "github_star" && repoLinks.length > 0 && { repoLinks }),
@@ -351,9 +421,9 @@ function extras(field: Field): Partial<Field> {
   };
 }
 
-/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails, and GitHub sign-in and further repositories on a star check. */
+/** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails, when it closes, and what only some kinds of question have. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
-  const { doneLink, emails } = current;
+  const { doneLink, emails, closes } = current;
   // A banner keeps its height and position until it is swapped for another.
   const design =
     next.design && next.design.banner !== current.design?.banner
@@ -363,6 +433,7 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
   return {
     ...(doneLink && { doneLink }),
     ...(emails && { emails }),
+    ...(closes && { closes }),
     ...next,
     ...("theme" in design && { design: design as Design }),
     fields: next.fields.map((field) => {
@@ -379,7 +450,9 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
       const repoPictures = field.repoPictures?.length ? field.repoPictures : before?.repoPictures && [field.repo, ...(repos ?? [])].map((repo) => before.repoPictures?.[had.indexOf(repo)] ?? "");
       // A profile question keeps its site when the change doesn't name one.
       const site = field.site ?? before?.site;
-      return media || signIn || repos || repoLinks || repoPictures || site ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }), ...(repoPictures && { repoPictures }), ...(site && { site }) } : field;
+      const other = field.other ?? before?.other;
+      const original = field.original ?? before?.original;
+      return media || signIn || repos || repoLinks || repoPictures || site || other || original ? { ...field, ...(media && { media }), ...(signIn && { signIn }), ...(repos && { repos }), ...(repoLinks && { repoLinks }), ...(repoPictures && { repoPictures }), ...(site && { site }), ...(other && { other }), ...(original && { original }) } : field;
     }),
   };
 }
@@ -405,7 +478,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     const conditional =
       source &&
       (source.type === "consent" ||
-        (hasOptions(source.type) && source.options.some((o) => o.trim() === wantedValue && wantedValue)));
+        (hasOptions(source.type) && [...source.options, source.other ?? ""].some((o) => o.trim() === wantedValue && wantedValue)));
     const { id, type } = field;
     return {
       id,
@@ -414,7 +487,8 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
       help: field.help.trim(),
       required: isQuestion(type) && field.required,
       half: canBeHalf(type) && field.half,
-      options: hasOptions(type) || isGrid(type) ? unique(field.options) : [],
+      // The extra choice comes after these, so it isn't one of them as well.
+      options: hasOptions(type) || isGrid(type) ? unique(field.options).filter((o) => !hasOptions(type) || o !== field.other?.trim()) : [],
       repo: field.type === "github_star" ? parseRepo(field.repo) : "",
       showIfField: conditional ? target : "",
       showIfValue: conditional ? wantedValue || "Yes" : "",
@@ -423,6 +497,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
   });
 
   const link = webUrl(doc.doneLink?.url ?? "");
+  const closes = closesOf(doc);
   const { confirm, notify, ...words } = emailsOf(doc);
   const written = Object.fromEntries(Object.entries(words).map(([key, text]) => [key, text?.trim()]).filter(([, text]) => text));
   return {
@@ -436,6 +511,7 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     ...(doc.design && { design: designOf(doc) }),
     ...(link && { doneLink: { label: doc.doneLink!.label.trim() || "Continue", url: link } }),
     ...(doc.emails && { emails: { confirm, notify, ...written } }),
+    ...((closes.at || closes.after) && { closes }),
   };
 }
 
@@ -455,7 +531,7 @@ export function publishProblems(doc: FormDoc): string[] {
     if (field.type === "github_star" && !field.repo) problems.push(`Choose the repository to star for "${name}".`);
   }
   if (doc.fields.filter((f) => f.type === "upload").length > MAX_UPLOADS) {
-    problems.push(`Use at most ${MAX_UPLOADS} picture uploads per form.`);
+    problems.push(`Use at most ${MAX_UPLOADS} file uploads per form.`);
   }
   if (doc.fields.filter((f) => f.type === "github_star").length > 1) {
     problems.push("Use only one GitHub star check per form.");
@@ -475,11 +551,10 @@ export function visibleFields(doc: FormDoc, answers: Answers): Field[] {
     if (field.showIfField) {
       const shown = visible.some((f) => f.id === field.showIfField);
       const value = answers[field.showIfField];
-      const matches = Array.isArray(value)
-        ? value.includes(field.showIfValue)
-        : typeof value === "boolean"
-          ? value
-          : value === field.showIfValue;
+      const source = doc.fields.find((f) => f.id === field.showIfField);
+      // Whatever they typed for the extra choice, it is that choice.
+      const is = (chosen: string) => chosen === field.showIfValue || (source?.other === field.showIfValue && typedOther(source, chosen) !== null);
+      const matches = Array.isArray(value) ? value.some(is) : typeof value === "boolean" ? value : value !== undefined && is(value);
       if (!shown || !matches) {
         inHiddenSection ||= field.type === "section";
         continue;
@@ -502,10 +577,20 @@ export function toSteps(fields: Field[]): Step[] {
   return steps.length > 1 && steps[0].fields.length === 0 ? steps.slice(1) : steps;
 }
 
+/** What is wrong with what someone typed for the extra choice, or null. */
+function otherProblem(field: Field, chosen: string[]): string | null {
+  const typed = chosen.map((v) => typedOther(field, v)).filter((text) => text !== null);
+  if (typed.length > 1) return "Choose from the listed options.";
+  if (typed.some((text) => text.length > 500)) return "This answer is too long.";
+  return typed.includes("") ? `Type your answer for “${field.other}”.` : null;
+}
+
 function checkValue(field: Field, value: AnswerValue): string | null {
   if (field.type === "consent") return null;
-  if (field.type === "checkboxes") {
-    return (value as string[]).every((v) => field.options.includes(v)) ? null : "Choose from the listed options.";
+  if (hasOptions(field.type)) {
+    const chosen = [value].flat() as string[];
+    if (!chosen.every((v) => field.options.includes(v) || typedOther(field, v) !== null)) return field.type === "checkboxes" ? "Choose from the listed options." : "Choose one of the listed options.";
+    return otherProblem(field, chosen);
   }
   if (isGrid(field.type)) {
     const chosen = value as string[];
@@ -522,14 +607,14 @@ function checkValue(field: Field, value: AnswerValue): string | null {
     case "phone":
       return /^\+?[\d\s().-]{7,20}$/.test(text) ? null : "Enter a phone number, digits only.";
     case "url":
-      return z.url({ protocol: /^https?$/ }).safeParse(text).success ? null : "Enter a full link starting with https://";
+      return answerLink(text) ? null : "Enter a link, such as example.com.";
     case "number":
       return Number.isFinite(Number(text)) ? null : "Enter a number.";
     case "profile":
       return parseProfile(siteOf(field), text) ? null : `Enter your ${PROFILE_SITES[siteOf(field)].name} username, or paste the link to your profile.`;
     case "upload":
       // The answer is the id the server gave the picture. Whether it is this form's is checked when the response is sent.
-      return isImageId(text) ? null : "Add the picture again.";
+      return isImageId(text) ? null : field.original ? "Add the file again." : "Add the picture again.";
     case "date":
       return z.iso.date().safeParse(text).success ? null : "Enter a valid date.";
     case "time":
@@ -537,9 +622,6 @@ function checkValue(field: Field, value: AnswerValue): string | null {
     case "scale":
     case "rating":
       return scaleOf(field).values.includes(text) ? null : "Choose one of the numbers.";
-    case "select":
-    case "radio":
-      return field.options.includes(text) ? null : "Choose one of the listed options.";
     case "github_star":
       return isGithubUsername(text) ? null : "Enter a GitHub username or a link to a GitHub profile.";
     case "referral_code":
@@ -572,9 +654,19 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
   for (const field of doc.fields) {
     const value = raw[field.id];
     if (!isQuestion(field.type)) continue;
+    // Spaces around what was typed for the extra choice don't count, nor does typing only spaces.
+    const tidy = (chosen: string) => {
+      const typed = typedOther(field, chosen);
+      return typed === null ? chosen.trim() : otherAnswer(field.other!, typed.trim());
+    };
     if (field.type === "consent") answers[field.id] = value === true;
     else if (field.type === "checkboxes" || isGrid(field.type)) {
-      answers[field.id] = Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === "string"))] : [];
+      answers[field.id] = Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === "string").map((v) => (isGrid(field.type) ? v : tidy(v))))] : [];
+    } else if (hasOptions(field.type)) {
+      answers[field.id] = typeof value === "string" ? tidy(value) : "";
+    } else if (field.type === "url") {
+      // Stored with https:// in front. Anything else stays as typed, and is refused below.
+      answers[field.id] = typeof value === "string" ? answerLink(value) || value.trim() : "";
     } else if (field.type === "github_star") {
       // A profile link is stored as its username. Anything else stays as typed, and is refused below.
       answers[field.id] = typeof value === "string" ? parseGithubUser(value) || value.trim() : "";
@@ -605,7 +697,7 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
               : hasOptions(field.type) || field.type === "scale" || field.type === "rating"
                 ? "Choose an option."
                 : field.type === "upload"
-                  ? "Add a picture."
+                  ? field.original ? "Add a file." : "Add a picture."
                   : "This is required.";
       }
     } else {

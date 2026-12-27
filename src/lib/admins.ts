@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { isUuid, notVisibleTo } from "./forms";
+import { isUuid, listedStatus, notVisibleTo } from "./forms";
 
 const { forms, formAdmins, users } = schema;
 const MOST = 50;
@@ -18,7 +18,7 @@ export async function listAdmins(formId: string) {
 /** Other people's forms, outside this person's organizations, that they can see the responses of. */
 export async function sharedForms(userId: string) {
   return (await getDb())
-    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, responses: forms.responses })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, responses: forms.responses })
     .from(formAdmins)
     .innerJoin(forms, eq(forms.id, formAdmins.formId))
     .where(and(eq(formAdmins.userId, userId), notVisibleTo(userId)))

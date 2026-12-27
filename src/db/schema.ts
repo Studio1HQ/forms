@@ -254,7 +254,7 @@ export const submissions = pgTable(
 );
 
 /**
- * Pictures people upload with their answers, as base64 JPEGs. Each belongs to one "upload" question of one form, and to a
+ * Pictures and files people upload with their answers, in base64. Each belongs to one "upload" question of one form, and to a
  * response once it is sent. They are deleted after "expiresAt": lib/uploads.ts sets it and clears them out.
  */
 export const uploads = pgTable(
@@ -265,12 +265,94 @@ export const uploads = pgTable(
     fieldId: text("field_id").notNull(),
     /** Empty until the response is sent. A picture that never gets one is deleted after an hour. */
     submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "cascade" }),
+    /** A JPEG, unless "mime" says what else it is. */
     jpeg: text("jpeg").notNull(),
     bytes: integer("bytes").notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** The name and kind of a file that is kept as it was sent. Empty for pictures. */
+    name: text("name"),
+    mime: text("mime"),
+    /** Empty for a file that stays as long as its response. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index("uploads_form_idx").on(t.formId), index("uploads_expires_idx").on(t.expiresAt)],
+);
+
+/** Where else a form's responses go: a Slack channel or a Google Sheet. lib/connections.ts reads and writes these. */
+export const connections = pgTable(
+  "connections",
+  {
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["slack", "sheets"] }).notNull(),
+    /** Slack: the secret address messages are sent to, which never leaves the server. Sheets: the spreadsheet's id. */
+    target: text("target").notNull(),
+    /** What people see it as, such as the spreadsheet's name. */
+    label: text("label").notNull().default(""),
+    /** Sheets: the id of the tab that responses go to. */
+    tab: integer("tab"),
+    /** Sheets: the ids of the questions in the columns, from left to right. */
+    columns: jsonb("columns").$type<string[]>().notNull().default([]),
+    /** Why the last try failed. Empty when it worked. */
+    problem: text("problem").notNull().default(""),
+    /** Sheets: someone is adding rows until then, so nobody else does. */
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    /** When something last arrived there. */
+    lastAt: timestamp("last_at", { withTimezone: true }),
+    byUserId: uuid("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.kind] }), index("connections_target_idx").on(t.target)],
+);
+
+/** Responses that aren't in their form's Google Sheet yet. A row goes once its response is there, so one that failed is added with the next. */
+export const sheetQueue = pgTable(
+  "sheet_queue",
+  {
+    submissionId: uuid("submission_id").primaryKey().references(() => submissions.id, { onDelete: "cascade" }),
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+  },
+  (t) => [index("sheet_queue_form_idx").on(t.formId)],
+);
+
+/** An email to the people who answered a form. lib/blasts.ts writes these. */
+export const blasts = pgTable(
+  "blasts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    formId: uuid("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+    byUserId: uuid("by_user_id").references(() => users.id, { onDelete: "set null" }),
+    subject: text("subject").notNull(),
+    message: text("message").notNull(),
+    /** Who it is for, in words, such as "Everyone who responded". */
+    audience: text("audience").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("blasts_form_idx").on(t.formId, t.createdAt)],
+);
+
+/** Who a blast goes to, and who has it already. */
+export const blastPeople = pgTable(
+  "blast_people",
+  {
+    blastId: uuid("blast_id").notNull().references(() => blasts.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    state: text("state", { enum: ["waiting", "sent", "skipped"] }).notNull().default("waiting"),
+  },
+  (t) => [primaryKey({ columns: [t.blastId, t.email] }), index("blast_people_state_idx").on(t.blastId, t.state)],
+);
+
+/** Everyone who was ever sent a blast by the owner of a form, without their address. It stays when the form is deleted, so that "no more messages" does too. */
+export const blastReaders = pgTable(
+  "blast_readers",
+  {
+    ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    /** SHA-256 of the address, in small letters. */
+    hash: text("hash").notNull(),
+    /** The secret in the link that stops messages. */
+    token: uuid("token").notNull().defaultRandom().unique(),
+    stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.ownerId, t.hash] })],
 );
 
 /**

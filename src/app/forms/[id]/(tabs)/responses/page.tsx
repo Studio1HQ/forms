@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Download, Table2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { BlastSoon } from "@/components/blast-soon";
+import { BlastSection } from "@/components/blast-section";
 import styles from "@/components/charts.module.css";
 import { FormBar } from "@/components/form-bar";
 import { Linked } from "@/components/linked";
@@ -10,7 +10,8 @@ import { QuestionPicker } from "@/components/question-picker";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { QuestionCard, ResponseSummary } from "@/components/response-summary";
 import { getDb, schema } from "@/db";
-import { displayAnswer, isQuestion, type StoredAnswer } from "@/lib/form";
+import { isDrawn } from "@/lib/file-kind";
+import { displayAnswer, isQuestion, statusNow, type StoredAnswer } from "@/lib/form";
 import { isUuid } from "@/lib/forms";
 import { openForm } from "@/lib/open-form";
 import { answering, countResponses, listResponses, openResponse, PAGE } from "@/lib/response-rows";
@@ -40,12 +41,26 @@ function Step({ href, label, back = false }: { href?: string; label: string; bac
   );
 }
 
-/** One answer as the people of a form read it. A picture is a link, and in "large" the picture itself, until it is deleted. */
+/** One answer as the people of a form read it. A picture is a link, and in "large" the picture itself, until it is deleted. A file is a link that saves it. */
 function Answer({ formId, answer, sentAt, large = false }: { formId: string; answer?: StoredAnswer; sentAt: Date; large?: boolean }) {
   const picture = pictureOf(answer, sentAt);
   if (!picture) return <Linked text={displayAnswer(answer?.value)} />;
   if (picture.gone) return <span className="text-dim">{PICTURE_GONE}</span>;
   const href = `/api/forms/${formId}/uploads/${picture.id}`;
+  if (picture.file) {
+    return (
+      <>
+        {large && isDrawn(picture.file) && (
+          // eslint-disable-next-line @next/next/no-img-element -- as it was sent, and only for people who are logged in
+          <img src={href} alt="" loading="lazy" className="mb-2 block max-h-80 max-w-full rounded border border-hair" />
+        )}
+        <a href={href} download className="text-link wrap-anywhere">
+          {picture.file}
+        </a>
+        {large && <span className="mt-2 block text-sm text-dim">The original file. Press its name to download it.</span>}
+      </>
+    );
+  }
   if (!large) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className="text-link">
@@ -65,7 +80,7 @@ function Answer({ formId, answer, sentAt, large = false }: { formId: string; ans
 }
 
 export default async function Responses({ params, searchParams }: PageProps<"/forms/[id]/responses">) {
-  const { form, canEdit } = await openForm((await params).id);
+  const { user, form, canEdit } = await openForm((await params).id);
   const { submissions: t, referrals } = schema;
   const query = await searchParams;
   const one = (key: string) => (typeof query[key] === "string" ? query[key] : "");
@@ -115,7 +130,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
   return (
     <>
       <RefreshOnReturn />
-      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={form.status} tab="responses" canEdit={canEdit} />
+      <FormBar id={form.id} slug={form.slug} title={form.doc.title} status={statusNow(form)} tab="responses" canEdit={canEdit} />
       <div className={styles.page} data-wide={view === "table" || undefined}>
         <header className={styles.head}>
           <div className={styles.top}>
@@ -158,7 +173,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
 
         {total === 0 ? (
           <p className="mb-4 px-1">
-            {filter ? "Registrations from this source appear here." : form.status === "live" ? "No one has responded yet." : "This form isn't published yet."}
+            {filter ? "Registrations from this source appear here." : form.status === "draft" ? "This form isn't published yet." : "No one has responded yet."}
           </p>
         ) : view === "summary" && summary ? (
           <ResponseSummary
@@ -211,7 +226,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             {pager}
           </>
         )}
-        {canEdit && view === "summary" && <BlastSoon />}
+        {canEdit && view === "summary" && <BlastSection form={form} user={user} />}
       </div>
     </>
   );

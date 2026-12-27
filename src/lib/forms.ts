@@ -64,6 +64,9 @@ export const visibleTo = (userId: string) => sql`(forms.owner_id = ${userId} or 
 
 export const notVisibleTo = (userId: string) => sql`(${visibleTo(userId)} is not true)`;
 
+/** The status of a form in a list, which doesn't load the whole form. It says the same as statusNow in lib/form.ts. */
+export const listedStatus = sql<"draft" | "live" | "closed">`case when forms.status = 'live' and ((forms.doc->'closes'->>'at')::timestamptz <= now() or forms.responses >= (forms.doc->'closes'->>'after')::int) then 'closed' else forms.status end`;
+
 export const getFormBySlug = cache(async (slug: string) => {
   const db = await getDb();
   const [form] = await db.select().from(schema.forms).where(eq(schema.forms.slug, slug));

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ARTS, designSchema } from "./design";
 import { embedCode } from "./embed-code";
-import { FIELD_TYPES, keepExtras, normalizeDoc, PROFILE_SITE_IDS } from "./form";
+import { FIELD_TYPES, keepExtras, normalizeDoc, PROFILE_SITE_IDS, statusNow, type FormDoc } from "./form";
 import { createForm, createReferral, saveForm } from "./form-actions";
 import { editableBy, getEditableForm, listReferrals } from "./forms";
 
@@ -14,13 +14,15 @@ const field = z.object({
   type: z
     .enum(FIELD_TYPES)
     .describe(
-      "section starts a new step and is not a question. github_star checks that the person starred a repository. It asks for their GitHub username, unless a profile question for github comes before it: then that account is used. profile asks for a social profile on the site named in site: people type their username or paste a link, and the whole address is stored. upload takes one picture, such as a screenshot, which is deleted 40 days after the response. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
+      "section starts a new step and is not a question. github_star checks that the person starred a repository. It asks for their GitHub username, unless a profile question for github comes before it: then that account is used. profile asks for a social profile on the site named in site: people type their username or paste a link, and the whole address is stored. upload takes one picture, such as a screenshot, which is deleted 40 days after the response, or with original a file that is kept. referral_code records which community sent them. consent is one tick box. select, radio and checkboxes need options. scale and rating ask for a number. grid_radio and grid_checkbox ask the same options for every row. text, image and video are not questions: they show content.",
     ),
   label: z.string().max(300).describe("The question, or the section title. This, help, intro, note and successMessage may have [words](https://address) links, **bold** and *italic*. In intro, successMessage and the help of a section or text, a code in `backticks` gets a Copy button."),
   help: z.string().max(500).default("").describe("Hint under the question, only if the label isn't enough."),
   required: z.boolean().default(true),
   half: z.boolean().default(false).describe("Half width. Use on two consecutive short fields, such as first and last name."),
   options: z.array(z.string().max(200)).max(100).default([]).describe("Choices, or the columns of a grid."),
+  other: z.string().max(60).optional().describe('select, radio and checkboxes only: the words of one more choice, such as "Other", where people type their own answer. Leave it out of options. "" takes it away.'),
+  original: z.boolean().optional().describe("upload only: takes a file of up to 4 MB (PNG, JPG, WebP, GIF, SVG, PDF, AI or EPS), such as a logo, and keeps it as it was sent."),
   rows: z.array(z.string().max(200)).max(30).optional().describe("Grids only: the rows."),
   min: z.number().optional().describe("scale only: 0 or 1."),
   max: z.number().optional().describe("scale: 2 to 10. rating: 3 to 10 stars."),
@@ -51,6 +53,12 @@ const design = designSchema
     banner: designSchema.shape.banner.describe(`Strip across the top: ${arts}, or "" for none. People upload their own picture in the editor.`),
   })
   .describe("How the form looks. Leave it out for the standard dark look.");
+const closes = z
+  .object({
+    at: z.iso.datetime({ offset: true }).optional().describe("A time with its time zone, such as 2027-01-05T18:00:00+05:30."),
+    after: z.number().int().min(0).optional().describe("The number of responses it takes."),
+  })
+  .describe("When the published form stops taking responses by itself. Pass {} to take this away.");
 const fields = z.array(field).min(1).max(80).describe("Questions and sections, in order.");
 const formId = z.string().describe("The form's id, from create_form or list_forms.");
 
@@ -68,16 +76,19 @@ export function createMcpServer(userId: string, origin: string) {
     },
   );
 
-  const summary = (form: { id: string; slug: string; status: string; doc: { title: string; submitLabel: string } }) => ({
+  const summary = (form: { id: string; slug: string; status: "draft" | "live" | "closed"; responses: number; doc: Pick<FormDoc, "title" | "submitLabel" | "closes"> }) => ({
     id: form.id,
     title: form.doc.title,
-    status: form.status,
+    status: statusNow(form),
     editUrl: `${origin}/forms/${form.id}`,
     publicUrl: form.status === "live" ? `${origin}/f/${form.slug}` : null,
     // HTML for the person's own site: a button that opens the form over the page, or the form itself.
     ...(form.status === "live" && {
       embedPopup: embedCode("popup", { origin, slug: form.slug, label: form.doc.submitLabel }),
       embedInline: embedCode("inline", { origin, slug: form.slug, label: form.doc.submitLabel }),
+      // The same without a script, for sites that don't allow one.
+      embedLink: embedCode("link", { origin, slug: form.slug, label: form.doc.submitLabel }),
+      embedIframe: embedCode("iframe", { origin, slug: form.slug, label: form.doc.submitLabel, title: form.doc.title }),
     }),
   });
 
@@ -95,6 +106,7 @@ export function createMcpServer(userId: string, origin: string) {
         successTitle: texts.successTitle.default(""),
         successMessage: texts.successMessage.default(""),
         design: design.optional(),
+        closes: closes.optional(),
       },
       annotations: { destructiveHint: false, openWorldHint: false },
     },
@@ -157,6 +169,7 @@ export function createMcpServer(userId: string, origin: string) {
         successTitle: texts.successTitle.optional(),
         successMessage: texts.successMessage.optional(),
         design: design.optional(),
+        closes: closes.optional(),
       },
       annotations: { destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },

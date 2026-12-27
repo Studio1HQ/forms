@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGithubProfile, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, type Field, type FieldType, type ProfileSite } from "@/lib/form";
+import { canBeHalf, FIELD_LABELS, FIELD_TYPES, hasOptions, isGithubProfile, isGrid, isQuestion, cleanLink, MAX_REPOS, newField, PROFILE_SITE_IDS, PROFILE_SITES, reposOf, scaleOf, siteOf, FILE_BYTES, UPLOAD_DAYS, type Field, type FieldType, type ProfileSite } from "@/lib/form";
+import { FILE_NAMES } from "@/lib/file-kind";
 import { plainText } from "@/lib/links";
 import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
@@ -140,7 +141,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
       )
     );
   };
-  const choices = (f: Field) => (f.type === "consent" ? ["Yes"] : f.options.filter(Boolean));
+  const choices = (f: Field) => (f.type === "consent" ? ["Yes"] : [...f.options, f.other ?? ""].filter(Boolean));
 
   function changeType(next: FieldType) {
     const fresh = newField(next, field.id);
@@ -194,7 +195,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
         </div>
       )}
 
-      {hasOptions(type) && <Options name="Option" type={type} options={field.options} onChange={(options) => set({ options })} />}
+      {hasOptions(type) && <Options name="Option" type={type} options={field.options} onChange={(options) => set({ options })} other={field.other} onOther={(other, options = field.options) => set({ other, options })} />}
       {isGrid(type) && (
         <div className="grid gap-6 sm:grid-cols-2">
           <Options name="Row" options={field.rows ?? []} onChange={(rows) => set({ rows })} />
@@ -281,6 +282,19 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
         </label>
       )}
       {type === "referral_code" && <p className="text-dim">Create the codes under Share, in Referrals.</p>}
+      {type === "upload" && (
+        <label className={styles.setting}>
+          <span>
+            Keep the original file
+            <span className="text-dim block text-sm">
+              {field.original
+                ? `For logos and documents: ${FILE_NAMES}, up to ${FILE_BYTES / 1_000_000} MB. You get the file exactly as it was sent, and it stays as long as the response.`
+                : `Now people add one picture. It is made smaller, and deleted ${UPLOAD_DAYS} days after the response. Turn this on for logos and documents.`}
+            </span>
+          </span>
+          <input type="checkbox" role="switch" className={styles.switch} checked={Boolean(field.original)} onChange={(e) => set({ original: e.target.checked })} />
+        </label>
+      )}
 
       {type === "image" && (
         <>
@@ -426,9 +440,20 @@ function Range({ field, set }: { field: Field; set: (patch: Partial<Field>) => v
   );
 }
 
-type OptionsProps = { name: "Option" | "Row" | "Column"; type?: FieldType; options: string[]; onChange: (options: string[]) => void };
+type OptionsProps = {
+  name: "Option" | "Row" | "Column";
+  type?: FieldType;
+  options: string[];
+  onChange: (options: string[]) => void;
+  /** The words of the extra choice, where people type their own answer. Undefined when there is none. */
+  other?: string;
+  onOther?: (other: string | undefined, options?: string[]) => void;
+};
 
-function Options({ name, type, options, onChange }: OptionsProps) {
+/** An option that already means "none of these", which becomes the extra choice instead of standing beside it. */
+const MEANS_OTHER = /^(?:others?|something else|none of (?:these|the above))\b/i;
+
+function Options({ name, type, options, onChange, other, onOther }: OptionsProps) {
   const list = useRef<HTMLDivElement>(null);
   const mark = type === "radio" ? "radio" : type === "checkboxes" ? "checkbox" : null;
   // Wide enough for the longest number and its dot, so 20. or 100. stays on one line.
@@ -472,9 +497,33 @@ function Options({ name, type, options, onChange }: OptionsProps) {
           </div>
         ))}
       </div>
-      <button type="button" className="mt-2 ml-[calc(var(--mark)+0.625rem)] py-1.5 text-dim hover:text-ink" onClick={() => addAt(options.length)}>
-        Add {name.toLowerCase()}
-      </button>
+      {other !== undefined && onOther && (
+        <div className={`${styles.option} mt-1`}>
+          <span className="grid w-(--mark) flex-none items-center justify-items-center text-muted" aria-hidden="true">
+            {mark ? <SilverIcon name={mark} size={18} /> : `${options.length + 1}.`}
+          </span>
+          <input className={styles.plain} aria-label="Choice with a text box" placeholder="Other" maxLength={60} value={other} onChange={(e) => onOther(e.target.value)} onBlur={() => !other.trim() && onOther("Other")} />
+          <span className="flex-none text-sm text-dim">with a text box</span>
+          <IconButton icon="remove" name="Remove the choice with a text box" onClick={() => onOther(undefined)} />
+        </div>
+      )}
+      <div className="mt-2 ml-[calc(var(--mark)+0.625rem)] flex flex-wrap gap-x-5">
+        <button type="button" className="py-1.5 text-dim hover:text-ink" onClick={() => addAt(options.length)}>
+          Add {name.toLowerCase()}
+        </button>
+        {other === undefined && onOther && (
+          <button
+            type="button"
+            className="py-1.5 text-dim hover:text-ink"
+            onClick={() => {
+              const had = options.findLastIndex((o) => MEANS_OTHER.test(o.trim()));
+              onOther(had < 0 ? "Other" : options[had].trim(), options.length > 1 ? options.filter((_, i) => i !== had) : options);
+            }}
+          >
+            Add “Other” with a text box
+          </button>
+        )}
+      </div>
     </fieldset>
   );
 }

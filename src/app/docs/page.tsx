@@ -42,6 +42,7 @@ export default function Docs() {
                   <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form.</li>
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Publish the form, then copy its link from the Share page.</li>
+                  <li>To stop taking responses on a certain date or after a certain number of them, open Settings in the editor and look under &ldquo;Close the form by itself&rdquo;. The date is in your own time zone. To open the form again, change or remove the limit there.</li>
                   <li>To invite people by email, open the Share page and paste their addresses under &ldquo;Invite people by email&rdquo;. Each gets one email with your name and a link to the form. You can invite {MOST_INVITES} people a week, to all your forms together, and anyone can ask not to be invited again.</li>
                   <li>For posters and slides, choose QR code on the Share page and download it as a PNG or SVG.</li>
                   <li>To let someone else see the responses, send them the viewer link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
@@ -64,11 +65,11 @@ export default function Docs() {
                 </thead>
                 <tbody>
                   <tr><th scope="row">Short and long answer</th><td>Free text, on one line or several.</td></tr>
-                  <tr><th scope="row">Email, phone, link, number, date</th><td>Checked for the right format before a response is accepted.</td></tr>
-                  <tr><th scope="row">Dropdown, single choice, multiple choice</th><td>Only the options you list.</td></tr>
+                  <tr><th scope="row">Email, phone, link, number, date</th><td>Checked for the right format before a response is accepted. A link needs no https://, so example.com is enough.</td></tr>
+                  <tr><th scope="row">Dropdown, single choice, multiple choice</th><td>Only the options you list. Press &ldquo;Add &lsquo;Other&rsquo; with a text box&rdquo; to let people type an answer of their own.</td></tr>
                   <tr><th scope="row">Agreement</th><td>A tick box, for example for your rules or privacy notice.</td></tr>
                   <tr><th scope="row">Social profile</th><td>A LinkedIn, X, Instagram or GitHub profile. People type their username or paste a link, and you get the full address.</td></tr>
-                  <tr><th scope="row">Picture upload</th><td>One picture, such as a screenshot or a photo. It is deleted 40 days after the response is sent.</td></tr>
+                  <tr><th scope="row">File upload</th><td>One picture, such as a screenshot or a photo. It is made smaller, and deleted 40 days after the response is sent. For logos and documents, turn on &ldquo;Keep the original file&rdquo;: people can then send a PNG, JPG, WebP, GIF, SVG, PDF, AI or EPS file of up to 4 MB, and you get it unchanged for as long as the response.</td></tr>
                   <tr><th scope="row">GitHub star check</th><td>A GitHub username that has starred your repository, or up to five repositories. If a Social profile question before it asks for their GitHub, that account is checked and people aren’t asked again.</td></tr>
                   <tr><th scope="row">Referral code</th><td>A code you created for a community or partner.</td></tr>
                 </tbody>
@@ -105,7 +106,7 @@ export default function Docs() {
             title: "Put a form on your website",
             body: (
               <>
-                <p>Copy the code from the Share page. This button opens the form over your page:</p>
+                <p>Open Share on a form and choose how it appears under &ldquo;Add it to your website&rdquo;. For a button, set its text, style, colour and corners, then copy the code. A popup button opens the form over your page:</p>
                 <pre>
                   <code>{`<button type="button" data-one-form="YOUR_FORM">Register</button>\n<script src="${siteUrl}/embed.js" async></script>`}</code>
                 </pre>
@@ -113,6 +114,11 @@ export default function Docs() {
                 <pre>
                   <code>{`<div data-one-form-inline="YOUR_FORM"></div>`}</code>
                 </pre>
+                <p>Some site builders remove scripts. Use a link button there, which opens the form in a new tab, or an iframe with a height you set:</p>
+                <pre>
+                  <code>{`<iframe src="${siteUrl}/embed/YOUR_FORM" title="Register" style="width:100%;height:700px;border:0"></iframe>`}</code>
+                </pre>
+                <p>If your site builder asks for a link to embed instead of code, choose Iframe and press &ldquo;Copy link only&rdquo;.</p>
               </>
             ),
           },
@@ -120,6 +126,21 @@ export default function Docs() {
             id: "responses",
             title: "Responses",
             body: <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
+          },
+          {
+            id: "connections",
+            title: "Slack and Google Sheets",
+            body: <p>Open a form&apos;s Settings in the editor and look under Connections. You can send each new response to a Slack channel, a Google Sheet or both, and the steps are shown there. A spreadsheet also gets the responses you already have. One Forms writes only in its own tab: keep its columns in their order, and add your own to the right. If something stops working, the reason is shown in the same place.</p>,
+          },
+          {
+            id: "blast",
+            title: "Email the people who answered",
+            body: (
+              <>
+                <p>Open Summary on the Responses page and press &ldquo;Write a message&rdquo;. It can go to everyone, to people who gave one answer to a question, to those who came by one referral code, or to people who match both. You see how many people that is, and can send yourself a test first. Your form needs an Email question.</p>
+                <p>Each address gets the message once, and replies come to you. Your <Link href="/settings/plans">plan</Link> says how many of these emails you can send a month. Keep the page open while they are sent, or come back later and press Continue. Anyone can stop your messages with the link in each email.</p>
+              </>
+            ),
           },
           {
             id: "emails",

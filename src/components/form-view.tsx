@@ -3,7 +3,7 @@
 import { Star } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { givenGithub, gridKey, isBlock, isGrid, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
+import { givenGithub, gridKey, isBlock, isGrid, otherAnswer, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, typedOther, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
 import { designOf } from "@/lib/design";
 import { plainText } from "@/lib/links";
 import { useSubmitType } from "@/lib/use-ready";
@@ -140,7 +140,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
       setStepIndex(Math.max(0, steps.findIndex((s) => s.fields.some((f) => f.id === first.id))));
       requestAnimationFrame(() => {
         const block = formRef.current?.querySelector<HTMLElement>(`[data-field="${first.id}"]`);
-        block?.querySelector<HTMLElement>("input:not([type=file]), select, textarea, a.pill, button.pill")?.focus();
+        const typed = block?.querySelector<HTMLElement>("[data-own]");
+        (typed ?? block?.querySelector<HTMLElement>("input:not([type=file]), select, textarea, a.pill, button.pill"))?.focus();
       });
     }
   }
@@ -262,6 +263,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
 }
 
 const INPUT_TYPES: Partial<Record<Field["type"], string>> = { email: "email", phone: "tel", url: "url", date: "date", time: "time" };
+const PLACEHOLDERS: Partial<Record<Field["type"], string>> = { url: "example.com" };
 
 const AUTOCOMPLETE: [RegExp, string][] = [
   [/^first name$/i, "given-name"],
@@ -320,9 +322,29 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
   );
   const shared = { id, "aria-invalid": Boolean(error), "aria-describedby": describedBy };
 
+  // The extra choice opens a box for people's own words.
+  const { other = "" } = field;
+  const own = other ? [value ?? []].flat().find((v): v is string => typeof v === "string" && typedOther(field, v) !== null) : undefined;
+  const ownBox = (change: (answer: string) => void) =>
+    own !== undefined && (
+      <input
+        type="text"
+        data-own
+        className="control"
+        aria-label={`${other}: ${plainText(label)}`}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy}
+        placeholder="Type your answer"
+        maxLength={500}
+        value={typedOther(field, own) ?? ""}
+        onChange={(e) => change(otherAnswer(other, e.target.value))}
+      />
+    );
+
   if (field.type === "radio" || field.type === "checkboxes") {
     const many = field.type === "checkboxes";
     const chosen = Array.isArray(value) ? value : [];
+    const without = chosen.filter((v) => v !== own);
     return (
       <fieldset data-field={field.id} className={span} aria-describedby={describedBy}>
         <legend className="mb-2 text-sm font-medium">
@@ -330,7 +352,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
           {mark}
         </legend>
         {help}
-        <div className={styles.choices} data-short={field.options.length > 1 && field.options.every((o) => o.length <= 24) || undefined}>
+        <div className={styles.choices} data-short={field.options.length + (other ? 1 : 0) > 1 && [...field.options, other].every((o) => o.length <= 24) || undefined}>
           {field.options.map((option) => (
             <label key={option} className={styles.choice}>
               <input
@@ -347,7 +369,14 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
               </span>
             </label>
           ))}
+          {other && (
+            <label className={styles.choice}>
+              <input type={many ? "checkbox" : "radio"} name={id} className="tick" checked={own !== undefined} onChange={(e) => onChange(many ? (e.target.checked ? [...without, other] : without) : other)} />
+              <span>{other}</span>
+            </label>
+          )}
         </div>
+        {own !== undefined && <div className="mt-2">{ownBox((answer) => onChange(many ? [...without, answer] : answer))}</div>}
         {problem}
       </fieldset>
     );
@@ -481,19 +510,22 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
       </label>
     );
   } else if (field.type === "upload") {
-    control = <PictureAnswer fieldId={field.id} name={plainText(label)} value={text} onChange={onChange} slug={slug} inputProps={shared} />;
+    control = <PictureAnswer fieldId={field.id} name={plainText(label)} value={text} onChange={onChange} slug={slug} original={field.original} inputProps={shared} />;
   } else if (field.type === "long_text") {
     control = <textarea {...shared} rows={5} className="control" value={text} onChange={(e) => onChange(e.target.value)} />;
   } else if (field.type === "select") {
     control = (
-      <select {...shared} className="control" value={text} onChange={(e) => onChange(e.target.value)}>
-        <option value="" disabled={field.required}>
-          Select an option
-        </option>
-        {field.options.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
+      <div className="grid gap-2">
+        <select {...shared} className="control" value={own === undefined ? text : other} onChange={(e) => onChange(e.target.value)}>
+          <option value="" disabled={field.required}>
+            Select an option
+          </option>
+          {[...field.options, ...(other ? [other] : [])].map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+        {ownBox(onChange)}
+      </div>
     );
   } else {
     control = (
@@ -505,6 +537,7 @@ function FieldBlock({ field, value, error, onChange, slug, embed, github, given,
           field.type === "email" ? "email" : field.type === "phone" ? "tel" : AUTOCOMPLETE.find(([r]) => r.test(plainText(label)))?.[1]
         }
         className="control"
+        placeholder={PLACEHOLDERS[field.type]}
         value={text}
         onChange={(e) => onChange(e.target.value)}
       />

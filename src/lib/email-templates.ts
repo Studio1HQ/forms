@@ -16,8 +16,8 @@ type Letter = {
   parts: Part[];
   /** Why they got it. */
   why: string;
-  /** Where they can say they don't want more of these. */
-  stop?: string;
+  /** Where they can say they don't want more of these, and what the link says. */
+  stop?: { url: string; words: string };
   /** The colouring of One Forms' own header, from ARTS in lib/design.ts. */
   art?: "glow" | "dusk" | "tide" | "grove";
   /** The look of the form it is about. Its banner, if it has one, takes the place of our header. */
@@ -125,12 +125,12 @@ ${top}
 <h1 style="margin:0 0 16px;font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-0.03em">${escape(title)}</h1>
 ${parts.map((part) => html(part, c)).join("\n")}
 </td></tr>
-<tr><td align="center" style="padding:20px 20px 0;${FONT};font-size:13px;line-height:1.5;color:${c.dim}">${lines(why)}${stop ? ` <a href="${escape(stop)}" style="color:${c.dim};text-decoration:underline">Stop these invites</a>` : ""}${branded ? `<br><br><a href="${files}" style="color:${c.dim};font-weight:500;text-decoration:none">${by}</a>` : ""}</td></tr>
+<tr><td align="center" style="padding:20px 20px 0;${FONT};font-size:13px;line-height:1.5;color:${c.dim}">${lines(why)}${stop ? ` <a href="${escape(stop.url)}" style="color:${c.dim};text-decoration:underline">${escape(stop.words)}</a>` : ""}${branded ? `<br><br><a href="${files}" style="color:${c.dim};font-weight:500;text-decoration:none">${by}</a>` : ""}</td></tr>
 </table>
 </td></tr></table>
 </body>
 </html>`,
-    text: [title, ...parts.map(plain), `--\n${why}${stop ? `\nStop these invites: ${stop}` : ""}${branded ? `\n${by}: ${files}` : ""}`].join("\n\n"),
+    text: [title, ...parts.map(plain), `--\n${why}${stop ? `\n${stop.words}: ${stop.url}` : ""}${branded ? `\n${by}: ${files}` : ""}`].join("\n\n"),
   };
 }
 
@@ -154,6 +154,9 @@ export const confirmation = ({ form, subject = `We have your response: ${form}`,
     form: { design: designOf({ design }), branded, own },
   });
 
+/** Email apps show their own "Unsubscribe" button for emails with these. */
+const unsubscribe = (url: string) => ({ "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+
 /**
  * An invite to answer a form. It has no words of the sender's own besides their name and the form's title, and says who they are,
  * so it is no use for posing as someone else. "token" is how One Forms knows who asks for no more invites.
@@ -165,11 +168,28 @@ export const formInvite = ({ form, design, by, from, branded, url, origin, token
     title: "You're invited to fill in a form",
     parts: [`${oneLine(by, 60)} (${from}) sent you “${form}”.`, { button: "Open the form", url }],
     why: `You're getting this because ${oneLine(by, 60)} entered your address. If you don't know them, you can ignore this email.`,
-    stop: `${origin}/stop-invites/${token}`,
+    stop: { url: `${origin}/stop-invites/${token}`, words: "Stop these invites" },
     form: { design: designOf({ design }), branded },
   }),
-  // Email apps show their own "Unsubscribe" button for these.
-  headers: { "List-Unsubscribe": `<${origin}/api/stop-invites/${token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  headers: unsubscribe(`${origin}/api/stop-invites/${token}`),
+});
+
+/**
+ * A message from the people behind a form to those who answered it. They choose its words, so it starts by saying who sent it
+ * and which form it is about, and never has our logo on it: it can't pass for an email about someone's account.
+ * "token" is how One Forms knows who asks for no more messages.
+ */
+export const blast = ({ form, subject, message, by, from, design, branded, origin, token }: { form: string; subject: string; message: string; by: string; from: string; design?: Design; branded: boolean; origin: string; token: string }): Email => ({
+  ...write({
+    kind: "blast",
+    subject,
+    title: subject,
+    parts: [`${oneLine(by, 60)} (${from}) sent this to people who answered “${form}”.`, { styled: message }],
+    why: `You're getting this because this address was entered on the form “${oneLine(form)}”. Replies go to ${from}.`,
+    stop: { url: `${origin}/stop-messages/${token}`, words: "Stop these messages" },
+    form: { design: designOf({ design }), branded, own: true },
+  }),
+  headers: unsubscribe(`${origin}/api/stop-messages/${token}`),
 });
 
 /** Who a form's emails are from. Only our own, such as those about passwords, are from "One Forms". */

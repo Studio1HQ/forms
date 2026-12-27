@@ -1,12 +1,12 @@
 import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
-import { gridKey, hasOptions, isGrid, isQuestion, scaleOf, type Field, type FormDoc } from "./form";
+import { gridKey, hasOptions, isGrid, isQuestion, scaleOf, typedOther, type Field, type FormDoc } from "./form";
 import { plainText } from "./links";
 
 export type Bar = { label: string; count: number };
 export type Question = { id: string; label: string; answered: number } & (
-  | { kind: "bars"; bars: Bar[]; /** Someone chose more than one. */ several: boolean; /** Few enough parts, each person in one of them. */ pie: boolean }
+  | { kind: "bars"; bars: Bar[]; /** Someone chose more than one. */ several: boolean; /** Few enough parts, each person in one of them. */ pie: boolean; /** What people typed for the extra choice, which is one bar for all of them. */ typed?: { choice: string; answers: Bar[] } }
   | { kind: "numbers"; bars: Bar[]; average: number; lowest: number; highest: number }
   | { kind: "latest"; answers: string[] }
 );
@@ -116,11 +116,18 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
       }
       if (hasOptions(field.type) || isGrid(field.type)) {
         const options = isGrid(field.type) ? (field.rows ?? []).flatMap((row) => field.options.map((column) => gridKey(row, column))) : field.options;
+        // Everything people typed for the extra choice counts as that choice.
+        const others = isGrid(field.type) ? [] : own.flatMap((v) => {
+          const text = typedOther(field, v.value);
+          return text === null ? [] : [{ value: v.value, label: text, count: v.count }];
+        });
         // Options that were renamed or removed still show if someone picked them.
-        const old = own.map((v) => v.value).filter((v) => !options.includes(v));
+        const old = own.map((v) => v.value).filter((v) => !options.includes(v) && !others.some((o) => o.value === v));
         const bars = [...options, ...old].map((label) => ({ label, count: countOf(label) }));
+        if (hasOptions(field.type) && field.other) bars.push({ label: field.other, count: others.reduce((sum, o) => sum + o.count, 0) });
+        const answers = others.filter((o) => o.label).sort((a, b) => b.count - a.count).slice(0, LATEST).map(({ label, count }) => ({ label, count }));
         const chosen = bars.reduce((sum, b) => sum + b.count, 0);
-        return { ...base, kind: "bars", several: field.type === "grid_checkbox" || (!isGrid(field.type) && chosen > base.answered), pie: !isGrid(field.type) && chosen > 0 && chosen === base.answered && bars.length <= PARTS, bars };
+        return { ...base, kind: "bars", several: field.type === "grid_checkbox" || (!isGrid(field.type) && chosen > base.answered), pie: !isGrid(field.type) && chosen > 0 && chosen === base.answered && bars.length <= PARTS, bars, ...(answers.length > 0 && { typed: { choice: field.other!, answers } }) };
       }
       const scale = field.type === "scale" || field.type === "rating";
       const numbers = scale || field.type === "number" ? own.map((v) => ({ value: Number(v.value), count: v.count })).filter((v) => Number.isFinite(v.value)) : [];

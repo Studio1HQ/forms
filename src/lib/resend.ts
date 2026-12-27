@@ -1,7 +1,7 @@
 /** One email, as Resend's API takes it. https://resend.com/docs/api-reference/emails/send-email */
 export type Payload = { from: string; to: string; subject: string; html: string; text: string; reply_to?: string; headers?: Record<string, string>; tags?: { name: string; value: string }[] };
 
-type Options = { fetcher?: typeof fetch; waits?: number[] };
+type Options = { fetcher?: typeof fetch; waits?: number[]; /** The key every try carries. */ id?: string };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -13,8 +13,7 @@ const passes = (status: number, name: string) => status >= 500 || (status === 42
  * Every try carries the same key, so an email whose answer got lost isn't sent twice.
  * https://resend.com/docs/api-reference/emails/send-batch-emails
  */
-export async function deliver(key: string, payload: Payload | Payload[], { fetcher = fetch, waits = [1000, 3000] }: Options = {}): Promise<string | undefined> {
-  const id = crypto.randomUUID();
+export async function deliver(key: string, payload: Payload | Payload[], { fetcher = fetch, waits = [1000, 3000], id = crypto.randomUUID() }: Options = {}): Promise<string | undefined> {
   for (let attempt = 0; ; attempt++) {
     let problem: string;
     let again = true;

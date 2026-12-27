@@ -1,4 +1,4 @@
-import { FIELD_LABELS, isGrid, PROFILE_SITES, reposOf, scaleOf, siteOf, starTargets, type Field } from "@/lib/form";
+import { FIELD_LABELS, hasOptions, isGrid, PROFILE_SITES, reposOf, scaleOf, siteOf, starTargets, type Field } from "@/lib/form";
 import styles from "./editor.module.css";
 import { SilverIcon } from "./silver";
 
@@ -7,7 +7,7 @@ const SHOWN = 8;
 /** How a question is answered, drawn on its closed card. */
 export function AnswerGhost({ field }: { field: Field }) {
   const { type } = field;
-  const options = field.options.filter(Boolean);
+  const options = [...field.options, hasOptions(type) && field.other ? `${field.other} (with a text box)` : ""].filter(Boolean);
   if (type === "section" || type === "text") return null;
   if (type === "image") {
     return field.media ? (

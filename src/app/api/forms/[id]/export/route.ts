@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     .orderBy(desc(schema.submissions.createdAt));
   const columns = answerColumns(form.doc, rows);
   const origin = await siteOrigin();
-  // A picture is the link that people of this form open it with, while it is kept.
+  // A picture or file is the link that people of this form open it with, while it is kept.
   const text = (row: (typeof rows)[number], id: string) => {
     const answer = row.answers.find((a) => a.id === id);
     const picture = pictureOf(answer, row.createdAt);

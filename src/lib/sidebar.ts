@@ -3,7 +3,7 @@ import { cache } from "react";
 import { desc, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { sharedForms } from "./admins";
-import { visibleTo } from "./forms";
+import { listedStatus, visibleTo } from "./forms";
 import { listOrgs } from "./orgs";
 import { can, type Role } from "./roles";
 
@@ -23,7 +23,7 @@ export const loadSidebar = cache(async (userId: string): Promise<Sidebar> => {
   const { forms } = schema;
   // Their own forms, and those of their organizations, viewers included.
   const visible = (await getDb())
-    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, ownerId: forms.ownerId, orgId: forms.orgId, responses: forms.responses })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, ownerId: forms.ownerId, orgId: forms.orgId, responses: forms.responses })
     .from(forms)
     .where(visibleTo(userId))
     .orderBy(desc(forms.updatedAt));

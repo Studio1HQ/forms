@@ -20,7 +20,7 @@ Form copy
 
 Fields
 - id: short unique snake_case.
-- type: "short_text", "long_text", "email", "phone", "url", "number", "date", "time", "profile" (someone's profile on a social site: set "site" to "linkedin", "x", "instagram" or "github"; people type their username or paste a link, so use it for those sites and not "url"), "upload" (the person adds one picture, such as a screenshot or a photo; use it only when the request asks for a picture or a screenshot), "select" (five or more options), "radio" (up to four options), "checkboxes" (several answers), "scale" (a number from min to max, with minLabel and maxLabel naming the ends), "rating" (stars, up to max), "grid_radio" and "grid_checkbox" (the same options, asked for every row; one or several answers a row), "consent" (one agreement tick box; the label is the statement), "section" (not a question: starts a new step and gives it a title in label and an optional line in help), "github_star", "referral_code", "text" (not a question: a title in label and a paragraph in help), "image" and "video" (not questions; keep existing ones, but never add any, because you can't supply the media).
+- type: "short_text", "long_text", "email", "phone", "url", "number", "date", "time", "profile" (someone's profile on a social site: set "site" to "linkedin", "x", "instagram" or "github"; people type their username or paste a link, so use it for those sites and not "url"), "upload" (the person adds one picture, or one file with "original"; use it only when the request asks for a picture, a screenshot or a file), "select" (five or more options), "radio" (up to four options), "checkboxes" (several answers), "scale" (a number from min to max, with minLabel and maxLabel naming the ends), "rating" (stars, up to max), "grid_radio" and "grid_checkbox" (the same options, asked for every row; one or several answers a row), "consent" (one agreement tick box; the label is the statement), "section" (not a question: starts a new step and gives it a title in label and an optional line in help), "github_star", "referral_code", "text" (not a question: a title in label and a paragraph in help), "image" and "video" (not questions; keep existing ones, but never add any, because you can't supply the media).
 - sections: everything after a section belongs to it until the next one. If there are sections, start the form with one. A section can have a condition, which hides all of it.
 - referral_code: asks for a code that tells the organiser which community sent the person. Use it, at most once and not required, when the request mentions referrals, invite codes, partners or communities. The organiser creates the codes separately, so never invent any.
 - github_star: asks for a GitHub username and verifies that the account has starred a repository. Use it, at most once, when the request mentions GitHub stars. Put the repository in "repo" as "owner/name" if the request names it; otherwise leave repo "" so the owner can fill it in. If the form also has a "profile" question for GitHub, put it before this one: its account is used, so nobody is asked twice.
@@ -28,9 +28,11 @@ Fields
 - required: true only if the response is useless without it.
 - half: true to place two short related fields side by side, such as first and last name. Always use it in consecutive pairs.
 - options: for select, radio, checkboxes and the columns of a grid; otherwise [].
+- other: only for select, radio and checkboxes, when people may need an answer that isn't listed: the words of one more choice, such as "Other", where they type their own. Leave it out of options. Otherwise leave it out.
 - rows, min, max, minLabel, maxLabel, media: leave out where the type doesn't use them. min is 0 or 1, and max is at most 10.
 - repo: "" unless type is github_star.
 - site: only for profile.
+- original: only for upload, and true when the file itself is needed, such as a logo or a document: it is kept as it was sent. Without it people can add only a picture, which is made smaller and deleted after 40 days.
 - showIfField and showIfValue: show this field only when an earlier select, radio or checkboxes field has exactly that option. Otherwise both "".
 
 The form may be empty; then build what the request describes. Otherwise keep every id and everything the request doesn't mention exactly as it was.
@@ -38,7 +40,7 @@ The form may be empty; then build what the request describes. Otherwise keep eve
 Suggestions
 Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
 
-const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true, emails: true }), suggestions: z.array(z.string().max(120)).max(5) });
+const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true, emails: true, closes: true }), suggestions: z.array(z.string().max(120)).max(5) });
 
 export class AiError extends Error {}
 
@@ -57,7 +59,7 @@ function read({ stop_reason, content }: Anthropic.Beta.BetaMessage) {
  * The plan of the person asking and the size of the change decide which model does it: see ai-models.ts.
  */
 export async function editForm(request: string, current: FormDoc, plan: string): Promise<{ doc: FormDoc; suggestions: string[] }> {
-  const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined, emails: undefined })}\n</form>\n\nChange requested:\n${request}`;
+  const content = `Existing form:\n<form>\n${JSON.stringify({ ...current, design: undefined, doneLink: undefined, emails: undefined, closes: undefined })}\n</form>\n\nChange requested:\n${request}`;
   const stakes = stakesOf(request, current);
   const first = tierFor(plan, stakes);
 

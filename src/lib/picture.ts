@@ -1,4 +1,6 @@
 import { BANNER, bannerFile, COVER, isImageId, type Design } from "./design";
+import { isDrawn } from "./file-kind";
+import { FILE_BYTES } from "./form";
 
 const SIZES = [1600, 1200, 800];
 const MAX_BYTES = 400_000;
@@ -27,16 +29,24 @@ async function toJpeg(file: File): Promise<{ blob: Blob; percent: number } | nul
 const NOT_A_PICTURE = "This file can't be used. Choose a JPG, PNG or WebP picture.";
 const NOT_SENT = "The picture didn't upload. Check your connection and try again.";
 
+/** What is wrong with a file that is to be kept as it is, before it is sent. "" when nothing is. The server checks what is in it. */
+export const fileProblem = (file: File) => (file.size > FILE_BYTES ? `This file is larger than ${FILE_BYTES / 1_000_000} MB. Choose a smaller one.` : file.size ? "" : "This file is empty. Choose another one.");
+
 /**
- * Uploads the picture someone answers an upload question with. Returns its id and the picture as shown to them,
- * or what went wrong.
+ * Uploads the picture someone answers an upload question with, or with "original" the file as it is. Returns its id and
+ * the picture as shown to them, or what went wrong.
  */
-export async function uploadAnswer(slug: string, fieldId: string, file: File): Promise<{ id: string; shown: string; error?: undefined } | { error: string }> {
-  const picture = await toJpeg(file);
+export async function uploadAnswer(slug: string, fieldId: string, file: File, original = false): Promise<{ id: string; shown: string; error?: undefined } | { error: string }> {
+  const problem = original && fileProblem(file);
+  if (problem) return { error: problem };
+  const picture = original ? { blob: file } : await toJpeg(file);
   if (!picture) return { error: NOT_A_PICTURE };
-  const res = await fetch(`/api/f/${slug}/upload?field=${encodeURIComponent(fieldId)}`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: picture.blob }).catch(() => null);
+  // Headers take plain letters only. Half a character, which some names have, can't be written as those.
+  const headers: Record<string, string> = original ? { "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(file.name.slice(-300).replace(/\p{Cs}/gu, "")) } : { "content-type": "image/jpeg" };
+  const res = await fetch(`/api/f/${slug}/upload?field=${encodeURIComponent(fieldId)}`, { method: "POST", headers, body: picture.blob }).catch(() => null);
   const data = await res?.json().catch(() => null);
-  if (!res?.ok) return { error: data?.error ?? NOT_SENT };
+  if (!res?.ok) return { error: data?.error ?? (original ? NOT_SENT.replace("picture", "file") : NOT_SENT) };
+  if (original && !isDrawn(file.name)) return { id: data.id, shown: "" };
   // The page may only show pictures from this site or held in the page itself.
   const shown = await new Promise<string>((resolve) => {
     const reader = new FileReader();

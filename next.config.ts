@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
       })),
       // Forms are the only pages other sites may show inside theirs.
       { source: "/embed/:slug", headers: [{ key: "Content-Security-Policy", value: policy("*") }] },
+      // What people sent with a response. An SVG or PDF can hold scripts, and none of them may run here. Browsers centre a picture in its own tab with a style. A route can't set this itself: the policy above would replace it.
+      { source: "/api/forms/:id/uploads/:upload", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; style-src 'unsafe-inline'; sandbox" }] },
     ];
   },
   // The badge covered buttons in the corners.

@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { MEMBERS_ONLY, mayEnter } from "./access";
-import { isUuid } from "./forms";
+import { isUuid, listedStatus } from "./forms";
 import { MEMBER_DOMAIN } from "./members";
 import { can, type LinkRole, type Role } from "./roles";
 
@@ -62,7 +62,7 @@ export async function invitedRole(orgId: string, email: string) {
 
 export async function listOrgForms(orgId: string) {
   return (await getDb())
-    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: forms.status, ownerId: forms.ownerId, owner: users.name })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, ownerId: forms.ownerId, owner: users.name })
     .from(forms)
     .innerJoin(users, eq(users.id, forms.ownerId))
     .where(eq(forms.orgId, orgId))

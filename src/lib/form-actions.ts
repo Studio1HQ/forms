@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { and, count, eq, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { cleanCode, isReferralCode, normalizeDoc, publishProblems, reposOf, type FormDoc } from "./form";
+import { cleanCode, closesOf, endedBy, isReferralCode, normalizeDoc, publishProblems, reposOf, type FormDoc } from "./form";
 import { findRepo } from "./github";
 
 type Form = typeof schema.forms.$inferSelect;
@@ -61,6 +61,11 @@ export async function saveForm(
   let doc = change.doc ? normalizeDoc(change.doc) : form.doc;
   const status = change.status ?? form.status;
   const repos = (d: FormDoc) => d.fields.map((f) => reposOf(f).join(" ")).join();
+
+  // Publishing a form that would close again at once is a mistake. A live one that has ended can still be edited.
+  const ended = change.status === "live" ? endedBy({ doc, responses: form.responses }) : null;
+  if (ended === "date") return { problem: "The date this form closes on has passed. Change or remove it in Settings, then publish the form." };
+  if (ended === "limit") return { problem: `This form has reached its limit of ${closesOf(doc).after!.toLocaleString("en")} responses. Change or remove it in Settings, then publish the form.` };
 
   if (status === "live") {
     const problems = publishProblems(doc);

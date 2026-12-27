@@ -24,15 +24,18 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Templates:** more than 130, suggested as you describe the form.
 - **AI editing:** ask for a change in plain words.
 - **Sections and conditions:** multi-step forms that show only the relevant questions.
+- **Closing by itself:** a form can stop on a date, or after a number of responses.
 - **Social profiles:** a question for a LinkedIn, X, Instagram or GitHub profile shows the start of the address, takes a username or a pasted link, and stores the full address.
-- **Picture uploads:** a question can take one picture, such as a screenshot. Pictures are shrunk in the browser, shown only to the people of the form, and deleted 40 days after the response.
+- **File uploads:** a question can take one picture, such as a screenshot. Pictures are shrunk in the browser, shown only to the people of the form, and deleted 40 days after the response. For logos and documents, a question can keep the original file instead.
 - **GitHub star checks:** confirm that a respondent has starred your repository, or up to five of them. The "Star on GitHub" buttons can open your own short links, to count clicks.
 - **Referral codes:** see which community or partner each registration came from.
 - **Responses:** charts, individual answers, a table and CSV export.
+- **Slack and Google Sheets:** each new response can go to a channel, a spreadsheet or both.
 - **Design and embedding:** themes, banners, and forms inside your own website.
 - **Insights:** how many people opened a form, when, and where they came from.
 - **Organizations:** share forms with your team.
 - **Emails:** confirmations, new responses, invites and password resets.
+- **Blasts:** email everyone who answered a form, or one group of them.
 - **Invites:** email people a link to a form from its Share page, at most 50 a week for each account.
 - **MCP server:** create and publish forms from a coding agent.
 
@@ -86,9 +89,11 @@ Settings go in `.env.local`, which must never be committed. [`.env.example`](.en
 | `GITHUB_TOKEN` | Raises GitHub's limit from 60 to 5,000 star checks an hour. |
 | `TEAM_CODE` | Lets team members sign up with a password. |
 | `OPEN_SIGNUP` | Set to `true` to let anyone sign up. |
-| `UPLOADS_MAX_MB` | The most space, in MB, that pictures people upload with their answers may take together. 200 when not set. |
+| `UPLOADS_MAX_MB` | The most space, in MB, that pictures and files people upload with their answers may take together. 200 when not set. |
 | `RESEND_API_KEY` | Sends the emails, through [Resend](https://resend.com). Without it none are sent; `npm run dev` prints them in the terminal. |
 | `EMAIL_FROM` | The sender, if not `One Forms <forms@studio1hq.com>`. Its domain must be verified in Resend. |
+| `GOOGLE_SHEETS_EMAIL`, `GOOGLE_SHEETS_KEY` | The Google service account that adds responses to people's spreadsheets. Without both, Google Sheets isn't offered. |
+| `BLASTS_MAX_DAY` | The most blast emails in a day, for all accounts together. 2,000 when not set, and 0 turns them off. Keep it below your Resend plan's limit, which password resets and confirmations need too. |
 | `PAY_…_INR`, `PAY_…_USD` | Payment links for the Plans page. |
 
 ## Scripts
@@ -123,8 +128,11 @@ scripts/          Cloudflare build script
 
 - Edits save automatically, including on a live form.
 - A section starts a new step. If its condition isn't met, all its questions stay hidden.
+- A form can close on a date or after a number of responses (`closes` in its document). Nothing runs on a timer, so its status in the database stays "live": ask `statusNow` in `src/lib/form.ts`, or `listedStatus` in `src/lib/forms.ts` in a query. With a limit, responses are saved one after another, so there are never more than it allows.
+- The extra choice of a question (`other`) is stored as its words and what was typed, such as `Other: Writers`. Read it with `typedOther`.
 - **Design** sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres. The picture for the form's link (`cover` in `src/lib/design.ts`) is made from the banner in the browser when the banner changes or Design is opened, unless the owner uploads their own. Until then the link shows the banner itself.
-- A **Picture upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after an hour. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 500 pictures a day. All pictures together take at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database. Of that, the forms one person made get half, and their pictures that were never sent with a response two fifths (a fifth on one form). One network can send 30 pictures an hour to a form and 60 to all forms. Two hours' worth of that, sent close together, still stays below those shares, as long as `UPLOADS_MAX_MB` is 200 or more.
+- A **File upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after an hour. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 500 pictures a day. All pictures together take at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database. Of that, the forms one person made get half, and their pictures that were never sent with a response two fifths (a fifth on one form). One network can send 30 pictures an hour to a form and 60 to all forms. Two hours' worth of that, sent close together, still stays below those shares, as long as `UPLOADS_MAX_MB` is 200 or more.
+- With **Keep the original file** (`original`) that question takes a file of up to 4 MB and stores it unchanged, for as long as the response. The server goes by what is in the file, not by its name (`src/lib/file-kind.ts`), and files are always downloaded, never opened on the site. They take at most half of the space for uploads, and a quarter for the forms one person made (`FILE_SHARES`).
 
 ### GitHub star checks
 
@@ -143,7 +151,7 @@ Create a code for each community in a form's Referrals tab. Share its link (`/f/
 
 ### Sharing and embedding
 
-The **Share** page has the form's link and the code for other websites: a button that opens the form over the page, or the form inside the page. Only `/embed/<form>` can be framed by other sites, as set in `next.config.ts`.
+The **Share** page has the form's link and the code for other websites: a button that opens the form over the page or in a new tab, or the form inside the page, with a script that fits its height or as a plain iframe. The button's text, colour and shape can be set there (`src/lib/embed-code.ts`). Only `/embed/<form>` can be framed by other sites, as set in `next.config.ts`.
 
 ### Responses
 
@@ -174,6 +182,18 @@ Create an organization in Settings, then add people by email or invite link. Eac
 
 A form's **viewers** (the Share page) are separate: people outside the organization who can only see that one form's responses. The code and the database still call them admins.
 
+### Slack and Google Sheets
+
+A form's Settings has its connections (`src/lib/connections.ts`, stored in `connections`).
+
+- **Slack** (`src/lib/slack.ts`): the owner pastes the Webhook URL of their own Slack app. It is a secret, so only its last characters are ever shown. A form posts at most 200 messages an hour.
+- **Google Sheets** (`src/lib/sheets.ts`): the owner shares their spreadsheet with `GOOGLE_SHEETS_EMAIL`, a service account, and pastes its link. One Forms makes a tab of its own there. Responses wait in `sheet_queue` until Google has them, so one that fails is added with the next. If Google saves a row but its answer is lost, that row is there twice.
+- To set up the service account: turn on the Google Sheets API in a Google Cloud project, make a service account without roles, add a JSON key to it, and use its `client_email` and `private_key`.
+
+### Blasts
+
+An email to everyone who answered a form, or to one group (`src/lib/blasts.ts`), written on the Responses page. The people are stored first (`blast_people`), and the open page then asks for a few hundred emails at a time, because nothing runs on a timer. A person is marked before their email is sent, so nobody gets it twice, and an unfinished blast has a Continue button. The owner's plan says how many go out in 30 days (`blast` in `src/lib/plans.ts`), and `BLASTS_MAX_DAY` limits all accounts together.
+
 ### Emails
 
 `src/lib/email-templates.ts` has the words, `src/lib/email.ts` sends them, and `src/lib/resend.ts` talks to Resend and tries again when it is busy.
@@ -182,6 +202,7 @@ A form's **viewers** (the Share page) are separate: people outside the organizat
 | --- | --- |
 | Whoever answers a form | Their response arrives, if the form has an email question. On unless turned off in the form's Settings. |
 | People invited to answer a form | Someone pastes their address on the form's Share page. Once for each form, at most 50 people a week for each account and 5 invites a week to each address, and never after they press "Stop these invites". |
+| People who answered a form | Someone who can edit the form sends a blast. Never after they press "Stop these messages", which counts for all forms of that owner. |
 | Whoever made the form | A response arrives. Off unless turned on in the form's Settings, and at most 20 a day for each form. |
 | Team members and viewers | They are invited to an organization, added to one, or made a form's viewer. |
 | Account holders | They sign up, reset or change their password, or Studio1 answers their request. |

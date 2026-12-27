@@ -19,6 +19,8 @@ type Options = {
   sender?: string;
   /** Someone is waiting for the answer, so try only once. */
   once?: boolean;
+  /** Names these letters. Resend sends the same ones only once in a day, also when it is asked again later. */
+  id?: string;
 };
 
 /** Keeps the address and changes the name in front of it. */
@@ -53,15 +55,18 @@ export async function sendEmail(to: string, email: Email, options: Options = {})
 }
 
 /** Up to 100 emails, each to one person who doesn't see the others. Resend takes all of them or none. While developing, printing them counts as sent. */
-export async function sendEmails(letters: { to: string; email: Email }[], options: Options = {}): Promise<boolean> {
+export const sendEmails = async (letters: { to: string; email: Email }[], options: Options = {}) => !(await emailProblem(letters, options));
+
+/** Sends them as well, and says what went wrong, or nothing. */
+export async function emailProblem(letters: { to: string; email: Email }[], options: Options = {}): Promise<string | undefined> {
   const key = process.env.RESEND_API_KEY;
   if (!key && process.env.NODE_ENV === "development") {
     for (const { to, email } of letters) print(to, email, options);
-    return true;
+    return;
   }
-  const problem = key ? await deliver(key, letters.map(({ to, email }) => payloadOf(to, email, options)), { waits: [1000] }) : "RESEND_API_KEY is empty.";
+  const problem = key ? await deliver(key, letters.map(({ to, email }) => payloadOf(to, email, options)), { waits: [1000], id: options.id }) : "RESEND_API_KEY is empty.";
   if (problem) console.error(`${letters.length} emails not sent (${letters[0].email.kind}): ${problem}`);
-  return !problem;
+  return problem;
 }
 
 /** Sends it once the answer is on its way, so nobody waits for it. */

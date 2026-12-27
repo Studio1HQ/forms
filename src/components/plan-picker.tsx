@@ -98,8 +98,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
                 <Feature icon="price">{money(price(plan) / (plan.credits * (period === "yearly" ? 12 : 1)), currency, 2)} for each credit</Feature>
               )}
               <Feature icon="blast">
-                {plan.blast.toLocaleString("en")} blast emails
-                <span className={styles.tag}>Soon</span>
+                {plan.blast.toLocaleString("en")} blast emails a month
               </Feature>
               {plan.setups > 0 && (
                 <Feature icon="setup">

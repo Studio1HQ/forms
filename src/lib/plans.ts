@@ -6,7 +6,7 @@ export type Currency = (typeof CURRENCIES)[number];
 /**
  * Prices are for a month. Everything in Free is in every plan. Paid plans add:
  * - credits: AI credits a month (Free gets them once)
- * - blast: emails a month they will be able to send to people who registered
+ * - blast: emails a month to the people who answered their forms (lib/blasts.ts)
  * - setups: times a month Studio1 sets something up for them, through the Requests page
  * - unbranded: their forms don't show One Forms' name
  * - doneLink: a button to their own site after someone submits
