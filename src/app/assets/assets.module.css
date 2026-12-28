@@ -16,7 +16,7 @@
   display: grid;
   place-items: center;
   height: 13rem;
-  background: #0a0a0b;
+  background: var(--night);
 }
 [data-on="light"] .preview {
   background: #fff;

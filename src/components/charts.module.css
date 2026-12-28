@@ -6,8 +6,39 @@
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
 }
+/* The table takes the rest of the page, and scrolls inside. */
 .page[data-wide] {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   max-width: none;
+  min-height: 24rem;
+  padding-bottom: 1.25rem;
+}
+.page[data-wide] .head {
+  padding: 0 0.25rem;
+  border: 0;
+}
+.page[data-wide] .top {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+@media (max-width: 40rem) {
+  /* The buttons keep their pictures, so all of it is one line. */
+  .page[data-wide] .top h1 {
+    font-size: clamp(1.375rem, 7.2vw, 1.875rem);
+  }
+  .page[data-wide] .tools {
+    flex-wrap: nowrap;
+    width: auto;
+  }
+  .page[data-wide] .tools > * {
+    flex: none;
+    width: 2.25rem;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+  }
 }
 .page > section:last-child:not(:only-child) {
   margin-top: 1rem;
@@ -34,6 +65,16 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+@media (max-width: 30rem) {
+  .tools {
+    width: 100%;
+  }
+  .tools > * {
+    flex: 1 1 auto;
+    gap: 0.375rem;
+    padding-inline: 0.625rem;
+  }
+}
 .tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -49,9 +90,21 @@
 .tabs a:hover {
   color: var(--ink);
 }
-.tabs a[aria-current] {
+.tabs a:is([aria-current], :has([data-going])) {
   border-color: var(--ink);
   color: var(--ink);
+}
+/* A pressed tab is the chosen one at once, and the answers fade until the new ones are here. */
+.tabs:has([data-going]) a[aria-current]:not(:has([data-going])) {
+  border-color: transparent;
+  color: var(--dim);
+}
+.page > * {
+  transition: opacity 180ms ease;
+}
+.page:has([data-going]) > :not(.head) {
+  opacity: 0.45;
+  transition-delay: 90ms;
 }
 .root {
   --series: #257de0;
@@ -60,6 +113,7 @@
 }
 .card {
   position: relative;
+  container-type: inline-size;
   min-width: 0;
   padding: 1.25rem 1.5rem 1.5rem;
   border: 1px solid var(--hair);
@@ -82,140 +136,190 @@
 .note {
   margin-top: 0.25rem;
 }
-/* Horizontal bars */
+/* A name, a bar, how many, and the part in numbers. Rows take their columns from the list, so everything lines up. */
 .bars {
   display: grid;
-  gap: 0.875rem;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr) auto auto;
+  gap: 0.75rem 1rem;
   margin-top: 1.25rem;
+  font-size: 0.875rem;
 }
 .bars li {
-  position: relative;
-  font-size: 0.875rem;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
 }
-.bars li > span {
-  display: block;
+.bars span {
   overflow-wrap: anywhere;
 }
-.track {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 1.25rem;
-  margin-top: 0.25rem;
-  /* Room for the number after the longest bar. */
-  padding-right: 3.5rem;
-  border-left: 1px solid var(--line);
+.bars i {
+  height: 0.5rem;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--series) 12%, var(--surface));
 }
-.track i {
-  flex: none;
-  height: 0.875rem;
-  border-radius: 0 4px 4px 0;
+.bars i::before {
+  content: "";
+  display: block;
+  width: max(var(--part), 0.5rem);
+  height: 100%;
+  border-radius: inherit;
   background: var(--series);
 }
-.track b {
-  font-weight: 500;
+.bars b,
+.scale b {
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
-.bars li:hover .track i,
-.column:hover i {
-  background: #1a62b8;
+.bars em,
+.scale em {
+  color: var(--dim);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* Phones: the name gets a line of its own. */
+@media (max-width: 36rem) {
+  .bars:not([data-narrow]) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 0.875rem;
+  }
+  .bars:not([data-narrow]) li {
+    row-gap: 0.25rem;
+  }
+  .bars:not([data-narrow]) span {
+    grid-column: 1 / -1;
+  }
 }
 
-/* Columns, one per day */
-.plot {
-  position: relative;
-  height: 11rem;
-  margin: 1.5rem 0 0 2.25rem;
-}
-.line {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--hair);
-}
-.line:last-of-type {
-  background: var(--line);
-}
-.line span {
-  position: absolute;
-  right: 100%;
-  padding-right: 0.5rem;
-  transform: translateY(-50%);
-  color: var(--dim);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-.columns {
-  position: absolute;
-  inset: 0;
+/* A scale, lowest value first. */
+.scale {
   display: flex;
+  margin-top: 1.25rem;
+  font-size: 0.875rem;
+  text-align: center;
 }
-.column {
-  position: relative;
+.scale li {
   display: flex;
   flex: 1;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 1px;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
 }
-.column i {
-  width: 100%;
-  max-width: 1.5rem;
-  border-radius: 4px 4px 0 0;
+.scale li > div {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 11rem;
+  padding: 0 0.25rem;
+}
+.scale b,
+.scale em {
+  flex: none;
+  text-align: center;
+}
+.scale em {
+  font-size: 0.75rem;
+}
+.scale i {
+  flex: none;
+  align-self: center;
+  width: min(100%, 2.25rem);
+  height: max(0.25rem, var(--part) * 8rem);
+  margin-top: 0.25rem;
+  border-radius: 0.375rem 0.375rem 0 0;
   background: var(--series);
 }
-.axis {
-  display: flex;
-  justify-content: space-between;
-  margin: 0.5rem 0 0 2.25rem;
+.scale li > span {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
   color: var(--dim);
-  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 30rem) {
+  .scale li > div {
+    height: 9.75rem;
+    padding: 0 0.125rem;
+  }
+  .scale em {
+    display: none;
+  }
 }
 
-[data-tip]:hover::after {
-  position: absolute;
-  z-index: 2;
-  bottom: calc(100% + 0.25rem);
-  left: 50%;
-  width: max-content;
-  max-width: 14rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: 0.5rem;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 0.75rem;
-  content: attr(data-tip);
-  pointer-events: none;
-  transform: translateX(-50%);
+/* A chart of numbers. What they come to stands beside it, as wide as a pie, so that charts line up from card to card. */
+.measured {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
 }
-/* Tooltips near an edge stay inside the card. */
-.column:nth-child(-n + 3):hover::after,
-.bars [data-tip]:hover::after {
-  left: 0;
-  transform: none;
+.measured > :last-child {
+  margin-top: 0;
 }
-.column:nth-last-child(-n + 3):hover::after {
-  right: 0;
-  left: auto;
-  transform: none;
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
 }
-
-.numbers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.5rem;
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
+.figures > div {
+  min-width: 0;
+  padding: 0.625rem 0.875rem 0.75rem;
+  border-radius: 0.875rem;
+  background: color-mix(in srgb, var(--raised) 65%, var(--surface));
 }
-.numbers dt {
-  display: inline;
+.figures > div:first-child {
+  grid-column: 1 / -1;
+  padding-block: 0.875rem 1rem;
+  background: color-mix(in srgb, var(--series) 9%, var(--surface));
+}
+.figures dt {
   color: var(--dim);
+  font-size: 0.8125rem;
 }
-.numbers dd {
-  display: inline;
+.figures dd {
+  margin-top: 0.125rem;
+  font-family: var(--font-headline);
+  font-size: 1.375rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.figures > div:first-child dd {
+  font-size: 2.75rem;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.figures small {
   margin-left: 0.375rem;
-  font-weight: 500;
+  color: var(--dim);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+@container (min-width: 42rem) {
+  .measured {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: center;
+  }
+}
+/* On phones they are a row above it. */
+@container (min-width: 17rem) and (max-width: 41.99rem) {
+  .figures {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+  .figures > div:first-child {
+    grid-column: auto;
+    padding-block: 0.625rem 0.75rem;
+  }
+  .figures > div:first-child dd {
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
 }
 /* Written answers and people, one after another. The list scrolls inside its card. */
 .answers {
@@ -250,6 +354,17 @@
 }
 .people b {
   font-weight: 500;
+}
+.repeat {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 1rem;
+  background: #fff1dc;
+  color: #8a4b00;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .people span,
 .people time {
@@ -307,8 +422,10 @@
 .pie path[data-dim] {
   opacity: 0.35;
 }
+/* The rows light up a little past the text, which ends where the other charts do. */
 .pie ul {
   flex: 1 1 16rem;
+  margin-inline: -0.625rem;
   font-size: 0.875rem;
 }
 .pie li {
@@ -381,6 +498,8 @@ a.step:hover {
   overflow-wrap: anywhere;
 }
 .given li > a {
+  margin-block: -0.3125rem;
+  padding-block: 0.3125rem;
   color: var(--dim);
 }
 .given li > a:hover {

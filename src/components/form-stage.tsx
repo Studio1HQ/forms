@@ -5,7 +5,7 @@ import { MadeWith } from "./made-with";
 
 type Props = { design: Design; page?: boolean; /** Whether One Forms' name shows at the bottom. */ branded?: boolean; children: ReactNode };
 
-/** The page behind a form: plain black or plain white. */
+/** The page behind a form: plain dark or plain white. */
 export function FormStage({ design: { theme }, page = false, branded = false, children }: Props) {
   return (
     <div data-page={theme} className={`${styles.stage} ${page ? styles.page : ""}`}>

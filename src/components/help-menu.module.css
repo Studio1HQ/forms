@@ -24,6 +24,12 @@
   border-radius: 0.625rem;
   text-align: left;
 }
+/* A touch screen has no keys to press. */
+@media (hover: none) {
+  .menu button:has(.keys) {
+    display: none;
+  }
+}
 .menu svg {
   flex: none;
   color: #5b616b;

@@ -6,7 +6,7 @@ export const ROLE_NAMES: Record<Role, string> = { owner: "Owner", admin: "Admin"
 
 export const ROLE_ABOUT: Record<Role, string> = {
   owner: "Everything, including renaming or deleting the organization and choosing its owners.",
-  admin: "Adds and removes people, sets their roles, and deletes or takes out any form.",
+  admin: "Adds and removes people, sets their roles, and deletes any form or removes it from the organization.",
   editor: "Makes, changes and publishes forms.",
   viewer: "Sees the forms and their responses, and exports them.",
 };
@@ -20,7 +20,7 @@ const ALLOWED = {
   seeForms: ["owner", "admin", "editor", "viewer"],
   /** Put forms in the organization, change and publish them, and manage their referral codes and viewers. */
   editForms: ["owner", "admin", "editor"],
-  /** Delete any form, or take it out of the organization. */
+  /** Delete any form, or remove it from the organization. */
   manageForms: ["owner", "admin"],
   /** Add and remove people, set their roles, and renew the invite link. */
   managePeople: ["owner", "admin"],

@@ -3,7 +3,7 @@
 import { Star } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/client";
-import { givenGithub, gridKey, isBlock, isGrid, otherAnswer, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, typedOther, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc } from "@/lib/form";
+import { displayAnswer, givenGithub, gridKey, isBlock, isGrid, offersAgain, otherAnswer, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, typedOther, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc, type StoredAnswer } from "@/lib/form";
 import { designOf } from "@/lib/design";
 import { plainText } from "@/lib/links";
 import { useSubmitType } from "@/lib/use-ready";
@@ -31,34 +31,89 @@ type Props = {
   branded?: boolean;
   /** Whether the owner's plan shows doc.doneLink. */
   doneLink?: boolean;
+  /** The form anyone can try. It works like a published one, but sends nothing. */
+  example?: boolean;
 };
 
-export function FormView({ doc, slug, embed = false, github: known = { signIn: false, login: null }, notice, referral = "", headingLevel: Title = "h1", branded = true, doneLink = false }: Props) {
+/** Kept in this tab, for a reload and the round trip to GitHub. Storage can be blocked, and the form works without it. */
+const kept = (key: string | null) => {
+  try {
+    return key && sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const keep = (key: string | null, value: string | null) => {
+  if (!key) return;
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {}
+};
+
+export function FormView({ doc, slug, embed = false, github: known = { signIn: false, login: null }, notice, referral = "", headingLevel: Title = "h1", branded = true, doneLink = false, example = false }: Props) {
   const submitType = useSubmitType();
   const [github, setGithub] = useState(known);
-  const [answers, setAnswers] = useState<Answers>(() => {
+  const blank = (): Answers => {
     const field = referral && doc.fields.find((f) => f.type === "referral_code");
     return field ? { [field.id]: referral } : {};
-  });
+  };
+  const [answers, setAnswers] = useState(blank);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState(notice ?? "");
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
+  /** What was sent, to read again afterwards. */
+  const [sent, setSent] = useState<StoredAnswer[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const draftKey = slug && `form-draft:${slug}`;
+  const pageKey = slug && `form-page:${slug}`;
+  /** On its own page, each page of the form is a step in the browser's history, so a phone's Back button goes to the page before. Another site's history isn't ours. */
+  const tracked = !embed && (Boolean(slug) || example);
 
-  // Answers survive a reload and the round trip to GitHub.
+  // A star question that asks for GitHub sign-in is answered by the account that signed in.
+  // One that comes after a question for their GitHub profile is answered by that.
+  const star = doc.fields.find((f) => f.type === "github_star");
+  const starSignIn = Boolean(star?.signIn && github.signIn);
+  const withStar = (given: Answers): Answers => {
+    const name = starSignIn ? github.login : givenGithub(doc, given)?.username;
+    return star && name ? { ...given, [star.id]: name } : given;
+  };
+
+  /** Notes which page is open. With "added" it becomes a new step in the history. */
+  function mark(page: number, added = false) {
+    keep(pageKey, String(page));
+    if (!tracked) return;
+    const state = window.history.state;
+    // The rest of the state belongs to Next.js, which reloads the page on a step that lacks it.
+    if (added) window.history.pushState({ ...state, formPage: page, formFrom: page - 1, formAdded: (Number(state?.formAdded) || 0) + 1 }, "");
+    else window.history.replaceState({ ...state, formPage: page }, "");
+  }
+
+  // Answers and the page they were on survive a reload and the round trip to GitHub.
   useEffect(() => {
-    if (!draftKey) return;
+    let page = 0;
     try {
-      const saved = sessionStorage.getItem(draftKey);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can't be read while server rendering
-      if (saved) setAnswers((now) => ({ ...now, ...JSON.parse(saved) }));
+      const saved = kept(draftKey);
+      if (saved) {
+        const before: Answers = { ...blank(), ...JSON.parse(saved) };
+        // Not past a page where something is still missing.
+        const pages = toSteps(visibleFields(doc, before));
+        const missing = validateAnswers(doc, withStar(before)).errors;
+        const open = pages.findIndex((p) => p.fields.some((f) => missing[f.id]));
+        page = Math.min(Number(kept(pageKey)) || 0, open < 0 ? pages.length - 1 : open);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can't be read while server rendering
+        setAnswers(before);
+        setStepIndex(page);
+      }
     } catch {
-      // Storage can be blocked. The form still works without it.
+      // What was kept can't be read, so the form starts empty.
     }
+    if ((Number(window.history.state?.formPage) || 0) !== page) mark(page);
+    // Only when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
 
   useEffect(() => {
@@ -86,19 +141,15 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   const step = steps[current];
   const last = current === steps.length - 1;
   // The button stays quiet until this page is filled in. Pressing it early shows what is missing.
-  // A star question that asks for GitHub sign-in is answered by the account that signed in.
-  const star = doc.fields.find((f) => f.type === "github_star");
-  const starSignIn = Boolean(star?.signIn && github.signIn);
   // What the star check last said is missing, "" when nothing is.
   const starsMissing = useRef("");
-  // One that comes after a question for their GitHub profile is answered by that.
   const given = givenGithub(doc, answers);
-  const starName = starSignIn ? github.login : given?.username;
-  const filled = star && starName ? { ...answers, [star.id]: starName } : answers;
+  const filled = withStar(answers);
   const missing = validateAnswers(doc, filled).errors;
   const ready = !step.fields.some((f) => missing[f.id]);
 
-  function goTo(index: number) {
+  /** Shows a page of the form from its top. */
+  function show(index: number) {
     setStepIndex(index);
     setMessage("");
     requestAnimationFrame(() => {
@@ -106,6 +157,31 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
       top?.focus({ preventScroll: true });
       top?.scrollIntoView({ block: "center" });
     });
+  }
+
+  // The browser's Back and Forward turn the pages.
+  useEffect(() => {
+    if (!tracked || done) return;
+    const onPop = ({ state }: PopStateEvent) => {
+      if (!state) return;
+      const page = Number(state.formPage) || 0;
+      keep(pageKey, String(page));
+      show(page);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
+
+  function next() {
+    mark(current + 1, true);
+    show(current + 1);
+  }
+
+  /** Uses the browser's own Back where that leads to the same page, so that the two agree. "popstate" does the rest. */
+  function back() {
+    if (tracked && window.history.state?.formFrom === current - 1) return window.history.back();
+    mark(current - 1);
+    show(current - 1);
   }
 
   function clearError(id: string) {
@@ -124,12 +200,10 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   }
 
   function setAnswer(id: string, value: AnswerValue) {
-    const next = { ...answers, [id]: value };
-    setAnswers(next);
+    const all = { ...answers, [id]: value };
+    setAnswers(all);
     clearError(id);
-    try {
-      if (draftKey) sessionStorage.setItem(draftKey, JSON.stringify(next));
-    } catch {}
+    keep(draftKey, JSON.stringify(all));
   }
 
   function showErrors(found: Record<string, string>, text: string) {
@@ -137,7 +211,9 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     setMessage(text);
     const first = doc.fields.find((f) => found[f.id]);
     if (first) {
-      setStepIndex(Math.max(0, steps.findIndex((s) => s.fields.some((f) => f.id === first.id))));
+      const page = Math.max(0, steps.findIndex((s) => s.fields.some((f) => f.id === first.id)));
+      if (page !== current) mark(page);
+      setStepIndex(page);
       requestAnimationFrame(() => {
         const block = formRef.current?.querySelector<HTMLElement>(`[data-field="${first.id}"]`);
         const typed = block?.querySelector<HTMLElement>("[data-own]");
@@ -149,28 +225,42 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
-    const { errors: found } = validateAnswers(doc, filled);
+    const { errors: found, stored } = validateAnswers(doc, filled);
     if (star && found[star.id] && starSignIn) found[star.id] = "Continue with GitHub to confirm your account.";
     const here = last ? found : Object.fromEntries(Object.entries(found).filter(([id]) => step.fields.some((f) => f.id === id)));
     // The stars are checked for certain when the form is sent. On an earlier page, what the last check said is enough to wait here.
     if (!last && star && starsMissing.current && filled[star.id] && !here[star.id] && step.fields.some((f) => f.id === star.id)) here[star.id] = starsMissing.current;
     if (Object.keys(here).length) return showErrors(here, "Check the highlighted questions.");
-    if (!last) return goTo(current + 1);
-    if (!slug) {
+    if (!last) return next();
+    if (!slug && !example) {
       setErrors({});
       return setMessage("This is a preview, so nothing was sent.");
     }
 
-    const website = new FormData(event.currentTarget).get("website");
-    setSending(true);
-    setMessage("");
-    const res = await api(`/api/f/${slug}`, "POST", { answers: filled, website, ref: referral || undefined, githubProof: github.proof });
-    setSending(false);
-    if (!res.ok) return showErrors(res.fields, res.error);
-    try {
-      if (draftKey) sessionStorage.removeItem(draftKey);
-    } catch {}
+    if (slug) {
+      const website = new FormData(event.currentTarget).get("website");
+      setSending(true);
+      setMessage("");
+      const res = await api(`/api/f/${slug}`, "POST", { answers: filled, website, ref: referral || undefined, githubProof: github.proof });
+      setSending(false);
+      if (!res.ok) return showErrors(res.fields, res.error);
+    }
+    keep(draftKey, null);
+    keep(pageKey, null);
+    setSent(stored);
     setDone(true);
+    // The pages of a form that was sent aren't worth going back through: Back leaves the form again.
+    const added = tracked ? Number(window.history.state?.formAdded) || 0 : 0;
+    if (added) window.history.go(-added);
+  }
+
+  function again() {
+    setAnswers(blank());
+    setErrors({});
+    setSent([]);
+    setDone(false);
+    mark(0);
+    show(0);
   }
 
   if (done) {
@@ -190,6 +280,24 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
             <a href={doc.doneLink.url} target={embed ? "_blank" : undefined} rel="noreferrer" className={`pill mt-6 ${styles.primary}`}>
               {doc.doneLink.label}
             </a>
+          )}
+          {sent.length > 0 && (
+            <details className={styles.copy}>
+              <summary>Your answers</summary>
+              <dl>
+                {sent.map(({ id, label, type, value }) => (
+                  <div key={id}>
+                    <dt>{label}</dt>
+                    <dd>{type === "upload" && value ? "Sent" : displayAnswer(value) || "No answer"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
+          {offersAgain(doc) && (
+            <button type="button" className="pill" onClick={again}>
+              Submit another response
+            </button>
           )}
         </div>
       </FormSheet>
@@ -244,7 +352,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
         </p>
         <div className={styles.actions}>
           {current > 0 && (
-            <button type="button" className="pill" disabled={sending} onClick={() => goTo(current - 1)}>
+            <button type="button" className="pill" disabled={sending} onClick={back}>
               Back
             </button>
           )}

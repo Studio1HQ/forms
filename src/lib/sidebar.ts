@@ -10,7 +10,7 @@ import { can, type Role } from "./roles";
 export type SidebarForm = { id: string; title: string; status: "draft" | "live" | "closed"; responses: number };
 export type Sidebar = {
   /** Their own forms, then those of each organization. */
-  groups: { id: string; name: string; forms: (SidebarForm & { canDelete: boolean })[] }[];
+  groups: { id: string; name: string; icon: string | null; forms: (SidebarForm & { canDelete: boolean })[] }[];
   /** Other people's forms whose responses this person can see. */
   shared: SidebarForm[];
 };
@@ -30,5 +30,5 @@ export const loadSidebar = cache(async (userId: string): Promise<Sidebar> => {
   const [rows, orgs, shared] = await Promise.all([visible, listOrgs(userId), sharedForms(userId)]);
   const list = (orgId: string | null, role?: Role) =>
     rows.filter((row) => row.orgId === orgId).map(({ id, title, status, responses, ownerId }) => ({ id, title, status, responses, canDelete: ownerId === userId || can(role, "manageForms") }));
-  return { groups: [{ id: "", name: "Your forms", forms: list(null) }, ...orgs.map(({ id, name, role }) => ({ id, name, forms: list(id, role) }))], shared };
+  return { groups: [{ id: "", name: "Your forms", icon: null, forms: list(null) }, ...orgs.map(({ id, name, icon, role }) => ({ id, name, icon, forms: list(id, role) }))], shared };
 });

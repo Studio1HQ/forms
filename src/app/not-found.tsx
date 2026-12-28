@@ -36,7 +36,7 @@ export default async function NotFound() {
           <NotFoundArt>
             <h1 className="display">Page not found</h1>
             <p>It moved, or the link is wrong.</p>
-            <Link href="/" className="pill bg-[#0b0b0b] text-white hover:bg-[#333]">
+            <Link href="/" className="pill bg-(--night) text-white hover:bg-[#3b3935]">
               Go to home
             </Link>
           </NotFoundArt>

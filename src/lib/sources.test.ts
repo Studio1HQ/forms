@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clip, deviceOf, isBot, placeName, referrerHost, sourceName } from "./sources";
+import { existsSync, readFileSync } from "node:fs";
+import { percent } from "./chart-image";
+import { clip, deviceOf, isBot, isSiteHost, placeName, referrerHost, sourceLogo, sourceName, utmLogo } from "./sources";
 
 test("referrerHost keeps the host of other sites only", () => {
   assert.equal(referrerHost("https://www.Example.com/some/page?x=1", "forms.studio1hq.com"), "example.com");
@@ -27,6 +29,45 @@ test("sourceName names known sites and leaves the rest", () => {
   assert.equal(sourceName("notx.com"), "notx.com");
   assert.equal(sourceName("example.com", true), "example.com (embedded)");
   assert.equal(sourceName("", true), "Embedded form");
+});
+
+test("sourceLogo finds a place's logo, or else the site's own icon", () => {
+  assert.equal(sourceLogo("Luma"), "/logos/luma.svg");
+  assert.equal(sourceLogo("X (Twitter)"), "/logos/x.svg");
+  assert.equal(sourceLogo("LinkedIn (embedded)"), "/logos/linkedin.svg");
+  assert.equal(sourceLogo("techreferrals.in"), "/api/icon/techreferrals.in");
+  assert.equal(sourceLogo("Direct"), "");
+  assert.equal(sourceLogo("Embedded form"), "");
+  assert.equal(sourceLogo("localhost"), "");
+});
+
+test("utmLogo knows a place by its name or its address", () => {
+  assert.equal(utmLogo("linkedin"), "/logos/linkedin.svg");
+  assert.equal(utmLogo("Luma"), "/logos/luma.svg");
+  assert.equal(utmLogo("twitter"), "/logos/x.svg");
+  assert.equal(utmLogo("www.instagram.com"), "/logos/instagram.svg");
+  assert.equal(utmLogo("unstop.com"), "/api/icon/unstop.com");
+  assert.equal(utmLogo("newsletter"), "");
+  assert.equal(utmLogo("linkedin-post"), "");
+});
+
+test("isSiteHost turns away anything that isn't a website's name", () => {
+  for (const host of ["techreferrals.in", "a.b.example.com", "xn--p1b6ci4b4b3a.xn--11b5bs3a9aj6g"]) assert.equal(isSiteHost(host), true, host);
+  for (const host of ["", "localhost", "127.0.0.1", "10.0.0.1:80", "example.com/x", "exa mple.com", "-a.com", "a..com", "::1", `${"a".repeat(99)}.com`]) assert.equal(isSiteHost(host), false, host);
+});
+
+test("every logo that a place names is there", () => {
+  const names = [...readFileSync("src/lib/sources.ts", "utf8").matchAll(/^ {2}\[\/.*, "([a-z]+)"\],$/gm)].map((match) => match[1]);
+  assert.ok(names.length > 35, String(names.length));
+  for (const name of [...names, "site"]) assert.ok(existsSync(`public/logos/${name}.svg`), name);
+});
+
+test("a small part is never shown as nothing", () => {
+  assert.equal(percent(1, 900), "<1%");
+  assert.equal(percent(1, 200), "1%");
+  assert.equal(percent(0, 900), "0%");
+  assert.equal(percent(7, 12), "58%");
+  assert.equal(percent(0, 0), "0%");
 });
 
 test("deviceOf and isBot read the browser's name", () => {

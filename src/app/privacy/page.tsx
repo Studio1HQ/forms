@@ -161,6 +161,10 @@ export default function Privacy() {
                     <th scope="row">Google Translate</th>
                     <td>Shows the docs or these policies in another language, only if you pick one and your browser can&apos;t translate by itself.</td>
                   </tr>
+                  <tr>
+                    <th scope="row">DuckDuckGo</th>
+                    <td>Gives us the icons of websites that people came to a form from. We send it only the website&apos;s name, nothing about any person.</td>
+                  </tr>
                 </tbody>
               </table>
               <p>We may also disclose data if the law requires it, to protect people or our rights, or to a successor if the business changes hands. In that case this policy continues to apply until you are told otherwise.</p>

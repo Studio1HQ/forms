@@ -39,11 +39,11 @@
 }
 .passes > span:nth-child(2) {
   --at: rotate(-3deg) translateY(-0.375rem);
-  background: linear-gradient(150deg, #9a7bff, #5a34d6);
+  background: linear-gradient(150deg, #2fb8a6, #0b7a75);
 }
 .passes > span:nth-child(3) {
   --at: rotate(3deg) translateY(-0.375rem);
-  background: linear-gradient(150deg, #34373d, #0d0e10);
+  background: linear-gradient(150deg, #45433e, #1b1a18);
 }
 .passes > span:nth-child(4) {
   --at: rotate(10deg) translateY(0.25rem);
@@ -126,8 +126,8 @@
 .agents > [data-agent="cursor"] {
   --at: translateY(0.5rem) scale(1.14);
   z-index: 1;
-  border-color: #17171a;
-  background: linear-gradient(150deg, #3a3c42, #0f1012);
+  border-color: var(--night);
+  background: linear-gradient(150deg, #45433e, #1b1a18);
 }
 .agents > [data-agent="copilot"] {
   --at: rotate(-5deg) translateY(-0.75rem);

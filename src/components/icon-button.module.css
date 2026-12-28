@@ -72,6 +72,12 @@
 .tool:focus-visible::after {
   opacity: 1;
 }
+/* On a touch screen it would never show, and only make the page wider. */
+@media (hover: none) {
+  .tool:not(:focus-visible)::after {
+    display: none;
+  }
+}
 .tool[aria-pressed="true"] {
   background: var(--raised);
   color: var(--ink);

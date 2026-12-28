@@ -1,7 +1,8 @@
 import { encode } from "uqr";
 import { LOGO } from "./logo";
 
-const INK = "#62629f";
+/** The dark of the whole site. */
+const INK = "#1b1a18";
 const PAPER = "#fcf4e9";
 /** The empty edge, in modules. Thinner than the standard 4, and tested on a black background. A module is one small square of a QR code. */
 const EDGE = 2;

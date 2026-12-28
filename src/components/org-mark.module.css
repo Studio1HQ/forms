@@ -1,0 +1,22 @@
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: calc(var(--size) * 0.26);
+  background: var(--tone);
+  color: #fff;
+  font-size: calc(var(--size) * 0.5);
+  font-weight: 600;
+  line-height: 1;
+}
+.mark[data-letter]::before {
+  content: attr(data-letter) / "";
+}
+/* A thin edge, for icons that are white themselves. */
+img.mark {
+  background: #fff;
+  outline: 1px solid rgb(0 0 0 / 0.1);
+  outline-offset: -1px;
+}

@@ -3,7 +3,6 @@
 import { ArrowUpRight, BookOpen, CircleAlert, CircleCheck, CircleQuestionMark, Keyboard, Lightbulb, LoaderCircle, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { changeId, CHANGES } from "@/lib/changelog";
 import styles from "./help-menu.module.css";
 
 const SHORTCUTS = [
@@ -22,7 +21,7 @@ const Keys = ({ keys }: { keys: string[] }) => (
 );
 
 /** The question mark in the sidebar: help, shortcuts, status and what is new. */
-export function HelpMenu({ className }: { className: string }) {
+export function HelpMenu({ className, news }: { className: string; news: { id: string; title: string }[] }) {
   const menu = useRef<HTMLDivElement>(null);
   const shortcuts = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<"checking" | "up" | "down">("checking");
@@ -98,9 +97,9 @@ export function HelpMenu({ className }: { className: string }) {
         <hr />
         <h2>What’s new</h2>
         <ul>
-          {CHANGES.filter((change) => change.main).slice(0, 3).map(({ title }) => (
-            <li key={title}>
-              <a href={`/docs#${changeId(title)}`} target="_blank" onClick={close}>
+          {news.map(({ id, title }) => (
+            <li key={id}>
+              <a href={`/docs#${id}`} target="_blank" onClick={close}>
                 {title}
               </a>
             </li>

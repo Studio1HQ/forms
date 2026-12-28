@@ -1,4 +1,4 @@
-import { artHue, BANNER, designOf, type Design } from "./design";
+import { artHue, BANNER, designOf, NIGHT, type Design } from "./design";
 import { confirmationOf, type FormDoc } from "./form";
 import { blocksOf, plainBlocks, styledRuns, type Block } from "./links";
 import { ROLE_NAMES, type Role } from "./roles";
@@ -39,8 +39,8 @@ const files = siteUrl.startsWith("https://") ? siteUrl : "https://forms.studio1h
 const WIDTH = 560;
 
 // The site's own colours, from globals.css. Email apps don't know its fonts, so these are the closest most devices have.
-const LIGHT = { page: "#f1f1f2", card: "#ffffff", ink: "#171717", dim: "#606060", hair: "#e8e8e8", raised: "#f5f5f6" };
-const DARK = { page: "#000000", card: "#0d0d0d", ink: "#ffffff", dim: "#a3a3a3", hair: "#2b2b2b", raised: "#1c1c1c" };
+const LIGHT = { page: "#f1f1f2", card: "#ffffff", ink: NIGHT, dim: "#606060", hair: "#e8e8e8", raised: "#f5f5f6" };
+const DARK = { page: NIGHT, card: "#24231f", ink: "#ffffff", dim: "#aaa8a3", hair: "#3b3935", raised: "#302f2b" };
 type Colors = typeof LIGHT;
 const FONT = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
 

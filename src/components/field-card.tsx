@@ -8,10 +8,12 @@ import { videoPlayer } from "@/lib/video";
 import { AnswerGhost } from "./answer-ghost";
 import styles from "./editor.module.css";
 import { IconButton } from "./icon-button";
+import { LineBox } from "./line-box";
 import { Styled } from "./linked";
 import { PictureButton } from "./picture-button";
-import { SilverIcon, type IconName } from "./silver";
+import { SilverIcon } from "./silver";
 import { styledBox, TextTools } from "./text-tools";
+import { TYPE_ICONS } from "./type-icons";
 
 type Props = {
   formId: string;
@@ -24,6 +26,8 @@ type Props = {
   /** What makes the handle at the top of the card drag it. */
   grip: ComponentProps<"button">;
   open: boolean;
+  /** What has to change here before the form can be published. */
+  problem?: string;
   onOpen: () => void;
   onChange: (field: Field) => void;
   onMoveUp?: () => void;
@@ -39,33 +43,6 @@ type Props = {
 const QUESTION_TYPES = FIELD_TYPES.filter(isQuestion);
 const UNTITLED: Partial<Record<FieldType, string>> = { section: "Untitled section", text: "Untitled title", image: "", video: "" };
 const TITLES: Partial<Record<FieldType, string>> = { section: "Section title", text: "Title", image: "Image title", video: "Video title" };
-
-const TYPE_ICONS: Record<FieldType, IconName> = {
-  short_text: "shortAnswer",
-  long_text: "paragraph",
-  radio: "oneChoice",
-  checkboxes: "manyChoices",
-  select: "dropdown",
-  scale: "scale",
-  rating: "star",
-  grid_radio: "dotGrid",
-  grid_checkbox: "boxGrid",
-  date: "date",
-  time: "time",
-  email: "email",
-  phone: "phone",
-  url: "link",
-  profile: "people",
-  number: "number",
-  upload: "file",
-  consent: "agreement",
-  github_star: "github",
-  referral_code: "ticket",
-  section: "section",
-  text: "text",
-  image: "image",
-  video: "video",
-};
 
 /**
  * Saved when you leave the box, so half-typed names aren't looked up on GitHub.
@@ -89,11 +66,11 @@ function RepoBox({ repo, label, onSave }: { repo: string; label?: string; onSave
       if (input) keep(input.value);
     };
   }, []);
-  return <input ref={box} className="control" maxLength={200} placeholder="owner/repository" aria-label={label} defaultValue={repo} onBlur={(e) => keep(e.target.value)} />;
+  return <input ref={box} data-repo className="control" maxLength={200} placeholder="owner/repository" aria-label={label} defaultValue={repo} onBlur={(e) => keep(e.target.value)} />;
 }
 
 /** One question, section, text, picture or video. Click to edit it in place. */
-export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders, githubSignIn }: Props) {
+export function FieldCard({ formId, field, earlier, tab, place, grip, open, problem, onOpen, onChange, onMoveUp, onMoveDown, onDuplicate, onRemove, adders, githubSignIn }: Props) {
   const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
   const { type } = field;
   const question = isQuestion(type);
@@ -156,12 +133,13 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
   }
 
   const card = open ? (
-    <div ref={box} data-card data-open className={`${styles.card} space-y-4 text-sm`}>
+    <div ref={box} data-card data-open data-problem={problem ? "" : undefined} className={`${styles.card} space-y-4 text-sm`}>
+      {problem && <p className="font-medium text-bad">{problem}</p>}
       <div className={question ? "grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]" : ""}>
         {question ? (
-          <input className="control" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(e) => set({ label: e.target.value })} {...styledBox} />
+          <LineBox {...styledBox} className="control resize-none field-sizing-content [scrollbar-width:none]" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(label) => set({ label })} />
         ) : (
-          <input
+          <LineBox
             {...styledBox}
             className={`${styles.plain} ${heading ? "text-xl font-medium tracking-tight" : "text-base"}`}
             autoFocus
@@ -169,7 +147,7 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
             placeholder={TITLES[type]}
             maxLength={300}
             value={field.label}
-            onChange={(e) => set({ label: e.target.value })}
+            onChange={(label) => set({ label })}
           />
         )}
         {question && (
@@ -189,8 +167,8 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
       </div>
 
       {type !== "image" && type !== "video" && (
-        <div className="flex items-end gap-2">
-          <textarea className={styles.plain} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} {...styledBox} />
+        <div className="flex flex-wrap items-end justify-end gap-2 sm:flex-nowrap">
+          <textarea className={`${styles.plain} text-base sm:text-sm`} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} {...styledBox} />
           <TextTools within={box} lists={heading} />
         </div>
       )}
@@ -362,7 +340,8 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, onOp
       </div>
     </div>
   ) : (
-    <button type="button" data-card onClick={onOpen} className={styles.card}>
+    <button type="button" data-card data-problem={problem ? "" : undefined} onClick={onOpen} className={styles.card}>
+      {problem && <span className="mb-2 block text-sm font-medium text-bad">{problem}</span>}
       {(field.label || UNTITLED[type] !== "") && (
         <span className={`block ${heading ? "text-xl font-medium tracking-tight" : ""}`}>
           {field.label ? <Styled text={field.label} still /> : (UNTITLED[type] ?? "Untitled question")}
@@ -461,7 +440,7 @@ function Options({ name, type, options, onChange, other, onOther }: OptionsProps
 
   function addAt(index: number, values = [""]) {
     onChange([...options.slice(0, index), ...values, ...options.slice(index)]);
-    requestAnimationFrame(() => list.current?.querySelectorAll("input")[index + values.length - 1]?.focus());
+    requestAnimationFrame(() => list.current?.querySelectorAll("textarea")[index + values.length - 1]?.focus());
   }
 
   return (
@@ -469,22 +448,19 @@ function Options({ name, type, options, onChange, other, onOther }: OptionsProps
       <legend className={name === "Option" ? "sr-only" : "mb-2"}>{name}s</legend>
       <div ref={list} className="space-y-1">
         {options.map((option, i) => (
-          <div key={i} className={styles.option}>
+          <div key={i} className={`${styles.option} text-base sm:text-sm`}>
             <span className={`grid w-(--mark) flex-none items-center whitespace-nowrap text-muted tabular-nums ${mark ? "justify-items-center" : "justify-items-end"}`} aria-hidden="true">
               {mark ? <SilverIcon name={mark} size={18} /> : `${i + 1}.`}
             </span>
-            <input
+            <LineBox
               className={styles.plain}
               aria-label={`${name} ${i + 1}`}
               placeholder={`${name} ${i + 1}`}
               maxLength={200}
               value={option}
-              onChange={(e) => onChange(options.map((o, n) => (n === i ? e.target.value : o)))}
+              onChange={(text) => onChange(options.map((o, n) => (n === i ? text : o)))}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  addAt(i + 1);
-                }
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) addAt(i + 1);
               }}
               onPaste={(e) => {
                 const lines = e.clipboardData.getData("text").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -498,12 +474,12 @@ function Options({ name, type, options, onChange, other, onOther }: OptionsProps
         ))}
       </div>
       {other !== undefined && onOther && (
-        <div className={`${styles.option} mt-1`}>
+        <div className={`${styles.option} mt-1 text-base sm:text-sm`}>
           <span className="grid w-(--mark) flex-none items-center justify-items-center text-muted" aria-hidden="true">
             {mark ? <SilverIcon name={mark} size={18} /> : `${options.length + 1}.`}
           </span>
-          <input className={styles.plain} aria-label="Choice with a text box" placeholder="Other" maxLength={60} value={other} onChange={(e) => onOther(e.target.value)} onBlur={() => !other.trim() && onOther("Other")} />
-          <span className="flex-none text-sm text-dim">with a text box</span>
+          <LineBox className={styles.plain} aria-label="Choice with a text box" placeholder="Other" maxLength={60} value={other} onChange={onOther} onBlur={() => !other.trim() && onOther("Other")} />
+          <span className="flex-none text-dim">with a text box</span>
           <IconButton icon="remove" name="Remove the choice with a text box" onClick={() => onOther(undefined)} />
         </div>
       )}

@@ -175,7 +175,7 @@ Create an organization in Settings, then add people by email or invite link. Eac
 | --- | --- |
 | Viewer | See the organization's forms and responses, and export them |
 | Editor | Also put forms in, change them and publish them |
-| Admin | Also add and remove people, set roles, and delete or take out any form |
+| Admin | Also add and remove people, set roles, and delete any form or remove it from the organization |
 | Owner | Also rename or delete the organization, and choose its owners |
 
 `src/lib/roles.ts` is the one place that says who can do what; pages and API routes ask its `can()`. Whoever made a form can always change and delete it. An invite by email carries the role you pick. The invite link makes people viewers or editors, never more, because a link can be passed on. People who leave take the forms they made with them.

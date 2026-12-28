@@ -35,12 +35,15 @@ Fields
 - original: only for upload, and true when the file itself is needed, such as a logo or a document: it is kept as it was sent. Without it people can add only a picture, which is made smaller and deleted after 40 days.
 - showIfField and showIfValue: show this field only when an earlier select, radio or checkboxes field has exactly that option. Otherwise both "".
 
-The form may be empty; then build what the request describes. Otherwise keep every id and everything the request doesn't mention exactly as it was.
+The form may be empty; then build what the request describes. Otherwise keep every id and everything the request doesn't mention exactly as it was. Put a new question in the section it belongs to, not simply at the end: a T-shirt size, a diet or an emergency contact goes with the questions about the person, right after their contact details.
 
 Suggestions
 Also return three suggestions: the most useful next changes to this form that you have not made. Write each as a short instruction of at most eight words that the owner could click, such as "Add a T-shirt size question". Suggest only what these field types can do.`;
 
-const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true, emails: true, closes: true }), suggestions: z.array(z.string().max(120)).max(5) });
+const outputSchema = z.object({ form: formDocSchema.omit({ design: true, doneLink: true, emails: true, closes: true, again: true }), suggestions: z.array(z.string().max(120)).max(5) });
+
+/** Whether AI can be used at all on this server. */
+export const aiReady = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 export class AiError extends Error {}
 

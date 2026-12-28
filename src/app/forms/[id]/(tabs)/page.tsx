@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Editor } from "@/components/editor";
 import { ownerPlan } from "@/lib/forms";
 import { githubSignInEnabled } from "@/lib/github";
+import { hasPublished } from "@/lib/onboarding";
 import { openForm } from "@/lib/open-form";
 
 export const metadata: Metadata = { title: "Edit form" };
@@ -11,6 +12,7 @@ export default async function EditForm({ params, searchParams }: PageProps<"/for
   const { user, form, own, canEdit, canDelete } = await openForm((await params).id);
   if (!canEdit) redirect(`/forms/${form.id}/responses`);
   const { view } = await searchParams;
+  const [plan, published] = await Promise.all([own ? user.plan : ownerPlan(form.ownerId).then((owner) => owner.id), hasPublished(user.id)]);
   return (
     <Editor
       id={form.id}
@@ -22,7 +24,9 @@ export default async function EditForm({ params, searchParams }: PageProps<"/for
       initialVersion={form.version}
       canDelete={canDelete}
       // The plan of whoever made the form decides what it can do.
-      plan={own ? user.plan : (await ownerPlan(form.ownerId)).id}
+      plan={plan}
+      tips={!published}
+      fix={view === "fix"}
       githubSignIn={githubSignInEnabled()}
     />
   );

@@ -24,7 +24,7 @@ export function Popup({ title, close = "Done", onClose, children }: { title: str
             {close}
           </button>
         </div>
-        <div className="min-h-0 space-y-5 overflow-y-auto p-6">{children}</div>
+        <div className="min-h-0 space-y-5 overflow-y-auto p-6 [scrollbar-width:none]">{children}</div>
       </div>
     </dialog>
   );

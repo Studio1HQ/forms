@@ -14,7 +14,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 0.75rem;
-  padding-top: 0.625rem;
+  padding-top: 0.5rem;
 }
 .name {
   display: flex;
@@ -30,6 +30,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* "Saved", or what stops it. Beside the name, and under it on phones. */
+.state {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.state [data-failed] {
+  color: var(--bad);
+}
 input.title {
   field-sizing: content;
   margin-left: -0.5rem;
@@ -42,6 +53,12 @@ input.title:hover {
 }
 input.title:focus {
   outline: 1px solid var(--ink);
+}
+/* iPhones zoom in on text boxes with smaller text. */
+@media (hover: none) {
+  input.title {
+    font-size: 1rem;
+  }
 }
 .tabs {
   display: flex;
@@ -70,11 +87,15 @@ input.title:focus {
   filter: brightness(0.62);
 }
 .tabs > a:hover,
-.tabs [aria-current] {
+.tabs > a:is([aria-current], :has([data-going])) {
   color: var(--ink);
 }
-.tabs [aria-current] {
+.tabs > a:is([aria-current], :has([data-going])) {
   border-bottom-color: var(--ink);
+}
+/* A pressed tab is the chosen one at once. */
+.tabs:has([data-going]) > a[aria-current]:not(:has([data-going])) {
+  border-bottom-color: transparent;
 }
 .tabs > a svg {
   display: none;
@@ -107,80 +128,117 @@ input.title:focus {
 .tools > .wide {
   display: none;
 }
-.menu {
-  position: fixed;
-  inset: auto;
-  min-width: 13rem;
-  margin: 0;
-  padding: 0.375rem;
-  border: 1px solid var(--line);
-  border-radius: 0.875rem;
-  background: var(--surface);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.16);
-  color: var(--ink);
-  font-size: 0.875rem;
-}
-/* An open menu covers its button's name. */
-:has(> .menu:popover-open) [popovertarget]::after {
-  display: none;
-}
-.menu > * {
+/* A tool with its name written next to it. */
+.named {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.5625rem 0.75rem;
-  border-radius: 0.5rem;
-  text-align: left;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding-inline: 0.625rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 180ms ease;
 }
-.menu > :hover,
-.menu > :focus-visible {
+.named:is(:hover, [aria-current]) {
   background: var(--raised);
+}
+/* An open menu covers its button's name. */
+.bar:has(> :popover-open) [popovertarget]::after {
+  display: none;
 }
 @container (min-width: 27rem) {
   .tabs {
     justify-content: center;
+    gap: 1.25rem;
+  }
+  .tabs > button {
+    margin-left: -0.875rem;
+  }
+}
+@container (min-width: 36rem) {
+  .tabs {
     gap: 1.75rem;
   }
-  .tabs > a svg {
+  .tabs > a svg,
+  .count {
     display: block;
   }
   .tabs > button {
     margin-left: -1.375rem;
   }
-}
-@container (min-width: 36rem) {
-  .count {
-    display: block;
-  }
-}
-@container (min-width: 36rem) {
   .tools > .wide {
     display: grid;
   }
-}
-/* The menu under Published opens the form too. */
-@container (max-width: 21rem) {
-  .row {
-    margin-inline: -0.5rem;
+  .tools > .named {
+    display: flex;
   }
-  /* Starts under the button that opens the sidebar. */
-  .tabs {
-    margin-left: -2.625rem;
-    font-size: clamp(0.6875rem, 4.4cqi, 0.8125rem);
-  }
-  .tabs > button {
-    width: 1rem;
-    margin-left: -0.25rem;
-  }
-  .tools > [data-spare] {
+  .bar > div > .narrow {
     display: none;
   }
 }
-/* Everything on one line. The last column has one width on every page, so the tabs never move. */
-@container (min-width: 62rem) {
+@container (max-width: 36rem) {
+  .name {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .state {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  input.title {
+    padding-block: 0;
+  }
+}
+/* Phones: the name of the form needs the room more than the words on the buttons do. */
+@container (max-width: 27rem) {
   .row {
-    grid-template-columns: minmax(0, 1fr) auto minmax(23rem, 1fr);
+    column-gap: 0.5rem;
+    margin-right: -0.5rem;
+  }
+  .named:not([data-said]) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tools > :last-child {
+    gap: 0.25rem;
+    margin-left: 0.25rem;
+    padding-inline: 0.875rem;
+  }
+  .tools > .undo:disabled {
+    display: none;
+  }
+  /* Starts under the button that opens the sidebar. */
+  .tabs {
+    margin: 0.25rem 0.5rem 0 -2.625rem;
+    font-size: clamp(0.6875rem, 5cqi, 0.8125rem);
+  }
+  .tabs > button {
+    position: relative;
+    width: 1rem;
+    margin-left: -0.25rem;
+  }
+  /* A finger needs more room than the arrow takes. */
+  .tabs > button::before {
+    position: absolute;
+    inset: -0.375rem -0.3125rem;
+    content: "";
+  }
+}
+@container (max-width: 16.5rem) {
+  .tools > .undo {
+    display: none;
+  }
+}
+/* Everything on one line, where the name still has room beside the tabs and the widest set of buttons. The last column has one width on every page, so the tabs never move. */
+@container (min-width: 71rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto minmax(25rem, 1fr);
     min-height: 3.5rem;
     padding-top: 0;
   }
@@ -204,7 +262,7 @@ input.title:focus {
     grid-column: 3;
   }
 }
-@container (min-width: 72rem) {
+@container (min-width: 77rem) {
   .count {
     display: block;
   }

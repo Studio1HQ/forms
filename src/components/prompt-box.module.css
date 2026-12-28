@@ -1,6 +1,16 @@
 .anchor {
   position: relative;
 }
+/* No room for the word beside "Create form". */
+@media (max-width: 359px) {
+  .anchor form [data-plus] {
+    padding-inline: 0.4375rem;
+  }
+  .anchor form [data-plus] > span:last-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
 .field {
   position: relative;
   display: block;
@@ -41,6 +51,11 @@
 .menu[data-up] {
   top: auto;
   bottom: calc(100% + 0.5rem);
+}
+.hint {
+  padding: 0.5rem 0.75rem 0.375rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
 }
 .option {
   display: flex;

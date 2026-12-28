@@ -102,7 +102,7 @@ export const TEMPLATE_LIST = [
   { id: "course", name: "Course registration", about: "Course, level and preferred schedule", group: "Education", icon: "book", words: "course class enrolment enrollment enrol enroll tuition | register registration student school learn" },
   { id: "quiz", name: "Quiz", about: "Choice and short answer questions", group: "Education", icon: "questions", words: "quiz test exam assessment trivia | question answer student score" },
   { id: "admission", name: "Admission application", about: "Student, contact and past schools", group: "Education", icon: "book", words: "admission | school college application student apply" },
-  { id: "classfeedback", name: "Course feedback", about: "Teaching, workload and results", group: "Education", icon: "star", words: "teacher lecturer | course class feedback student" },
+  { id: "classfeedback", name: "Course feedback", about: "Teaching, workload and results", group: "Education", icon: "star", words: "teacher lecturer | course class feedback student rate rating survey" },
   { id: "permission", name: "Parent permission", about: "Activity, health needs and approval", group: "Education", icon: "agreement", words: "parent permission guardian fieldtrip | consent school trip child" },
   { id: "tutor", name: "Tutoring request", about: "Subject, level and schedule", group: "Education", icon: "people", words: "tutor tutoring | student lesson request learn" },
   { id: "alumni", name: "Alumni update", about: "Current work and ways to help", group: "Education", icon: "people", words: "alumni alumnus graduate | update college school" },
@@ -201,6 +201,10 @@ function likeness(typed: string, word: string, unfinished: boolean, spelled: boo
   return allowed && Math.abs(typed.length - word.length) <= allowed && typed[0] === word[0] && distance(typed, word) <= allowed ? 0.7 : 0;
 }
 
+/** Words that say someone wants opinions, and the forms that collect them. "Students rate the course" is feedback, not a registration. */
+const OPINION = new Set(["rate", "rating", "survey", "feedback", "opinion"]);
+const collectsOpinions = (entry: Entry) => entry.group === "Feedback" || entry.id === "classfeedback" || entry.id === "carefeedback";
+
 const INDEX = ENTRIES.map((entry) => {
   const [main, hints = ""] = entry.words.split("|");
   // "Feedback on our hackathon" is a feedback form, so what a form is for counts a little more than its topic.
@@ -239,6 +243,7 @@ export function matchTemplates(text: string, limit = 5): TemplateEntry[] {
       }
       score += first.has(t) ? best : best * 0.35;
     }
+    if (score > 0 && collectsOpinions(entry) && typed.some((word) => OPINION.has(word))) score += 1.5;
     return { entry, score: sure || score >= 2 ? score : 0 };
   })
     .filter(({ score }) => score > 0)
@@ -247,6 +252,29 @@ export function matchTemplates(text: string, limit = 5): TemplateEntry[] {
     .filter(({ score }) => score >= scored[0].score * 0.35)
     .slice(0, limit)
     .map(({ entry }) => entry);
+}
+
+const SMALL = new Set("which what when where why how they them their his her your you it this that these those be are was will would can could should do does have has any all some about from into next last one two if so also just say tell ask let get give know think very more each every someone everyone anyone please simple short quick".split(" "));
+
+const nameOf = (entry: TemplateEntry) => INDEX.find((row) => row.entry === entry)!.name;
+
+/** Whether a description has every word of a template's name, as "a job application for an engineer" has. */
+export function isNamed(text: string, entry: TemplateEntry): boolean {
+  const typed = wordsOf(text);
+  return nameOf(entry).every((word) => typed.includes(word));
+}
+
+/** Whether it has at least one word of the name, as "Rust Night meetup" has for the community meetup. */
+export function sharesName(text: string, entry: TemplateEntry): boolean {
+  const typed = wordsOf(text);
+  return nameOf(entry).some((word) => typed.includes(word));
+}
+
+/** The words of a description that a template has nothing to do with, and how many words count at all. */
+export function leftOver(text: string, entry: TemplateEntry | undefined): { words: number; missing: string[] } {
+  const typed = [...new Set(wordsOf(text))].filter((word) => !IGNORED.has(word) && !SMALL.has(word) && !/^\d+$/.test(word));
+  const known = entry ? new Set([...INDEX.find((row) => row.entry === entry)!.words.map(({ word }) => word), ...wordsOf(`${entry.name} ${entry.about}`)]) : new Set<string>();
+  return { words: typed.length, missing: typed.filter((word) => ![...known].some((other) => likeness(word, other, false, SPELLED.has(word)) > 0)) };
 }
 
 /** The rest of the best template's name, if what was typed is the start of it. */

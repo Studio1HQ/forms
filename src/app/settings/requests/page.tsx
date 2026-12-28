@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { CustomerRequests } from "@/components/customer-requests";
-import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { RequestList } from "@/components/request-list";
 import { SetupRequest } from "@/components/setup-request";
@@ -82,23 +81,21 @@ export default async function Requests({ searchParams }: PageProps<"/settings/re
   const { view: wanted, kind } = await searchParams;
   const view = member && (wanted === "customers" || wanted === "access") ? wanted : "mine";
   return (
-    <DashboardFrame user={user} flush>
-      <div className={styles.settings}>
-        <h1>Requests</h1>
-        {member && (
-          <nav aria-label="Requests" className="mt-4 flex flex-wrap gap-2">
-            {Object.entries(VIEWS).map(([id, label]) => (
-              <Link key={id} href={`/settings/requests${id === "mine" ? "" : `?view=${id}`}`} aria-current={view === id ? "page" : undefined} className={`pill ${view === id ? "pill-solid" : ""}`}>
-                {label}
-              </Link>
-            ))}
-            <Link href="/settings/accounts" className="pill">
-              Accounts
+    <div className={styles.settings}>
+      <h1>Requests</h1>
+      {member && (
+        <nav aria-label="Requests" className="mt-4 flex flex-wrap gap-2">
+          {Object.entries(VIEWS).map(([id, label]) => (
+            <Link key={id} href={`/settings/requests${id === "mine" ? "" : `?view=${id}`}`} aria-current={view === id ? "page" : undefined} className={`pill ${view === id ? "pill-solid" : ""}`}>
+              {label}
             </Link>
-          </nav>
-        )}
-        {view === "customers" ? <Customers /> : view === "access" ? <Access /> : <Mine user={user} kind={REQUEST_KINDS.find((k) => !k.setup && k.id === kind)?.id} />}
-      </div>
-    </DashboardFrame>
+          ))}
+          <Link href="/settings/accounts" className="pill">
+            Accounts
+          </Link>
+        </nav>
+      )}
+      {view === "customers" ? <Customers /> : view === "access" ? <Access /> : <Mine user={user} kind={REQUEST_KINDS.find((k) => !k.setup && k.id === kind)?.id} />}
+    </div>
   );
 }

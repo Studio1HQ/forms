@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getUser } from "@/lib/auth";
-import { formDocSchema } from "@/lib/form";
+import { emailsOf, formDocSchema } from "@/lib/form";
 import { saveForm } from "@/lib/form-actions";
 import { getReadableForm } from "@/lib/forms";
 import { fail, isSameOrigin, readJson } from "@/lib/http";
@@ -14,6 +14,8 @@ const body = z.object({
   status: z.enum(["draft", "live", "closed"]).optional(),
   /** The version the edits were made to. */
   version: z.number().int().optional(),
+  /** Turns the emails about new responses on or off, and leaves the rest of the form as it is. */
+  notify: z.boolean().optional(),
 });
 
 async function find(request: Request, { params }: Context) {
@@ -30,8 +32,11 @@ export async function PATCH(request: Request, context: Context) {
   const parsed = body.safeParse(await readJson(request, 1_000_000));
   if (!parsed.success) return fail(400, "Some of the text is too long to save. Shorten it and try again.");
 
-  const result = await saveForm(found.form, found.user.id, parsed.data);
-  return "problem" in result ? fail(result.conflict ? 409 : 422, result.problem) : Response.json(result);
+  const { notify, ...change } = parsed.data;
+  const { doc, version } = found.form;
+  const result = await saveForm(found.form, found.user.id, notify === undefined ? change : { doc: { ...doc, emails: { ...emailsOf(doc), notify } }, version });
+  if (!("problem" in result)) return Response.json(result);
+  return fail(result.conflict ? 409 : 422, result.problem, result.closes ? { fields: { closes: result.problem } } : {});
 }
 
 export async function DELETE(request: Request, context: Context) {

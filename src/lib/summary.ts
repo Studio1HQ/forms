@@ -7,7 +7,7 @@ import { plainText } from "./links";
 export type Bar = { label: string; count: number };
 export type Question = { id: string; label: string; answered: number } & (
   | { kind: "bars"; bars: Bar[]; /** Someone chose more than one. */ several: boolean; /** Few enough parts, each person in one of them. */ pie: boolean; /** What people typed for the extra choice, which is one bar for all of them. */ typed?: { choice: string; answers: Bar[] } }
-  | { kind: "numbers"; bars: Bar[]; average: number; lowest: number; highest: number }
+  | { kind: "numbers"; bars: Bar[]; /** The bars are every value there is to choose, in order. */ scale: boolean; average: number; lowest: number; highest: number }
   | { kind: "latest"; answers: string[] }
 );
 export type Summary = {
@@ -22,6 +22,8 @@ export type Summary = {
 const DAY = 86_400_000;
 const LATEST = 50;
 const PARTS = 6;
+/** Past this many options a list is of places, colleges and the like. What was chosen most comes first, as the order in the form says little. */
+const LONG = 10;
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** Each value once if there are few whole numbers, such as ratings. Otherwise equal ranges. */
@@ -127,6 +129,7 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
         if (hasOptions(field.type) && field.other) bars.push({ label: field.other, count: others.reduce((sum, o) => sum + o.count, 0) });
         const answers = others.filter((o) => o.label).sort((a, b) => b.count - a.count).slice(0, LATEST).map(({ label, count }) => ({ label, count }));
         const chosen = bars.reduce((sum, b) => sum + b.count, 0);
+        if (bars.length > LONG && !isGrid(field.type)) bars.sort((a, b) => b.count - a.count);
         return { ...base, kind: "bars", several: field.type === "grid_checkbox" || (!isGrid(field.type) && chosen > base.answered), pie: !isGrid(field.type) && chosen > 0 && chosen === base.answered && bars.length <= PARTS, bars, ...(answers.length > 0 && { typed: { choice: field.other!, answers } }) };
       }
       const scale = field.type === "scale" || field.type === "rating";
@@ -136,7 +139,9 @@ export async function summarize(formId: string, doc: FormDoc, source: SQL = sql`
         return {
           ...base,
           kind: "numbers",
-          bars: scale ? scaleOf(field).values.map((label) => ({ label, count: countOf(label) })) : numberBars(numbers),
+          scale,
+          // Answers from when the scale was longer keep a place on it.
+          bars: scale ? [...new Set([...scaleOf(field).values, ...numbers.map((v) => String(v.value))])].sort((a, b) => Number(a) - Number(b)).map((label) => ({ label, count: countOf(label) })) : numberBars(numbers),
           average: numbers.reduce((sum, v) => sum + v.value * v.count, 0) / amount,
           lowest: Math.min(...numbers.map((v) => v.value)),
           highest: Math.max(...numbers.map((v) => v.value)),

@@ -1,8 +1,10 @@
+import { NIGHT } from "./design";
+
 export type EmbedKind = "popup" | "link" | "inline" | "iframe";
 
 /** How a button on someone's site looks. "none" leaves that to the site. */
 export type ButtonLook = { fill: "solid" | "outline" | "none"; color: string; corners: "round" | "soft" | "square" };
-export const DEFAULT_LOOK: ButtonLook = { fill: "solid", color: "#111111", corners: "round" };
+export const DEFAULT_LOOK: ButtonLook = { fill: "solid", color: NIGHT, corners: "round" };
 export const FRAME_HEIGHT = { min: 300, usual: 700, max: 3000 };
 
 const CORNERS = { round: 999, soft: 10, square: 0 };

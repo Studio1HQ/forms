@@ -4,8 +4,9 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
-import { askedIn } from "@/lib/questions";
-import { BLANK, completion, matchTemplates, TEMPLATE_LIST, type TemplateEntry } from "@/lib/template-list";
+import { PENDING } from "@/lib/pending";
+import { askedIn, needsWriting } from "@/lib/questions";
+import { BLANK, completion, leftOver, matchTemplates, TEMPLATE_LIST, type TemplateEntry } from "@/lib/template-list";
 import { toneOf } from "@/lib/template-tones";
 import styles from "./prompt-box.module.css";
 import { SilverIcon, SilverTones } from "./silver";
@@ -13,14 +14,28 @@ import { SilverIcon, SilverTones } from "./silver";
 // Loaded when it is first opened, because it holds the questions of every template.
 const TemplateGallery = dynamic(() => import("./template-gallery"), { ssr: false });
 
-const PENDING = "pending-prompt";
 const POPULAR = ["hackathon", "event", "feedback", "job", "interest", "project"];
+/** The answers to "What are you making?", for someone's first form. */
+const FIRST: Record<string, string> = { event: "An event", hackathon: "A hackathon", feedback: "A feedback survey" };
+
+/** Not a template: AI writes the form from what was typed. */
+const WRITE = { id: "ai", name: "Write this form with AI", about: "Uses 1 credit" } as const;
+type Option = TemplateEntry | typeof WRITE;
+
+type Props = {
+  signedIn: boolean;
+  /** Buttons under the box: the popular templates, or the choices for a first form. */
+  suggestions?: "popular" | "first";
+  /** Whether AI can write a form: it is set up, and they have credits left. */
+  ai?: boolean;
+};
 
 /**
  * On the dashboard, suggests ready-made forms while someone types. That runs in the browser, without AI.
- * On the home page it is only a box: it keeps what was typed and goes to the login page.
+ * AI is offered as one more choice. It comes first only when no template covers what they ask for.
+ * On the home page it is only a box: it keeps what was typed and goes to the sign-up page.
  */
-export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean; suggestions?: boolean }) {
+export function PromptBox({ signedIn, suggestions, ai = false }: Props) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [text, setText] = useState("");
@@ -29,26 +44,43 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
   /** Where the suggestions have more room, and how tall they can be there. */
   const [place, setPlace] = useState({ up: false, height: 400 });
   const [gallery, setGallery] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<false | "opening" | "writing">(false);
   const [error, setError] = useState("");
 
   const matches = matchTemplates(text, 4);
-  const options: TemplateEntry[] = matches.includes(BLANK) ? matches : [...matches, BLANK];
+  const templates = matches.includes(BLANK) ? matches : [...matches, BLANK];
+  const uncovered = needsWriting(text, matches[0]);
+  const writes = ai && (uncovered || leftOver(text, undefined).words > 1);
+  // One click shouldn't cost a credit when a template does the same, or when the words mean nothing.
+  const at = uncovered ? 0 : Math.max(1, matches.length);
+  const options: Option[] = writes ? [...templates.slice(0, at), WRITE, ...templates.slice(at)] : templates;
   const chosen = options[Math.min(active, options.length - 1)];
   const asked = askedIn(text).map((question) => question.name);
   const adds = asked.length > 0 && `With ${new Intl.ListFormat("en").format(asked)}`;
   const rest = signedIn ? completion(text, matches[0]) : "";
   const shown = signedIn && open && Boolean(text.trim()) && !busy;
 
-  // Bring back what was typed on the home page before logging in.
+  // Bring back what was typed on the home page before logging in, with what can be made of it.
   useEffect(() => {
     if (!signedIn) return;
+    const box = form.current?.querySelector("textarea");
+    let pending: string | null = null;
     try {
-      const pending = sessionStorage.getItem(PENDING);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can't be read while server rendering
-      if (pending) setText((now) => now || pending);
+      pending = sessionStorage.getItem(PENDING);
     } catch {}
+    if (!pending || !box || box.value) return;
+    box.focus();
+    write(pending);
   }, [signedIn]);
+
+  /** False once they have gone to another page, such as while AI was writing. */
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   function write(next: string) {
     setText(next);
@@ -64,25 +96,34 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
     try {
       sessionStorage.setItem(PENDING, text);
     } catch {}
-    router.push("/login");
+    // Whoever typed something here is most likely new.
+    router.push(text.trim() ? "/signup" : "/login");
   }
 
   /** "typed" is the description, if the template was chosen because of it. */
-  async function create(template: TemplateEntry, typed = "") {
+  async function create(option: Option, typed = "") {
     if (busy) return;
     if (!signedIn) return logIn();
-    setBusy(true);
+    const written = option.id === "ai";
+    setBusy(written ? "writing" : "opening");
     setError("");
-    const res = await api<{ id: string }>("/api/forms", "POST", { template: template.id, text: typed });
+    const res = await api<{ id: string }>("/api/forms", "POST", written ? { write: true, text: typed } : { template: option.id, text: typed });
     if (!res.ok) {
       setBusy(false);
       setError(res.error);
+      // The templates are still there to choose from.
+      if (written) {
+        setActive(options.findIndex((other) => other.id !== "ai"));
+        setOpen(true);
+      }
       return;
     }
     try {
       sessionStorage.removeItem(PENDING);
     } catch {}
-    router.push(`/forms/${res.data.id}`);
+    if (here.current) router.push(`/forms/${res.data.id}`);
+    // The new form is in the sidebar.
+    else router.refresh();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -138,7 +179,7 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
             />
           </span>
           <div className="mt-3 flex items-center justify-between gap-3">
-            <button type="button" data-plus aria-haspopup={signedIn ? "dialog" : undefined} disabled={busy} onClick={() => (signedIn ? setGallery(true) : logIn())}>
+            <button type="button" data-plus aria-haspopup={signedIn ? "dialog" : undefined} disabled={Boolean(busy)} onClick={() => (signedIn ? setGallery(true) : logIn())}>
               <span data-plus-icon>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 1.500v9M1.500 6h9" />
@@ -146,8 +187,8 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
               </span>
               <span>Templates</span>
             </button>
-            <button className="pill pill-solid ml-auto" aria-label={busy ? undefined : "Create form"} data-empty={(!text.trim() && !busy) || undefined} disabled={!text.trim() || busy}>
-              {busy ? "Opening…" : text.trim() && "Create form"}
+            <button className="pill pill-solid ml-auto" aria-label={busy ? undefined : "Create form"} data-empty={(!text.trim() && !busy) || undefined} disabled={!text.trim() || Boolean(busy)}>
+              {busy ? (busy === "writing" ? "Writing…" : "Opening…") : text.trim() && "Create form"}
               {!busy && (
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
@@ -155,6 +196,13 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
               )}
             </button>
           </div>
+          {/* In the box, where the open list can't cover it. */}
+          <p role="status" className="mt-3 text-sm text-dim empty:hidden">
+            {busy === "writing" && "AI is writing your form. This can take a minute."}
+          </p>
+          <p role="alert" className="mt-3 text-sm text-bad empty:hidden">
+            {error}
+          </p>
         </form>
 
         {shown && (
@@ -166,6 +214,7 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
             style={{ maxHeight: place.height }}
             onMouseDown={(e) => e.preventDefault()}
           >
+            {uncovered && !ai && matches.length > 0 && <p className={styles.hint}>No template covers all of this. These come closest.</p>}
             <div id="prompt-templates" role="listbox" aria-label="Templates">
               {options.map((entry) => (
                 <div
@@ -179,10 +228,10 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
                   className={styles.option}
                   onClick={() => create(entry, text)}
                 >
-                  <SilverIcon name={entry.icon} size={18} tone={toneOf(entry.group)} />
+                  {entry.id === "ai" ? <SilverIcon name="ai" size={18} tone="#1c7ed6" /> : <SilverIcon name={entry.icon} size={18} tone={toneOf(entry.group)} />}
                   <span>
                     <strong>{entry.name}</strong>
-                    <span>{adds || entry.about}</span>
+                    <span>{entry.id === "ai" ? entry.about : adds || (entry === BLANK && !matches.length ? "No template fits this, so it starts without questions" : entry.about)}</span>
                   </span>
                   <kbd aria-hidden="true">Enter</kbd>
                 </div>
@@ -194,23 +243,25 @@ export function PromptBox({ signedIn, suggestions = false }: { signedIn: boolean
           </div>
         )}
         <p role="status" className="sr-only">
-          {shown ? `${chosen.name}. ${options.length} templates.` : ""}
+          {shown ? `${chosen.name}. ${options.length} choices.` : ""}
         </p>
       </div>
-      <p role="alert" className="mt-3 text-sm text-bad empty:hidden">
-        {error}
-      </p>
       {suggestions && (
         <div data-ideas className="mt-4 flex flex-wrap justify-center gap-2">
-          {TEMPLATE_LIST.filter((entry) => POPULAR.includes(entry.id)).map((entry) => (
-            <button key={entry.id} type="button" className="pill" disabled={busy} onClick={() => create(entry)}>
-              {entry.name}
+          {TEMPLATE_LIST.filter((entry) => (suggestions === "first" ? entry.id in FIRST : POPULAR.includes(entry.id))).map((entry) => (
+            <button key={entry.id} type="button" className="pill" disabled={Boolean(busy)} onClick={() => create(entry)}>
+              {suggestions === "first" ? FIRST[entry.id] : entry.name}
             </button>
           ))}
+          {suggestions === "first" && (
+            <button type="button" className="pill" disabled={Boolean(busy)} onClick={() => form.current?.querySelector("textarea")?.focus()}>
+              Something else
+            </button>
+          )}
         </div>
       )}
       {gallery && (
-        <TemplateGallery busy={busy} error={error} onChoose={create} onClose={() => setGallery(false)} />
+        <TemplateGallery busy={Boolean(busy)} error={error} onChoose={create} onClose={() => setGallery(false)} />
       )}
     </div>
   );

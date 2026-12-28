@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthScreen } from "@/components/auth-screen";
-import { EMAIL_EXAMPLE } from "@/lib/access";
+import { EMAIL_EXAMPLE, JOIN, MEMBERS_ONLY } from "@/lib/access";
 import { getUser } from "@/lib/auth";
 import { offersEmail } from "@/lib/email";
 import { knownNext, nextPath } from "@/lib/next-path";
@@ -22,5 +22,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const { next: wanted, error } = await searchParams;
   const next = knownNext(wanted);
   if (await getUser()) redirect(nextPath(next));
-  return <AuthScreen initialMode="login" next={next} providers={shownProviders()} emailExample={EMAIL_EXAMPLE} canReset={offersEmail()} problem={typeof error === "string" ? (PROBLEMS[error] ?? UNFINISHED) : undefined} />;
+  return <AuthScreen initialMode="login" next={next} providers={shownProviders()} emailExample={EMAIL_EXAMPLE} requestPath={MEMBERS_ONLY ? JOIN.path : undefined} canReset={offersEmail()} problem={typeof error === "string" ? (PROBLEMS[error] ?? UNFINISHED) : undefined} />;
 }

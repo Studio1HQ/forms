@@ -41,12 +41,25 @@ export function AnswerGhost({ field }: { field: Field }) {
       </span>
     );
   }
-  if (type === "scale" || type === "rating") {
+  if (type === "rating") {
     return (
       <span className={`${styles.ghost} ${styles.numbers}`}>
-        {type === "scale" && field.minLabel}
-        {scaleOf(field).values.map((n) => (type === "rating" ? <SilverIcon key={n} name="star" /> : <span key={n}>{n}</span>))}
-        {type === "scale" && field.maxLabel}
+        {scaleOf(field).values.map((n) => (
+          <SilverIcon key={n} name="star" />
+        ))}
+      </span>
+    );
+  }
+  if (type === "scale") {
+    return (
+      <span className={`${styles.ghost} ${styles.scale}`}>
+        <span>{field.minLabel}</span>
+        <span className={styles.numbers}>
+          {scaleOf(field).values.map((n) => (
+            <span key={n}>{n}</span>
+          ))}
+        </span>
+        <span>{field.maxLabel}</span>
       </span>
     );
   }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { buttonStyle, embedCode, inkOn } from "./embed-code";
 import { bannerKey, bannerPrompt, coverPicture, designOf, needsCover, type Design } from "./design";
-import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, offersAgain, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { blocksOf, linkParts, plainBlocks, plainText, styledRuns, type Run } from "./links";
 import { personOf, pictureOf } from "./responses";
@@ -590,6 +590,16 @@ test("code for other websites is safe and complete", () => {
   assert.deepEqual((["popup", "link", "inline", "iframe"] as const).filter((kind) => embedCode(kind, options).includes("<script")), ["popup", "inline"]);
   assert.deepEqual([buttonStyle({ ...look, fill: "none" }), buttonStyle({ ...look, color: 'red" onclick="x' })], ["", ""]);
   assert.deepEqual(["#111111", "#ffffff", "#1f6fea", "#ff8800"].map(inkOn), ["#ffffff", "#000000", "#ffffff", "#000000"]);
+});
+
+test("people can answer again unless the owner turned that off, or the form checks a star", () => {
+  const form = { ...TEMPLATES.event.doc };
+  assert.equal(offersAgain(form), true);
+  const once = normalizeDoc({ ...form, again: false });
+  assert.equal(offersAgain(once), false);
+  // An app that doesn't know the setting leaves it as it was.
+  assert.equal(offersAgain(keepExtras(normalizeDoc(form), once)), false);
+  assert.equal(offersAgain({ ...form, fields: [...form.fields, newField("github_star", "star")] }), false);
 });
 
 test("a longer text has paragraphs, lists and headings", () => {

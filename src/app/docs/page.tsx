@@ -4,7 +4,8 @@ import { DocPage } from "@/components/doc-page";
 import { JOIN } from "@/lib/access";
 import { MOST_INVITES } from "@/lib/invites";
 import { AGENTS } from "@/lib/agents";
-import { changeId, CHANGES } from "@/lib/changelog";
+import { aiReady } from "@/lib/ai";
+import { listChanges } from "@/lib/changelog";
 import { FAQ, jsonLd, siteUrl } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -39,14 +40,14 @@ export default function Docs() {
               <>
                 <ol>
                   <li>Log in. If you don&apos;t have an account, choose <Link href={JOIN.path}>{JOIN.label}</Link>.</li>
-                  <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form.</li>
+                  <li>On the dashboard, start describing the form. Templates that fit appear as you type. Choose one, or press Enter to open the first. Questions you mention, such as a phone number or T-shirt size, are added for you. You can also browse all templates or start with a blank form. If no template covers what you need, choose &ldquo;Write this form with AI&rdquo;, which uses one credit.</li>
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
-                  <li>Publish the form, then copy its link from the Share page.</li>
+                  <li>Press Publish. If something is missing, you see what it is and where. Then copy the form&apos;s link from the window that opens, or later from Share at the top of the form.</li>
                   <li>To stop taking responses on a certain date or after a certain number of them, open Settings in the editor and look under &ldquo;Close the form by itself&rdquo;. The date is in your own time zone. To open the form again, change or remove the limit there.</li>
                   <li>To invite people by email, open the Share page and paste their addresses under &ldquo;Invite people by email&rdquo;. Each gets one email with your name and a link to the form. You can invite {MOST_INVITES} people a week, to all your forms together, and anyone can ask not to be invited again.</li>
-                  <li>For posters and slides, choose QR code on the Share page and download it as a PNG or SVG.</li>
+                  <li>For posters and slides, press Share, choose QR code and download it as a PNG or SVG.</li>
                   <li>To let someone else see the responses, send them the viewer link, also on the Share page. They can read and export responses but can&apos;t change the form.</li>
-                  <li>To work on forms with your team, create an <Link href="/settings/organization">organization</Link> in Settings and add people by email or with its invite link. Then add a form there or on its Share page. Each person has a role: viewers see forms and responses, editors also change and publish forms, admins also manage people and can delete any form, and owners can also rename or delete the organization. The invite link makes people viewers unless you choose editor.</li>
+                  <li>To work on forms with your team, create an <Link href="/settings/organization">organization</Link> in Settings and add people by email or with its invite link. Then add a form there or on its Share page. Each person has a role: viewers see forms and responses, editors also change and publish forms, admins also manage people and can delete any form, and owners can also give the organization an icon, rename it or delete it. The invite link makes people viewers unless you choose editor.</li>
                 </ol>
                 <p>Edits save by themselves, also while a form is live. Each AI request uses one credit. Editing by hand is free.</p>
               </>
@@ -79,12 +80,12 @@ export default function Docs() {
           {
             id: "sections",
             title: "Sections and conditions",
-            body: <p>A section starts a new step in the form. Give a section or question a condition to show it only after a certain answer, such as team questions for people who chose “I have a team”. Hidden questions are never required.</p>,
+            body: <p>A section starts a new step in the form. Give a section or question a condition to show it only after a certain answer, such as team questions for people who chose “I have a team”. Hidden questions are never required. The Back button of a phone or browser goes to the step before, and reloading the page keeps the answers.</p>,
           },
           {
             id: "design",
             title: "Design",
-            body: <p>Open Design in the editor to choose a black or white background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height. The banner is also the picture people see when the form&apos;s link is shared. To show another one, upload it under Link preview, best at 1200 × 630 pixels. Apps remember a link&apos;s picture for a while, so a link you already shared can keep the old one.</p>,
+            body: <p>Open Design in the editor to choose a dark or light background and a banner. You can upload your own picture as the banner, or describe one and copy a prompt for an image tool. The prompt includes the right size. Drag the banner to choose which part shows, and pull its lower edge to change its height. The banner is also the picture people see when the form&apos;s link is shared. To show another one, upload it under Link preview, best at 1200 × 630 pixels. Apps remember a link&apos;s picture for a while, so a link you already shared can keep the old one.</p>,
           },
           {
             id: "text",
@@ -125,7 +126,13 @@ export default function Docs() {
           {
             id: "responses",
             title: "Responses",
-            body: <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Days are counted in UTC. Deleting a form deletes its responses too.</p>,
+            body: (
+              <>
+                <p>The Responses page has three tabs. Summary lists who responded and shows a chart or the answers for each question. Question shows everyone&apos;s answer to one question, and Individual shows one person&apos;s answers. You can copy a chart as a picture, see every response in a table and download a CSV with one column per question. Times are in your own time zone, and charts count days in UTC.</p>
+                <p>If someone sent more than one response from the same email address, each of them says so. To delete a response, open it under Individual and press Delete. Deleting a form deletes its responses too.</p>
+                <p>After submitting, people can read their answers and send another response. If each person should answer only once, turn off &ldquo;Let people submit another response&rdquo; in the form&apos;s Settings.</p>
+              </>
+            ),
           },
           {
             id: "connections",
@@ -190,8 +197,8 @@ export default function Docs() {
           {
             id: "whats-new",
             title: "What’s new",
-            body: CHANGES.map(({ date, title, text }) => (
-              <div key={title} id={changeId(title)}>
+            body: listChanges(aiReady()).map(({ id, date, title, text }) => (
+              <div key={id} id={id}>
                 <p>
                   <b>{title}</b> · {day.format(new Date(date))}
                 </p>

@@ -1,5 +1,5 @@
 import type { Field, FormDoc } from "./form";
-import { splitRequest } from "./template-list";
+import { isNamed, leftOver, sharesName, splitRequest, type TemplateEntry } from "./template-list";
 
 type Known = {
   name: string;
@@ -8,11 +8,14 @@ type Known = {
   same: string[];
   /** Belongs next to the name and email. */
   personal?: true;
+  /** Is about the person too, but belongs after their contact details: at the end of that section. */
+  aboutThem?: true;
   field: Pick<Field, "type" | "label"> & Partial<Field>;
 };
 
 const k = (name: string, find: RegExp, same: string, field: Known["field"], personal?: true): Known => ({ name, find, same: same.split(" "), field, personal });
 const optional = { required: false };
+const aboutThem = (known: Known): Known => ({ ...known, aboutThem: true });
 
 /** Questions people often name when they describe a form. They are added as written here, without AI. */
 const KNOWN: Known[] = [
@@ -48,10 +51,10 @@ const KNOWN: Known[] = [
   k("team name", /\bteam names?\b/, "team_name", { type: "short_text", label: "Team name" }),
   k("teammates", /\bteam ?(?:mates?|members?)\b/, "teammates team_members", { type: "long_text", label: "Teammates' names and emails", ...optional }),
   k("project idea", /\b(?:project )?ideas?\b/, "idea what_does_it_do", { type: "long_text", label: "What is your idea?", ...optional }),
-  k("T-shirt size", /\bt-? ?shirts?\b|\b(?:shirt|hoodie) sizes?\b/, "size t_shirt_size", { type: "select", label: "T-shirt size", options: ["XS", "S", "M", "L", "XL", "XXL"] }),
-  k("dietary requirements", /\b(?:diet\w*|allerg\w+|food (?:preference|choice)s?|vegetarian|vegan)\b/, "diet dietary_requirements", { type: "select", label: "Dietary requirements", options: ["None", "Vegetarian", "Vegan", "Gluten-free", "Other"] }),
-  k("accessibility needs", /\b(?:accessib\w+|special needs)\b/, "access", { type: "long_text", label: "Is there anything you need to take part comfortably?", ...optional }),
-  k("emergency contact", /\bemergency (?:contact|number|phone)s?\b/, "emergency_contact emergency_contact_s_name contact_s_name", { type: "short_text", label: "Emergency contact's name and phone" }),
+  aboutThem(k("T-shirt size", /\bt-? ?shirts?\b|\b(?:shirt|hoodie) sizes?\b/, "size t_shirt_size", { type: "select", label: "T-shirt size", options: ["XS", "S", "M", "L", "XL", "XXL"] })),
+  aboutThem(k("dietary requirements", /\b(?:diet\w*|allerg\w+|food (?:preference|choice)s?|vegetarian|vegan)\b/, "diet dietary_requirements", { type: "select", label: "Dietary requirements", options: ["None", "Vegetarian", "Vegan", "Gluten-free", "Other"] })),
+  aboutThem(k("accessibility needs", /\b(?:accessib\w+|special needs)\b/, "access", { type: "long_text", label: "Is there anything you need to take part comfortably?", ...optional })),
+  aboutThem(k("emergency contact", /\bemergency (?:contact|number|phone)s?\b/, "emergency_contact emergency_contact_s_name contact_s_name", { type: "short_text", label: "Emergency contact's name and phone" })),
   k("guests", /\b(?:guests?|plus ones?|number of (?:people|attendees))\b/, "guests number_of_people number_of_guests expected_guests", { type: "number", label: "How many guests are you bringing?", ...optional }),
   k("availability", /\bavailab\w+\b/, "availability notice times schedule", { type: "long_text", label: "When are you available?" }),
   k("preferred date", /\b(?:preferred|visit|appointment|booking) dates?\b/, "date preferred_date", { type: "date", label: "Preferred date" }),
@@ -59,7 +62,10 @@ const KNOWN: Known[] = [
   k("deadline", /\b(?:deadline|due date)s?\b/, "deadline needed_by", { type: "date", label: "Needed by" }),
   k("budget", /\bbudgets?\b/, "budget", { type: "short_text", label: "Budget" }),
   k("order number", /\border (?:id|number)s?\b/, "order_number", { type: "short_text", label: "Order number" }),
-  k("rating", /\b(?:rating|rate)s?\b/, "rating", { type: "rating", label: "How would you rate it?" }),
+  k("rating", /\b(?:rating|rate)s?\b(?!.*\b(?:1|one) to (?:10|ten)\b)/, "rating", { type: "rating", label: "How would you rate it?" }),
+  k("score from 1 to 10", /\b(?:1|one) to (?:10|ten)\b/, "how_would_you_rate_it_from_1_to_10", { type: "scale", label: "How would you rate it from 1 to 10?", min: 1, max: 10, minLabel: "Poor", maxLabel: "Excellent" }),
+  k("reason", /\b(?:say|explain|tell (?:us|me)|and) why\b/, "why reason what_is_the_main_reason_for_your_answer", { type: "long_text", label: "What is the main reason for your answer?" }),
+  k("song request", /\bsongs?\b/, "song_request songs", { type: "short_text", label: "Which song should we play?", ...optional }),
   k("recommendation score", /\b(?:nps|recommend\w*)\b/, "recommend", { type: "scale", label: "How likely are you to recommend us?", min: 0, max: 10, minLabel: "Not likely", maxLabel: "Very likely" }),
   k("how they heard about it", /\b(?:hear|heard|found) (?:about|of|us)\b|\bhow (?:they|people|you) (?:heard|found)\b/, "source how_did_you_hear_about_it where_did_you_first_hear_of_us", { type: "select", label: "How did you hear about it?", options: ["A friend or colleague", "Social media", "Search", "An event", "Somewhere else"] }),
   k("referral code", /\b(?:referral|invite|community) codes?\b/, "referral_code", { type: "referral_code", label: "Referral code", ...optional }),
@@ -79,10 +85,32 @@ export function askedIn(text: string): Known[] {
     .map(({ known }) => known);
 }
 
-/** A name given with "called" or "named". */
-function givenName(text: string) {
-  return /\b(?:called|named|titled)\s+["“']?([^"”,.:\n]{2,80}?)["”']?\s*(?=$|[",”.:\n]|\b(?:with|that|which|and ask|to collect|collect)\b)/i.exec(text)?.[1].trim() ?? "";
+/** Words that only say that a question should be added. */
+const FILLER = /\b(?:add|ask|include|collect|a|an|the|for|about|if|they|have|their|them|people|person|question|field|size|requirement|need|preference|detail|information|link|check|optional|any|your|with|to|of|and|whether)s?\b/g;
+
+/** True for a suggestion such as "Add a T-shirt size question" when the form asks that already. "Add a rating for the food" says more, so it stays. */
+export function isCovered(suggestion: string, doc: FormDoc): boolean {
+  const text = lower(suggestion);
+  if (!/^(?:add|ask|include|collect)\b/.test(text)) return false;
+  const named = KNOWN.filter(({ find }) => find.test(text));
+  if (!named.length) return false;
+  const rest = named.reduce((left, { find }) => left.replace(find, " "), text).replace(FILLER, " ");
+  if (/[a-z]/.test(rest)) return false;
+  return named.every(({ find, same, field }) => doc.fields.some((f) => f.type !== "section" && f.type !== "text" && (same.includes(f.id) || same.includes(f.type) || (f.type === field.type && find.test(lower(f.label))))));
 }
+
+/** Whether a description says so much that no template covers it, so that AI should write the form. Templates are free, so a close one comes first. */
+export function needsWriting(text: string, best: TemplateEntry | undefined): boolean {
+  if (best && isNamed(text, best)) return false;
+  // A given name goes into the title, and what the built-in questions add is there too. Neither needs AI.
+  const plain = askedIn(text).reduce((left, { find }) => left.replace(find, " "), lower(text.replace(CALLED, " "))).replace(FILLER, " ");
+  const { words, missing } = leftOver(plain, best);
+  return words >= (best && sharesName(text, best) ? 5 : 3) && missing.length > words * 0.6;
+}
+
+/** A name given with "called" or "named". */
+const CALLED = /\b(?:called|named|titled)\s+["“']?([^"”,.:\n]{2,80}?)["”']?\s*(?=$|[",”.:\n]|\b(?:with|that|which|and ask|to collect|collect)\b)/i;
+const givenName = (text: string) => CALLED.exec(text)?.[1].trim() ?? "";
 
 const firstUpper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -94,13 +122,15 @@ export function fillIn(doc: FormDoc, text: string, make: (type: Field["type"], i
   const asked = askedIn(given);
   const fields = [...doc.fields];
 
-  for (const { field, same, personal } of asked) {
+  for (const { field, same, personal, aboutThem } of asked) {
     if (fields.some((f) => same.includes(f.id) || same.includes(f.type))) continue;
     const id = field.type === "email" || field.type === "phone" || field.type === "github_star" ? field.type : field.label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
     const contact = fields.findLastIndex((f) => ["first_name", "last_name", "name", "email", "phone"].includes(f.id) || f.type === "email");
     // Agreements stay last.
     const end = fields.findLastIndex((f) => f.type !== "consent") + 1;
-    const at = empty || field.type === "consent" ? fields.length : personal && contact >= 0 ? contact + 1 : end;
+    // The section that asks who they are goes on until the next one. Without sections, the end is close enough.
+    const next = fields.findIndex((f, i) => i > contact && f.type === "section");
+    const at = aboutThem && contact >= 0 && next > 0 ? next : empty || field.type === "consent" ? fields.length : personal && contact >= 0 ? contact + 1 : end;
     fields.splice(at, 0, { ...make(field.type, id), ...field, id });
   }
 

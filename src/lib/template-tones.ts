@@ -1,11 +1,11 @@
 /** Each kind of template has a colour, for its icon and its small pictures. */
 const TONES: Record<string, string> = {
-  Events: "#6741d9",
+  Events: "#c2255c",
   Submissions: "#1c7ed6",
   Marketing: "#e8590c",
   Feedback: "#099268",
   Hiring: "#a35a20",
-  People: "#ae3ec9",
+  People: "#0b7285",
   "IT and operations": "#4263eb",
   "Sales and service": "#d17a00",
   Finance: "#2f9e44",

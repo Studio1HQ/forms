@@ -127,6 +127,14 @@ export const orgs = pgTable("orgs", {
   createdAt: createdAt(),
 });
 
+export const orgIcons = pgTable("org_icons", {
+  orgId: uuid("org_id").primaryKey().references(() => orgs.id, { onDelete: "cascade" }),
+  /** The id in the icon's address. A new icon gets a new one, so browsers can keep each for good. */
+  id: uuid("id").notNull().defaultRandom().unique(),
+  /** A small square, base64. */
+  jpeg: text("jpeg").notNull(),
+});
+
 export const orgMembers = pgTable(
   "org_members",
   {

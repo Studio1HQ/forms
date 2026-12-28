@@ -1,13 +1,14 @@
-import { Monitor, Smartphone, Tablet } from "lucide-react";
 import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import charts from "@/components/charts.module.css";
+import { CopyButton } from "@/components/copy-button";
 import { FormBar } from "@/components/form-bar";
 import styles from "@/components/insights.module.css";
 import { PagedList } from "@/components/paged-list";
+import { Phosphor } from "@/components/phosphor";
 import { RangePicker } from "@/components/range-picker";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { SourceIcon } from "@/components/source-icon";
+import { SourceIcon, UtmIcon } from "@/components/source-icon";
 import { ViewsChart } from "@/components/views-chart";
 import { percent } from "@/lib/chart-image";
 import { statusNow } from "@/lib/form";
@@ -18,13 +19,10 @@ export const metadata: Metadata = { title: "Insights" };
 
 const number = new Intl.NumberFormat("en");
 const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const DEVICES = {
-  desktop: { name: "Computer", Icon: Monitor },
-  mobile: { name: "Phone", Icon: Smartphone },
-  tablet: { name: "Tablet", Icon: Tablet },
-};
+const DEVICES = { Computer: "laptop", Phone: "device-mobile", Tablet: "device-tablet" } as const;
 /** Lines on one page of a list. */
 const SHOWN = 6;
+const SHOWN_LIVE = 8;
 
 /** "3m ago", "2h ago" or "5d ago". */
 function ago(at: Date, now: number) {
@@ -34,22 +32,23 @@ function ago(at: Date, now: number) {
   return minutes < 1440 ? `${Math.round(minutes / 60)}h ago` : `${Math.round(minutes / 1440)}d ago`;
 }
 
-const deviceIcon = (label: string) => {
-  const Icon = Object.values(DEVICES).find((d) => d.name === label)?.Icon;
-  return Icon && <Icon size={18} color="var(--dim)" aria-hidden="true" />;
-};
+const deviceIcon = (name: string) => <Phosphor name={DEVICES[name as keyof typeof DEVICES]} />;
 
-/** Largest first. Each line is filled as far as its part of the whole. */
+/** Largest first. Names, bars and numbers each have a column of their own, the same in every list. */
 function Shares({ title, list, of, icon }: { title: string; list: Share[]; of: number; icon?: (label: string) => ReactNode }) {
   if (!list.length) return null;
   return (
     <section className={styles.card}>
-      <h2>{title}</h2>
-      <PagedList name={title} className={styles.shares} size={SHOWN}>
+      <div className={styles.top}>
+        <h2>{title}</h2>
+        <span>Views</span>
+      </div>
+      <PagedList name={title} className={`${styles.shares} ${icon ? styles.pictured : ""}`} size={SHOWN}>
         {list.map((item) => (
-          <li key={item.label} style={{ "--part": `${Math.min(100, (item.count / of) * 100)}%` } as CSSProperties}>
+          <li key={item.label}>
             {icon?.(item.label)}
-            <span>{item.label}</span>
+            <span title={item.label}>{item.label}</span>
+            <i style={{ "--part": `${Math.min(100, (item.count / of) * 100)}%` } as CSSProperties} aria-hidden="true" />
             <b>{number.format(item.count)}</b>
             <em>{percent(item.count, of)}</em>
           </li>
@@ -66,7 +65,6 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
   const data = await insights(form.id, range);
   const { totals, responses } = data;
   const href = (r: Range) => `/forms/${form.id}/insights${r === "7d" ? "" : `?range=${r}`}`;
-  const period = RANGES[range].toLowerCase();
   const counts: { label: string; value: string; title?: string }[] = [
     { label: "Views, 24 hours", value: number.format(totals.day) },
     { label: "Views, 7 days", value: number.format(totals.week) },
@@ -81,6 +79,8 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
     });
   // eslint-disable-next-line react-hooks/purity -- this page is rendered again for every request
   const now = Date.now();
+  // Only some hosts say where a visitor is. Without any place there is no column for it.
+  const placed = data.live.some((view) => view.place);
 
   return (
     <>
@@ -96,11 +96,14 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
         </header>
 
         {totals.all === 0 ? (
-          <p className="mb-4 px-1">
-            {form.status === "draft"
-              ? "This form isn't published yet. Views are counted once it is."
-              : "No views yet. They appear here as soon as someone opens the form's link, or a page that shows the form."}
-          </p>
+          <div className="mb-4 space-y-4 px-1">
+            <p>
+              {form.status === "draft"
+                ? "This form isn't published yet. Views are counted once it is."
+                : "No views yet. They appear here as soon as someone opens the form's link, or a page that shows the form."}
+            </p>
+            {statusNow(form) === "live" && <CopyButton path={`/f/${form.slug}`} label="Copy link" />}
+          </div>
         ) : (
           <div key={range} className={styles.page}>
             <dl className={styles.counts}>
@@ -113,46 +116,45 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
             </dl>
             <section className={styles.card}>
               <h2>Views over time</h2>
-              <p className={charts.note}>
-                {RANGES[range]}, by the {range === "24h" || range === "7d" ? "hour" : "day"}, in your time zone
-              </p>
-              <ViewsChart slots={data.slots} slot={SLOT} range={range} />
+              {totals.inRange > 0 ? <ViewsChart slots={data.slots} slot={SLOT} range={range} now={now} /> : <p className="mt-3 text-sm text-dim">No views in the {RANGES[range].toLowerCase()}.</p>}
             </section>
-            <div className={styles.split}>
-              <div>
-                {totals.inRange === 0 && (
-                  <section className={styles.card}>
-                    <h2>Sources</h2>
-                    <p className="mt-3 text-sm text-dim">No views in the {period}.</p>
-                  </section>
-                )}
+            {totals.inRange > 0 && (
+              <div className={styles.split}>
                 <Shares title="Sources" list={data.sources} of={totals.inRange} icon={(name) => <SourceIcon name={name} />} />
                 <Shares title="Devices" list={data.devices} of={totals.inRange} icon={deviceIcon} />
               </div>
-              <section className={`${styles.card} ${styles.traffic}`}>
-                <h2>Live traffic</h2>
-                <PagedList name="Live traffic" className={styles.live} size={7}>
-                  {data.live.map((view) => (
-                    <li key={view.id}>
-                      <i>
-                        <SourceIcon name={view.source} />
-                      </i>
-                      <div>
-                        <b>{view.source}</b>
-                        <span>{[view.place, DEVICES[view.device].name].filter(Boolean).join(" · ")}</span>
-                      </div>
-                      <time dateTime={view.at.toISOString()} title={`${when.format(view.at)} UTC`}>
-                        {ago(view.at, now)}
-                      </time>
-                    </li>
-                  ))}
-                </PagedList>
-              </section>
-            </div>
+            )}
+            <section className={`${styles.card} ${placed ? "" : styles.placeless}`}>
+              <h2>Live traffic</h2>
+              <div className={styles.names} aria-hidden="true">
+                <span>Source</span>
+                {placed && <span>Place</span>}
+                <span>Device</span>
+                <span>Time</span>
+              </div>
+              <PagedList name="Live traffic" className={styles.live} size={SHOWN_LIVE}>
+                {data.live.map((view) => (
+                  <li key={view.id}>
+                    <b>
+                      <SourceIcon name={view.source} />
+                      <span title={view.source}>{view.source}</span>
+                    </b>
+                    {placed && <span title={view.place}>{view.place || "Unknown"}</span>}
+                    <em>
+                      {deviceIcon(view.device)}
+                      {view.device}
+                    </em>
+                    <time dateTime={view.at.toISOString()} title={`${when.format(view.at)} UTC`}>
+                      {ago(view.at, now)}
+                    </time>
+                  </li>
+                ))}
+              </PagedList>
+            </section>
             <div className={styles.more}>
               <Shares title="Cities" list={data.places} of={totals.inRange} />
               <Shares title="Referral links" list={data.links} of={totals.inRange} />
-              <Shares title="UTM sources" list={data.utmSources} of={totals.inRange} />
+              <Shares title="UTM sources" list={data.utmSources} of={totals.inRange} icon={(name) => <UtmIcon name={name} />} />
               <Shares title="UTM campaigns" list={data.utmCampaigns} of={totals.inRange} />
             </div>
           </div>

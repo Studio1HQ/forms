@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { JoinButton } from "@/components/join-button";
+import { OrgMark } from "@/components/org-mark";
 import { formByAdminToken } from "@/lib/admins";
 import { getUser } from "@/lib/auth";
 import { getReadableForm, isUuid } from "@/lib/forms";
+import { orgLabel } from "@/lib/org-label";
 import { findOrg, orgByToken } from "@/lib/orgs";
 
 export const metadata: Metadata = { title: "Join", robots: { index: false }, referrer: "no-referrer" };
@@ -21,7 +23,10 @@ export default async function Join({ params }: PageProps<"/join/[token]">) {
     if (await findOrg(org.id, user.id)) redirect(`/settings/organization?org=${org.id}`);
     return (
       <DashboardFrame user={user}>
-        <h1>Join {org.name}</h1>
+        <div className={styles.joinMark}>
+          <OrgMark org={org} size={64} />
+        </div>
+        <h1>Join {orgLabel(org.name)}</h1>
         <JoinButton token={token} label="Join organization" />
       </DashboardFrame>
     );

@@ -8,7 +8,7 @@ export function QuestionPicker({ options, value }: { options: { href: string; la
   const router = useRouter();
   const [loading, start] = useTransition();
   return (
-    <select aria-label="Question" aria-busy={loading} className="control min-w-0 flex-1" value={value} onChange={(e) => start(() => router.push(e.target.value, { scroll: false }))}>
+    <select aria-label="Question" data-going={loading || undefined} className="control min-w-0 flex-1" value={value} onChange={(e) => start(() => router.push(e.target.value, { scroll: false }))}>
       {options.map((o) => (
         <option key={o.href} value={o.href}>
           {o.label}

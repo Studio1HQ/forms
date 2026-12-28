@@ -11,7 +11,7 @@
 }
 .boxFoot button {
   min-height: 2.25rem;
-  background: #171717;
+  background: var(--night);
   color: #fff;
 }
 .boxFoot button:hover:not(:disabled) {

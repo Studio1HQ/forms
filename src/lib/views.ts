@@ -9,8 +9,6 @@ const { views: v, referrals, submissions } = schema;
 export const RANGES = { "24h": "Past 24 hours", "7d": "Past 7 days", "30d": "Past 30 days", "90d": "Past 90 days" } as const;
 export type Range = keyof typeof RANGES;
 const SPAN: Record<Range, string> = { "24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days" };
-/** One day more, so the first hour or day on the chart is a whole one. */
-const CHART_SPAN: Record<Range, string> = { "24h": "48 hours", "7d": "8 days", "30d": "31 days", "90d": "91 days" };
 /** The chart counts in pieces this long, so the browser can add them up into hours and days of its own time zone. */
 export const SLOT = 900;
 /** The newest views, for the Live traffic list. */
@@ -66,7 +64,7 @@ export async function insights(formId: string, range: Range) {
     db
       .select({ slot: sql<number>`floor(extract(epoch from ${v.createdAt}) / ${sql.raw(String(SLOT))})::int`, count: count() })
       .from(v)
-      .where(and(mine, within(CHART_SPAN[range])))
+      .where(recent)
       .groupBy(sql`1`),
     db.select({ referrer: v.referrer, embed: v.embed, count: count() }).from(v).where(recent).groupBy(v.referrer, v.embed),
     db.select({ city: v.city, region: v.region, country: v.country, count: count() }).from(v).where(recent).groupBy(v.city, v.region, v.country),
@@ -99,7 +97,7 @@ export async function insights(formId: string, range: Range) {
     utmCampaigns: shares(utmCampaigns),
     devices: shares(devices.map((d) => ({ label: DEVICES[d.device], count: d.count }))),
     links: shares(links),
-    live: live.map((row) => ({ id: row.id, source: sourceName(row.referrer, row.embed), place: placeName(row, home), device: row.device, at: row.createdAt })),
+    live: live.map((row) => ({ id: row.id, source: sourceName(row.referrer, row.embed), place: placeName(row, home), device: DEVICES[row.device], at: row.createdAt })),
   };
 }
 export type Insights = Awaited<ReturnType<typeof insights>>;

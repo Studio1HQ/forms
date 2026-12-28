@@ -1,5 +1,7 @@
 import "server-only";
 import type { ReactNode } from "react";
+import { aiReady } from "@/lib/ai";
+import { newest } from "@/lib/changelog";
 import { getCurrency } from "@/lib/currency";
 import { PLANS, money } from "@/lib/plans";
 import { loadSidebar } from "@/lib/sidebar";
@@ -20,6 +22,7 @@ export async function DashboardFrame({
   return (
     <DashboardShell
       upgradePrice={money(PLANS[1].price[currency], currency)}
+      news={newest(aiReady())}
       flush={flush}
       user={{ name: user.name, email: user.email, credits: user.credits, plan: user.plan }}
       // Not awaited: the page goes out at once, and the list of forms follows as soon as the database answers.

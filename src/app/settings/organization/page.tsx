@@ -1,24 +1,29 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { DashboardFrame } from "@/components/dashboard-frame";
 import styles from "@/components/dashboard.module.css";
 import { CreateOrg, OrgSettings } from "@/components/org-settings";
 import { requireUser } from "@/lib/auth";
 import { emailReady } from "@/lib/email";
-import { findOrg, formsToAdd, listInvites, listMembers, listOrgForms, listOrgs } from "@/lib/orgs";
+import { isUuid } from "@/lib/forms";
+import { canKeepIcons, findOrg, formsToAdd, listInvites, listMembers, listOrgForms, listOrgs } from "@/lib/orgs";
 import { siteOrigin } from "@/lib/origin";
 import { can } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Organization", referrer: "same-origin" };
 
-async function Details({ id, me }: { id: string; me: string }) {
+/** All about one organization, or null for people who aren't in it. */
+async function load(id: unknown, me: string) {
+  if (typeof id !== "string" || !isUuid(id)) return null;
   const [org, people, invites, forms, mine, origin] = await Promise.all([findOrg(id, me), listMembers(id), listInvites(id), listOrgForms(id), formsToAdd(id, me), siteOrigin()]);
-  if (!org) return null;
+  return org && { org, people, invites, forms, mine, origin };
+}
+
+function Details({ org, people, invites, forms, mine, origin, icon, icons, me }: NonNullable<Awaited<ReturnType<typeof load>>> & { icon: string | null; icons: boolean; me: string }) {
   const { inviteToken, inviteRole, ...shown } = org;
   return (
     <OrgSettings
-      key={id}
-      org={shown}
+      key={org.id}
+      org={{ ...shown, icon }}
+      icons={icons}
       me={me}
       people={people}
       invites={invites}
@@ -32,29 +37,12 @@ async function Details({ id, me }: { id: string; me: string }) {
   );
 }
 
+/** One organization. The settings menu lists the others. */
 export default async function Organization({ searchParams }: PageProps<"/settings/organization">) {
-  const user = await requireUser();
-  const [orgs, { org: wanted }] = await Promise.all([listOrgs(user.id), searchParams]);
-  const open = wanted === "new" ? undefined : (orgs.find((org) => org.id === wanted) ?? orgs[0]);
-  const tabs = [...orgs, { id: "new", name: "New organization" }];
-  return (
-    <DashboardFrame user={user} flush>
-      <div className={styles.settings}>
-        <h1>{open?.name ?? "Organization"}</h1>
-        {orgs.length > 0 && (
-          <nav aria-label="Organizations" className="mt-4 flex flex-wrap gap-2">
-            {tabs.map(({ id, name }) => {
-              const current = id === (open?.id ?? "new");
-              return (
-                <Link key={id} href={`/settings/organization?org=${id}`} aria-current={current ? "page" : undefined} className={`pill max-w-full ${current ? "pill-solid" : ""}`}>
-                  <span className="truncate">{name}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        )}
-        {open ? <Details id={open.id} me={user.id} /> : <CreateOrg />}
-      </div>
-    </DashboardFrame>
-  );
+  const [user, { org: wanted }] = await Promise.all([requireUser(), searchParams]);
+  // The one asked for loads together with the list.
+  const [orgs, icons, asked] = await Promise.all([listOrgs(user.id), canKeepIcons(), load(wanted, user.id)]);
+  const open = wanted === "new" ? null : (asked ?? (await load(orgs[0]?.id, user.id)));
+  const icon = orgs.find((org) => org.id === open?.org.id)?.icon ?? null;
+  return <div className={styles.settings}>{open ? <Details {...open} icon={icon} icons={icons} me={user.id} /> : <CreateOrg icons={icons} />}</div>;
 }

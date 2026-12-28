@@ -1,9 +1,9 @@
-/* Register interest: the art on the left and the form on black on the right. */
+/* Register interest: the art on the left and the form on charcoal on the right. */
 .split {
   display: grid;
   flex: 1;
   grid-template-columns: 1fr 1fr;
-  background: #000;
+  background: var(--night);
   color: #f4f1ea;
 }
 .art {
@@ -120,9 +120,9 @@
   padding: 0 0.75rem;
   border: 1px solid rgb(255 255 255 / 0.2);
   border-radius: 0.75rem;
-  background-color: #0c0b0d;
+  background-color: #262522;
   box-shadow:
-    inset 0 2px 5px #000,
+    inset 0 2px 5px rgb(0 0 0 / 0.28),
     inset 0 -1px 0 rgb(255 255 255 / 0.1);
   color: #fff;
   font-size: 1rem;
@@ -143,9 +143,9 @@
 .sheet [aria-invalid="true"]:focus {
   box-shadow: 0 0 0 1px #ff4d57;
 }
-/* Keep browser-filled values on black. */
+/* Keep browser-filled values on the same dark. */
 .sheet input:autofill {
-  box-shadow: inset 0 0 0 3rem #0c0b0d;
+  box-shadow: inset 0 0 0 3rem #262522;
   -webkit-text-fill-color: #fff;
 }
 .sheet [aria-invalid="true"] {
@@ -189,7 +189,7 @@
     padding: 0.25rem;
     border: 1px solid rgb(255 255 255 / 0.2);
     border-radius: 0.75rem;
-    background: #141316;
+    background: #262522;
     color: #fff;
   }
   .sheet option {

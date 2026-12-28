@@ -57,15 +57,15 @@ export async function saveForm(
   form: Form,
   userId: string,
   change: { doc?: FormDoc; status?: Status; version?: number },
-): Promise<{ doc: FormDoc; status: Status; version: number } | { problem: string; conflict?: boolean }> {
+): Promise<{ doc: FormDoc; status: Status; version: number } | { problem: string; conflict?: boolean; /** It is about when the form closes. */ closes?: boolean }> {
   let doc = change.doc ? normalizeDoc(change.doc) : form.doc;
   const status = change.status ?? form.status;
   const repos = (d: FormDoc) => d.fields.map((f) => reposOf(f).join(" ")).join();
 
   // Publishing a form that would close again at once is a mistake. A live one that has ended can still be edited.
   const ended = change.status === "live" ? endedBy({ doc, responses: form.responses }) : null;
-  if (ended === "date") return { problem: "The date this form closes on has passed. Change or remove it in Settings, then publish the form." };
-  if (ended === "limit") return { problem: `This form has reached its limit of ${closesOf(doc).after!.toLocaleString("en")} responses. Change or remove it in Settings, then publish the form.` };
+  if (ended === "date") return { closes: true, problem: "The date this form closes on has passed. Change or remove it in Settings, then publish the form." };
+  if (ended === "limit") return { closes: true, problem: `This form has reached its limit of ${closesOf(doc).after!.toLocaleString("en")} responses. Change or remove it in Settings, then publish the form.` };
 
   if (status === "live") {
     const problems = publishProblems(doc);

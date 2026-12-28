@@ -277,7 +277,7 @@
     scrollbar-width: none;
   }
   .groups button[aria-pressed="true"] {
-    background: #171717;
+    background: var(--night);
     box-shadow: none;
     color: #fff;
   }

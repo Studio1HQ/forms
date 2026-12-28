@@ -84,13 +84,26 @@
   text-wrap: balance;
 }
 
-/* Black glass, shared by the writing area and the login card.
+.example {
+  margin-block: 0.75rem -0.375rem;
+  padding-block: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.example:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Dark glass, shared by the writing area and the login card.
    No backdrop-filter: Chrome draws it in tiles, which left a visible seam. */
 .prompt form,
 .card {
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 1.75rem;
-  background: linear-gradient(180deg, rgb(14 13 15 / 0.8), rgb(8 8 9 / 0.88));
+  background: linear-gradient(180deg, rgb(27 26 24 / 0.82), rgb(27 26 24 / 0.9));
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.22),
     0 24px 60px rgb(30 8 36 / 0.34);
@@ -151,16 +164,6 @@
   background: linear-gradient(150deg, #fff, #b7bcc5);
   color: #17191d;
 }
-/* No room for the word beside "Create form". */
-@media (max-width: 359px) {
-  .prompt [data-plus] {
-    padding-inline: 0.5rem;
-  }
-  .prompt [data-plus] > span:last-child {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-}
 .prompt [data-plus]:hover {
   background: rgb(255 255 255 / 0.25);
 }
@@ -170,9 +173,6 @@
 }
 .prompt form :focus-visible {
   outline-color: #fff;
-}
-.prompt p[role="alert"] {
-  color: #8f0f0f;
 }
 .content :focus-visible {
   outline-color: #0b0b0b;
@@ -305,7 +305,7 @@
 }
 
 
-/* Log in and sign up, in black glass. */
+/* Log in and sign up, in dark glass. */
 .card {
   width: 100%;
   max-width: 25rem;
@@ -326,6 +326,13 @@
   color: #c4c0c6;
   font-size: 0.875rem;
 }
+/* Said before anything is filled in. */
+.notice {
+  margin-bottom: 1.125rem;
+  color: #dcd8de;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
 .switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -336,9 +343,9 @@
 }
 .switch,
 .card input {
-  background: rgb(0 0 0 / 0.42);
+  background: rgb(255 255 255 / 0.07);
   box-shadow:
-    inset 0 2px 5px rgb(0 0 0 / 0.65),
+    inset 0 2px 5px rgb(0 0 0 / 0.28),
     inset 0 -1px 0 rgb(255 255 255 / 0.12);
 }
 .switch button {
@@ -491,6 +498,9 @@
   }
   .content:has(.prompt) {
     padding-block: 0 0.5rem;
+  }
+  .lead {
+    margin: 1.25rem 0 1.5rem;
   }
   .footer {
     padding-bottom: 0.5rem;

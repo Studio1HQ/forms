@@ -24,18 +24,15 @@
 .highlights {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0.75rem;
   margin-top: 2rem;
-  overflow: hidden;
-  border: 1px solid var(--hair);
-  border-radius: 1rem;
-  background: var(--hair);
   color: var(--dim);
   font-size: 0.875rem;
 }
 .highlights li {
   padding: 1.125rem 1.25rem;
-  background: #0a0a0b;
+  border: 1px solid var(--hair);
+  border-radius: 1rem;
 }
 .highlights b {
   display: block;
@@ -141,10 +138,11 @@
 }
 .section pre {
   padding: 1rem;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   border: 1px solid var(--hair);
   border-radius: 0.75rem;
-  background: #0c0b0d;
+  background: #262522;
   font-size: 0.8125rem;
 }
 .section > :is(p, ul, ol, table):first-child {
@@ -237,8 +235,7 @@
   overflow-y: auto;
   border-radius: 0 0 1rem 1rem;
   background: var(--raised);
-  scrollbar-color: #6b6b6b transparent;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 .languages li button {
   display: flex;

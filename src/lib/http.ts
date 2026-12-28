@@ -29,12 +29,12 @@ export async function readJson(request: Request, maxBytes = 200_000): Promise<un
 }
 
 /**
- * The body of a request as bytes, or nothing when it is larger than "most". Reading stops at that point,
+ * The body of a request or an answer as bytes, or nothing when it is larger than "most". Reading stops at that point,
  * so a body that says nothing about its size, or lies about it, is never held whole.
  */
-export async function readBytes(request: Request, most: number): Promise<Buffer | null> {
-  if (Number(request.headers.get("content-length")) > most) return null;
-  const reader = request.body?.getReader();
+export async function readBytes(from: Request | Response, most: number): Promise<Buffer | null> {
+  if (Number(from.headers.get("content-length")) > most) return null;
+  const reader = from.body?.getReader();
   if (!reader) return Buffer.alloc(0);
   const chunks: Uint8Array[] = [];
   let size = 0;

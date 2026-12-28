@@ -1,5 +1,15 @@
-/** What changed for people who make forms, newest first. The help menu shows the newest three marked main: new features, not improvements. */
-export const CHANGES: { date: string; title: string; text: string; main?: true }[] = [
+/** Main ones are new features, not improvements. Those with "ai" need AI to be set up on the server. */
+const CHANGES: { date: string; title: string; text: string; main?: true; ai?: true }[] = [
+  { date: "2026-12-28", title: "Forms written by AI", main: true, ai: true, text: "Describe a form that no template covers, and AI can write all of it for one credit. Templates that fit still come first, and using one costs nothing." },
+  { date: "2026-12-28", title: "One Share button", main: true, text: "Press Share at the top of a form for its link, its QR code, and ways to embed it or invite people. The same choices appear as soon as you publish." },
+  { date: "2026-12-28", title: "Delete a response", main: true, text: "Remove a test or a double from a form's responses: open it under Individual and press Delete. Responses that came from the same email address now say so." },
+  { date: "2026-12-28", title: "Publish says what is missing", text: "If a form isn't ready yet, Publish lists what is left to do, and takes you to each question it is about." },
+  { date: "2026-12-28", title: "Back, reload and answer again", text: "In a form with several pages, the browser's Back button goes to the page before, and reloading keeps people's place. After submitting, they can read their answers and send another response. You can turn that last part off in the form's Settings." },
+  { date: "2026-12-28", title: "A tidier table of responses", text: "View as table now keeps every answer on one line, however long it is. Press a row to read all of that response beside the table, and go to the next one with the arrow keys. Press a question at the top to read all of it." },
+  { date: "2026-12-28", title: "Icons for organizations", text: "Give your organization its logo: press the picture beside its name in Settings. The menu with three dots there changes its name, or leaves or deletes it. All your organizations are now listed in the settings menu, with a plus to add another." },
+  { date: "2026-12-28", title: "Clearer charts", text: "Views and responses over time are now one smooth line. Sources show each site's own logo, and the summary of a question lists only the choices people made." },
+  { date: "2026-12-28", title: "Edits that survive a lost connection", text: "If your connection drops while you change a form, your edits are saved as soon as it is back. The top of the form says in words whether everything is saved." },
+  { date: "2026-12-28", title: "A softer dark background", text: "The dark background of forms and pages is now a warm charcoal instead of black. In Design, the two backgrounds are called Dark and Light." },
   { date: "2026-12-27", title: "Responses in Slack and Google Sheets", main: true, text: "Open a form's Settings and connect a Slack channel or a spreadsheet under Connections. Each new response arrives there by itself, and a spreadsheet also gets the ones you already have." },
   { date: "2026-12-27", title: "Forms that close by themselves", main: true, text: "Open a form's Settings to close it on a date, or after a number of responses. People who open it later see that it has closed." },
   { date: "2026-12-27", title: "Email everyone who responded", main: true, text: "Open a form's Responses page and press Write a message to email everyone who answered, or only those who gave one answer or came by one referral code. Your plan says how many emails you can send a month." },
@@ -33,5 +43,8 @@ export const CHANGES: { date: string; title: string; text: string; main?: true }
   { date: "2026-12-25", title: "Form admins", main: true, text: "Share a link that lets other people see a form's responses." },
 ];
 
-/** The part of the docs that explains a change, as a link target. */
-export const changeId = (title: string) => `new-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+/** What changed for people who make forms, newest first, each with its place in the docs. */
+export const listChanges = (ai: boolean) => CHANGES.filter((change) => ai || !change.ai).map((change) => ({ ...change, id: `new-${change.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` }));
+
+/** The three newest features, for the help menu. */
+export const newest = (ai: boolean) => listChanges(ai).filter(({ main }) => main).slice(0, 3).map(({ id, title }) => ({ id, title }));

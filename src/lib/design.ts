@@ -16,7 +16,7 @@ export const BANNER = { width: 1600, percent: 25, min: 12, max: 75 };
 export const bannerPixels = (percent = BANNER.percent) => ({ width: BANNER.width, height: Math.round((BANNER.width * percent) / 100) });
 
 export const designSchema = z.object({
-  /** The page is black when dark and white when light. */
+  /** The page is NIGHT when dark and white when light. */
   theme: z.enum(["dark", "light"]),
   /** An art id, the id of an uploaded picture, or "" for none. */
   banner: z.string().max(60),
@@ -31,6 +31,9 @@ export const designSchema = z.object({
   coverOf: z.string().max(120).optional(),
 });
 export type Design = z.infer<typeof designSchema>;
+
+/** The dark of the site, the same as --night in globals.css. */
+export const NIGHT = "#1b1a18";
 
 /** The size apps show a link's picture in. */
 export const COVER = { width: 1200, height: 630 };
@@ -63,7 +66,7 @@ export function bannerPrompt(title: string, idea: string, theme: Design["theme"]
     idea.trim() && `What it shows: ${idea.trim().replace(/[.\s]+$/, "")}.`,
     `Size: exactly ${width} × ${height} pixels${height * 2 <= width ? ", a wide strip" : ""}.`,
     "Keep faces, logos and words in the middle, at least 100 pixels from every edge. Nothing important in the corners, because they are rounded.",
-    `It sits on a plain ${theme === "dark" ? "black" : "white"} page, so make it stand out against ${theme === "dark" ? "black" : "white"}.`,
+    `It sits on a plain ${theme === "dark" ? `dark charcoal (${NIGHT})` : "white"} page, so make it stand out against ${theme === "dark" ? "dark charcoal" : "white"}.`,
     "Clean, professional and sharp. No borders, buttons, watermarks or mock-up frames.",
     "Export as PNG or JPG.",
   ]

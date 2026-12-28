@@ -19,7 +19,7 @@ export const FAQ = [
   },
   {
     q: "How do I make a form with AI?",
-    a: "Log in, describe the form and choose a template that fits, or start with a blank form. Then tell the AI what to add or change. It updates the questions, and you can undo it. Publish the form and share its link.",
+    a: "Log in and describe the form. Choose a template that fits, or let the AI write the form if none does. Then tell it what to add or change. It updates the questions, and you can undo it. Publish the form and share its link.",
   },
   {
     q: "Can I make a hackathon registration form?",

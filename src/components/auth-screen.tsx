@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { authClient, settle } from "@/lib/auth-client";
 import { api } from "@/lib/client";
 import { nextPath } from "@/lib/next-path";
+import { PENDING } from "@/lib/pending";
 import { useSubmitType } from "@/lib/use-ready";
 import { AuthCard } from "./auth-card";
 import styles from "./glow.module.css";
@@ -16,6 +17,16 @@ type Mode = "login" | "signup";
 const TITLES: Record<Mode, string> = { login: "Welcome back", signup: "Create your account" };
 const ACTIONS: Record<Mode, string> = { login: "Log in", signup: "Create account" };
 
+const never = () => () => {};
+/** Whether they typed what they need on the home page. It is still there once they are logged in. */
+const hasIdea = () => {
+  try {
+    return Boolean(sessionStorage.getItem(PENDING)?.trim());
+  } catch {
+    return false;
+  }
+};
+
 /** The card for logging in and signing up. */
 export function AuthScreen({
   initialMode,
@@ -25,6 +36,7 @@ export function AuthScreen({
   emailExample,
   problem = "",
   canReset = false,
+  requestPath,
 }: {
   initialMode: Mode;
   /** The code from the team's sign-up link. */
@@ -38,6 +50,8 @@ export function AuthScreen({
   problem?: string;
   /** Whether a link to choose a new password can be emailed. */
   canReset?: boolean;
+  /** While only members can enter: where everyone else can ask to be told when that changes. */
+  requestPath?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
@@ -46,6 +60,7 @@ export function AuthScreen({
   const [busy, setBusy] = useState(false);
   const signup = mode === "signup";
   const submitType = useSubmitType();
+  const idea = useSyncExternalStore(never, hasIdea, () => false);
 
   function switchTo(to: Mode) {
     setMode(to);
@@ -106,6 +121,15 @@ export function AuthScreen({
           Sign up
         </button>
       </div>
+      {idea && <p className={styles.notice}>Your idea is saved. It will be waiting on your dashboard.</p>}
+      {requestPath && (signup || error || fields.email) && (
+        <p className={styles.notice}>
+          One Forms is open to Studio1 members for now. Not a member?{" "}
+          <Link href={requestPath} className="underline underline-offset-4">
+            Register interest
+          </Link>
+        </p>
+      )}
       {providers.length > 0 && (
         <div className={styles.social} role="group" aria-label={signup ? "Sign up with" : "Log in with"}>
           {providers.includes("google") && (

@@ -26,6 +26,13 @@ async function toJpeg(file: File): Promise<{ blob: Blob; percent: number } | nul
   return null;
 }
 
+const dataUrl = (blob: Blob) =>
+  new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.readAsDataURL(blob);
+  });
+
 const NOT_A_PICTURE = "This file can't be used. Choose a JPG, PNG or WebP picture.";
 const NOT_SENT = "The picture didn't upload. Check your connection and try again.";
 
@@ -48,12 +55,7 @@ export async function uploadAnswer(slug: string, fieldId: string, file: File, or
   if (!res?.ok) return { error: data?.error ?? (original ? NOT_SENT.replace("picture", "file") : NOT_SENT) };
   if (original && !isDrawn(file.name)) return { id: data.id, shown: "" };
   // The page may only show pictures from this site or held in the page itself.
-  const shown = await new Promise<string>((resolve) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : "");
-    reader.readAsDataURL(picture.blob);
-  });
-  return { id: data.id, shown };
+  return { id: data.id, shown: await dataUrl(picture.blob) };
 }
 
 /** Uploads a picture for a form. Returns its id and its height as a percentage of its width, or what went wrong. */
@@ -68,6 +70,40 @@ async function send(formId: string, blob: Blob): Promise<{ id: string; error?: u
   const res = await fetch(`/api/forms/${formId}/banner`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob }).catch(() => null);
   const data = await res?.json().catch(() => null);
   return res?.ok ? { id: data.id } : { error: data?.error ?? NOT_SENT };
+}
+
+const ICON = 256;
+
+/** An SVG has no pixels until it is drawn at some size, so it opens as a picture on a page does. */
+async function openSvg(file: File) {
+  const image = Object.assign(new Image(), { src: await dataUrl(file) });
+  return image.decode().then(() => image, () => null);
+}
+
+/**
+ * Makes a small square icon from a picture. One that is nearly square fills it. A wide or tall one, such as a logo with
+ * a name in it, is shown whole on white. "shown" is the icon for the page itself.
+ */
+export async function toIcon(file: File): Promise<{ blob: Blob; shown: string; error?: undefined } | { error: string }> {
+  const image = file.type === "image/svg+xml" ? await openSvg(file) : await createImageBitmap(file).catch(() => null);
+  const problem = { error: NOT_A_PICTURE.replace("PNG or WebP", "PNG, WebP or SVG") };
+  if (!image) return problem;
+  const width = image.width || ICON;
+  const height = image.height || ICON;
+  const { canvas, context } = canvasOf(ICON, ICON);
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, ICON, ICON);
+  const nearlySquare = Math.max(width, height) / Math.min(width, height) < 1.34;
+  const scale = nearlySquare ? Math.max(ICON / width, ICON / height) : Math.min(ICON / width, ICON / height);
+  context.drawImage(image, (ICON - width * scale) / 2, (ICON - height * scale) / 2, width * scale, height * scale);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+  return blob ? { blob, shown: await dataUrl(blob) } : problem;
+}
+
+/** Gives an organization its icon. Returns what went wrong, or nothing. */
+export async function sendIcon(orgId: string, icon: Blob): Promise<string | undefined> {
+  const res = await fetch(`/api/orgs/${orgId}/icon`, { method: "POST", headers: { "content-type": "image/jpeg" }, body: icon }).catch(() => null);
+  return res?.ok ? undefined : ((await res?.json().catch(() => null))?.error ?? NOT_SENT);
 }
 
 function canvasOf(width: number, height: number) {

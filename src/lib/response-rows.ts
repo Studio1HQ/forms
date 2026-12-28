@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { isUuid } from "./forms";
 import { personOf } from "./responses";
@@ -41,6 +41,21 @@ export async function openResponse(match: SQL | undefined, id: string) {
   }
   const [row, next] = await select(db, match).orderBy(...newest).limit(2);
   return row ? { row, place: 1, newer: undefined, older: next?.id } : null;
+}
+
+/** How many responses each of these email addresses sent to the form, for the ones that sent more than one. */
+export async function repeatSenders(formId: string, emails: string[]): Promise<Map<string, number>> {
+  const asked = [...new Set(emails.filter(Boolean).map((email) => email.toLowerCase()))];
+  if (!asked.length) return new Map();
+  // The first one in a response, as in personOf. Another could be a teammate's.
+  const email = sql<string>`lower(trim(jsonb_path_query_first(${t.answers}, '$[*] ? (@.type == "email" && @.value != "")')->>'value'))`;
+  const rows = await (await getDb())
+    .select({ email, sent: count() })
+    .from(t)
+    .where(and(eq(t.formId, formId), inArray(email, asked)))
+    .groupBy(sql`1`)
+    .having(sql`count(*) > 1`);
+  return new Map(rows.map((row) => [row.email, row.sent]));
 }
 
 /** How many responses came in, lately and in all, and the newest few. */

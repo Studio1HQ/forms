@@ -1,21 +1,28 @@
-import { ChevronLeft, ChevronRight, Download, Table2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Table2, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { Answer } from "@/components/answer";
 import { BlastSection } from "@/components/blast-section";
+import { CopyButton } from "@/components/copy-button";
+import { DeleteResponse } from "@/components/delete-response";
 import styles from "@/components/charts.module.css";
 import { FormBar } from "@/components/form-bar";
-import { Linked } from "@/components/linked";
+import { Going } from "@/components/going";
+import { LocalTime } from "@/components/local-time";
+import { NotifyOffer } from "@/components/notify-offer";
 import { QuestionPicker } from "@/components/question-picker";
 import { RefreshOnReturn } from "@/components/refresh-on-return";
-import { QuestionCard, ResponseSummary } from "@/components/response-summary";
+import { ResponseGrid } from "@/components/response-grid";
+import { QuestionCard, Repeat, ResponseSummary } from "@/components/response-summary";
 import { getDb, schema } from "@/db";
-import { isDrawn } from "@/lib/file-kind";
-import { displayAnswer, isQuestion, statusNow, type StoredAnswer } from "@/lib/form";
+import { offersEmail } from "@/lib/email";
+import { displayAnswer, emailsOf, isQuestion, statusNow, type StoredAnswer } from "@/lib/form";
 import { isUuid } from "@/lib/forms";
+import { plainText } from "@/lib/links";
 import { openForm } from "@/lib/open-form";
-import { answering, countResponses, listResponses, openResponse, PAGE } from "@/lib/response-rows";
-import { answerColumns, personOf, PICTURE_GONE, pictureOf } from "@/lib/responses";
+import { answering, countResponses, listResponses, openResponse, PAGE, repeatSenders } from "@/lib/response-rows";
+import { personOf, tableColumns } from "@/lib/responses";
 import { summarize } from "@/lib/summary";
 
 export const metadata: Metadata = { title: "Responses" };
@@ -23,8 +30,6 @@ export const metadata: Metadata = { title: "Responses" };
 const VIEWS = { summary: "Summary", question: "Question", individual: "Individual" } as const;
 type View = keyof typeof VIEWS | "table";
 
-const when = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const number = new Intl.NumberFormat("en");
 
 /** An arrow to the next or previous thing, or a faded one at the end. */
@@ -33,6 +38,7 @@ function Step({ href, label, back = false }: { href?: string; label: string; bac
   return href ? (
     <Link href={href} scroll={false} aria-label={label} title={label} className={styles.step}>
       {icon}
+      <Going />
     </Link>
   ) : (
     <span className={styles.step} aria-hidden="true">
@@ -41,46 +47,8 @@ function Step({ href, label, back = false }: { href?: string; label: string; bac
   );
 }
 
-/** One answer as the people of a form read it. A picture is a link, and in "large" the picture itself, until it is deleted. A file is a link that saves it. */
-function Answer({ formId, answer, sentAt, large = false }: { formId: string; answer?: StoredAnswer; sentAt: Date; large?: boolean }) {
-  const picture = pictureOf(answer, sentAt);
-  if (!picture) return <Linked text={displayAnswer(answer?.value)} />;
-  if (picture.gone) return <span className="text-dim">{PICTURE_GONE}</span>;
-  const href = `/api/forms/${formId}/uploads/${picture.id}`;
-  if (picture.file) {
-    return (
-      <>
-        {large && isDrawn(picture.file) && (
-          // eslint-disable-next-line @next/next/no-img-element -- as it was sent, and only for people who are logged in
-          <img src={href} alt="" loading="lazy" className="mb-2 block max-h-80 max-w-full rounded border border-hair" />
-        )}
-        <a href={href} download className="text-link wrap-anywhere">
-          {picture.file}
-        </a>
-        {large && <span className="mt-2 block text-sm text-dim">The original file. Press its name to download it.</span>}
-      </>
-    );
-  }
-  if (!large) {
-    return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="text-link">
-        View picture
-      </a>
-    );
-  }
-  return (
-    <>
-      <a href={href} target="_blank" rel="noopener noreferrer" className="block w-fit">
-        {/* eslint-disable-next-line @next/next/no-img-element -- resized before it was uploaded, and only for people who are logged in */}
-        <img src={href} alt={`Picture for ${answer?.label}`} loading="lazy" className="max-h-80 max-w-full rounded border border-hair" />
-      </a>
-      <span className="mt-2 block text-sm text-dim">Kept until {day.format(picture.ends)}. Open it to download it.</span>
-    </>
-  );
-}
-
 export default async function Responses({ params, searchParams }: PageProps<"/forms/[id]/responses">) {
-  const { user, form, canEdit } = await openForm((await params).id);
+  const { user, form, own, canEdit } = await openForm((await params).id);
   const { submissions: t, referrals } = schema;
   const query = await searchParams;
   const one = (key: string) => (typeof query[key] === "string" ? query[key] : "");
@@ -111,8 +79,11 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
     asked ? countResponses(asked) : 0,
     view === "individual" ? openResponse(match, one("r")) : null,
   ]);
+  const emailOf = (row: { answers: StoredAnswer[] }) => personOf(row.answers).email;
+  const senders = await repeatSenders(form.id, single ? [emailOf(single.row)] : rows.map(emailOf));
+  const sentBy = (row: { answers: StoredAnswer[] }) => senders.get(emailOf(row).toLowerCase());
   const filter = referral[0]?.name ?? (from === "direct" ? "no code" : null);
-  const person = (row: (typeof rows)[number]) => ({ id: row.id, ...personOf(row.answers), when: when.format(row.createdAt), href: link("individual", { r: row.id }) });
+  const person = (row: (typeof rows)[number]) => ({ id: row.id, ...personOf(row.answers), at: row.createdAt.toISOString(), sent: sentBy(row), href: link("individual", { r: row.id }) });
 
   const paged = question ? answers : total;
   const pages = Math.ceil(paged / PAGE);
@@ -149,9 +120,10 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             </div>
             {total > 0 && (
               <div className={styles.tools}>
-                <Link href={link("table")} aria-current={view === "table" ? "page" : undefined} className={`pill ${view === "table" ? "pill-solid" : ""}`}>
-                  <Table2 size={18} aria-hidden="true" />
-                  View as table
+                <Link href={link(view === "table" ? "summary" : "table")} className="pill">
+                  {view === "table" ? <X size={18} aria-hidden="true" /> : <Table2 size={18} aria-hidden="true" />}
+                  {view === "table" ? "Close table" : "View as table"}
+                  <Going />
                 </Link>
                 <a href={`/api/forms/${form.id}/export`} className="pill" download>
                   <Download size={18} aria-hidden="true" />
@@ -160,11 +132,12 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
               </div>
             )}
           </div>
-          {total > 0 && (
+          {total > 0 && view !== "table" && (
             <nav aria-label="Responses" className={styles.tabs}>
               {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => (
                 <Link key={v} href={link(v)} aria-current={view === v ? "page" : undefined}>
                   {VIEWS[v]}
+                  <Going />
                 </Link>
               ))}
             </nav>
@@ -172,10 +145,13 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
         </header>
 
         {total === 0 ? (
-          <p className="mb-4 px-1">
-            {filter ? "Registrations from this source appear here." : form.status === "draft" ? "This form isn't published yet." : "No one has responded yet."}
-          </p>
+          <div className="mb-4 space-y-4 px-1">
+            <p>{filter ? "Registrations from this source appear here." : form.status === "draft" ? "This form isn't published yet." : "No one has responded yet."}</p>
+            {!filter && statusNow(form) === "live" && <CopyButton path={`/f/${form.slug}`} label="Copy link" />}
+          </div>
         ) : view === "summary" && summary ? (
+          <>
+          {own && offersEmail() && !emailsOf(form.doc).notify && <NotifyOffer formId={form.id} />}
           <ResponseSummary
             summary={summary}
             people={rows.map(person)}
@@ -183,6 +159,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             table={link("table")}
             question={(q) => link("question", { q })}
           />
+          </>
         ) : view === "question" ? (
           question && (
             <div className={styles.root}>
@@ -219,12 +196,20 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
             </div>
           )
         ) : view === "individual" ? (
-          single && <Individual {...single} formId={form.id} total={total} href={(r) => link("individual", { r })} />
+          single && (
+            <Individual {...single} formId={form.id} total={total} sent={sentBy(single.row)} canDelete={canEdit} href={(r) => link("individual", { r })} after={total > 1 ? link("individual", single.older || single.newer ? { r: (single.older ?? single.newer)! } : {}) : link("summary")} />
+          )
         ) : (
-          <>
-            <ResponseTable form={form.doc} formId={form.id} rows={rows} href={(r) => link("individual", { r })} />
+          <ResponseGrid
+            formId={form.id}
+            columns={tableColumns(form.doc, rows).map((column) => {
+              const now = questions.find(({ id }) => id === column.id);
+              return { ...column, help: now && plainText(now.help), href: now && link("question", { q: now.id }) };
+            })}
+            rows={rows.map((row) => ({ ...person(row), from: row.community, answers: row.answers }))}
+          >
             {pager}
-          </>
+          </ResponseGrid>
         )}
         {canEdit && view === "summary" && <BlastSection form={form} user={user} />}
       </div>
@@ -232,7 +217,18 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
   );
 }
 
-function Individual({ row, place, total, newer, older, href, formId }: NonNullable<Awaited<ReturnType<typeof openResponse>>> & { formId: string; total: number; href: (id: string) => string }) {
+type IndividualProps = NonNullable<Awaited<ReturnType<typeof openResponse>>> & {
+  formId: string;
+  total: number;
+  /** How many responses came from this address, if more than one. */
+  sent?: number;
+  canDelete: boolean;
+  href: (id: string) => string;
+  /** The page to show once this response is deleted. */
+  after: string;
+};
+
+function Individual({ row, place, total, newer, older, href, formId, sent, canDelete, after }: IndividualProps) {
   const { name, email } = personOf(row.answers);
   return (
     <div className={styles.root}>
@@ -244,11 +240,14 @@ function Individual({ row, place, total, newer, older, href, formId }: NonNullab
         <Step label="Older response" href={older && href(older)} />
       </nav>
       <section className={styles.card}>
-        <h2 className={styles.who}>{name || email || "No name given"}</h2>
+        <div className="flex items-start justify-between gap-4">
+          <h2 className={styles.who}>{name || email || "No name given"}</h2>
+          {canDelete && <DeleteResponse formId={formId} id={row.id} from={name || email} next={after} />}
+        </div>
         <p className={styles.note}>
           {name && email && `${email} · `}
-          {when.format(row.createdAt)} UTC
-          {row.community && ` · From ${row.community}`}
+          <LocalTime at={row.createdAt.toISOString()} />
+          {row.community && ` · From ${row.community}`} <Repeat sent={sent} />
         </p>
         <dl className={styles.single}>
           {row.answers.map((a) => (
@@ -259,47 +258,6 @@ function Individual({ row, place, total, newer, older, href, formId }: NonNullab
           ))}
         </dl>
       </section>
-    </div>
-  );
-}
-
-function ResponseTable({ form, formId, rows, href }: { form: Parameters<typeof answerColumns>[0]; formId: string; rows: Awaited<ReturnType<typeof listResponses>>; href: (id: string) => string }) {
-  const columns = answerColumns(form, rows);
-  return (
-    <div className="overflow-x-auto rounded-[1.25rem] border border-hair px-5" tabIndex={0} role="region" aria-label="Responses">
-      <table className="w-full text-left text-sm">
-        <thead>
-          <tr className="border-b border-hair text-dim">
-            {["Submitted (UTC)", "Came from"].map((name) => (
-              <th key={name} scope="col" className="py-3 pr-6 font-normal whitespace-nowrap">
-                {name}
-              </th>
-            ))}
-            {columns.map((c) => (
-              <th key={c.id} scope="col" className="max-w-xs min-w-32 py-3 pr-6 font-normal">
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-b border-hair align-top last:border-0">
-              <td className="py-3 pr-6 whitespace-nowrap tabular-nums">
-                <Link href={href(row.id)} className="text-link">
-                  {when.format(row.createdAt)}
-                </Link>
-              </td>
-              <td className="max-w-48 py-3 pr-6 break-words">{row.community ?? "Direct"}</td>
-              {columns.map((c) => (
-                <td key={c.id} className="max-w-xs py-3 pr-6 break-words whitespace-pre-line">
-                  <Answer formId={formId} answer={row.answers.find((a) => a.id === c.id)} sentAt={row.createdAt} />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

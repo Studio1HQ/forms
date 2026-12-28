@@ -1,64 +1,54 @@
 import Link from "next/link";
-import { percent } from "@/lib/chart-image";
-import type { Bar, Question, Summary } from "@/lib/summary";
-import { CopyChart, Pie } from "./chart";
+import type { Question, Summary } from "@/lib/summary";
+import { Bars, CopyChart, Pie, Scale } from "./chart";
 import styles from "./charts.module.css";
+import { LineChart } from "./line-chart";
 import { Linked } from "./linked";
+import { LocalTime } from "./local-time";
 
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" });
-const people = (n: number) => `${number.format(n)} ${n === 1 ? "response" : "responses"}`;
+/** How each kind of question is drawn, here and in the picture that Copy chart makes. */
+const DRAWN = { pie: Pie, scale: Scale, bars: Bars };
 const SOURCES = 8;
 
-function Bars({ bars, of }: { bars: Bar[]; of: number }) {
-  const most = Math.max(1, ...bars.map((b) => b.count));
-  return (
-    <ul className={styles.bars}>
-      {bars.map((bar) => (
-        <li key={bar.label} data-tip={`${people(bar.count)}, ${percent(bar.count, of)}`}>
-          <span>{bar.label}</span>
-          <div className={styles.track}>
-            {bar.count > 0 && <i style={{ width: `${(bar.count / most) * 100}%` }} />}
-            <b>{number.format(bar.count)}</b>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Days({ days }: { days: Summary["days"] }) {
-  const most = Math.max(...days.map((d) => d.count));
-  // An even number, so the line halfway up is a whole number too.
-  const power = 10 ** Math.floor(Math.log10(Math.max(most, 1)));
-  const top = [2, 4, 6, 8, 10].map((n) => n * power).find((n) => n >= most)!;
+  const last = days.length - 1;
   const name = (d: string) => day.format(new Date(d));
   const note = `Last ${days.length} days, UTC`;
   return (
     <section className={styles.card}>
-      <CopyChart chart={{ title: "Responses per day", note, kind: "days", bars: days.map((d) => ({ label: name(d.day), count: d.count })), of: most }} />
+      <CopyChart chart={{ title: "Responses per day", note, kind: "days", bars: days.map((d) => ({ label: name(d.day), count: d.count })), of: Math.max(...days.map((d) => d.count)) }} />
       <h2>Responses per day</h2>
       <p className={styles.note}>{note}</p>
-      <div className={styles.plot}>
-        {[top, top / 2, 0].map((value) => (
-          <div key={value} className={styles.line} style={{ bottom: `${(value / top) * 100}%` }}>
-            <span>{number.format(value)}</span>
-          </div>
-        ))}
-        <div className={styles.columns} role="img" aria-label={days.filter((d) => d.count).map((d) => `${name(d.day)}: ${d.count}`).join(", ") || "No responses in this period"}>
-          {days.map((d) => (
-            <div key={d.day} className={styles.column} data-tip={`${name(d.day)}: ${people(d.count)}`}>
-              {d.count > 0 && <i style={{ height: `${(d.count / top) * 100}%` }} />}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className={styles.axis} aria-hidden="true">
-        <span>{name(days[0].day)}</span>
-        <span>{name(days[Math.floor(days.length / 2)].day)}</span>
-        <span>{name(days[days.length - 1].day)}</span>
-      </div>
+      <LineChart
+        unit="response"
+        points={days.map((d, i) => ({ key: d.day, count: d.count, name: i === last ? "Today so far" : name(d.day), tick: i === last ? "Today" : (last - i) % 7 ? "" : name(d.day) }))}
+      />
     </section>
+  );
+}
+
+/** Short enough to be set large: 8.25, 123.5, 1,284 or 48.2K. */
+function large(value: number) {
+  const size = Math.abs(value);
+  return new Intl.NumberFormat("en", size < 10_000 ? { maximumFractionDigits: size < 100 ? 2 : size < 1000 ? 1 : 0 } : { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+/** What the numbers come to. On a scale, the average has the highest value beside it. */
+function Figures({ question: { average, lowest, highest, scale, bars } }: { question: Extract<Question, { kind: "numbers" }> }) {
+  return (
+    <dl className={styles.figures}>
+      {([["Average", average], ["Lowest", lowest], ["Highest", highest]] as const).map(([name, value], i) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd title={number.format(value)}>
+            {large(value)}
+            {scale && !i && <small>/ {bars[bars.length - 1].label}</small>}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -66,23 +56,22 @@ function Days({ days }: { days: Summary["days"] }) {
 export function QuestionCard({ question, more }: { question: Question; more?: string }) {
   const { label, answered } = question;
   const written = question.kind === "latest";
+  const kind = question.kind === "bars" && question.pie ? "pie" : question.kind === "numbers" && question.scale ? "scale" : "bars";
+  const Chart = DRAWN[kind];
   const note = `${number.format(answered)} ${answered === 1 ? "answer" : "answers"}${question.kind === "bars" && question.several ? ". People could choose more than one" : ""}`;
   return (
     <section className={styles.card}>
-      {!written && answered > 0 && <CopyChart chart={{ title: label, note, kind: question.kind === "bars" && question.pie ? "pie" : "bars", bars: question.bars, of: answered }} />}
+      {!written && answered > 0 && <CopyChart chart={{ title: label, note, kind, bars: question.bars, of: answered }} />}
       <h2>{label}</h2>
       <p className={styles.note}>{note}</p>
-      {question.kind === "numbers" && (
-        <dl className={styles.numbers}>
-          {(["average", "lowest", "highest"] as const).map((key) => (
-            <div key={key}>
-              <dt className="capitalize">{key}</dt>
-              <dd>{number.format(question[key])}</dd>
-            </div>
-          ))}
-        </dl>
+      {question.kind === "numbers" ? (
+        <div className={styles.measured}>
+          <Figures question={question} />
+          <Chart bars={question.bars} of={answered} />
+        </div>
+      ) : (
+        !written && answered > 0 && <Chart bars={question.bars} of={answered} />
       )}
-      {question.kind === "bars" && question.pie ? <Pie bars={question.bars} of={answered} /> : !written && <Bars bars={question.bars} of={answered} />}
       {question.kind === "bars" && question.typed && (
         <div className="mt-5">
           <p className={styles.note}>Typed for “{question.typed.choice}”</p>
@@ -114,7 +103,10 @@ export function QuestionCard({ question, more }: { question: Question; more?: st
   );
 }
 
-export type Person = { id: string; name: string; email: string; when: string; href: string };
+export type Person = { id: string; name: string; email: string; /** An ISO date. */ at: string; href: string; /** How many responses came from this address, if more than one. */ sent?: number };
+
+/** Marks someone who sent more than one response. */
+export const Repeat = ({ sent }: { sent?: number }) => (sent ? <em className={styles.repeat}>{sent} from this email</em> : null);
 
 function People({ people: list, total, more }: { people: Person[]; total: number; more: string }) {
   const emails = list.some((p) => p.email);
@@ -125,9 +117,11 @@ function People({ people: list, total, more }: { people: Person[]; total: number
         {list.map((p) => (
           <li key={p.id}>
             <Link href={p.href}>
-              <b>{p.name || p.email || "No name given"}</b>
+              <b>
+                {p.name || p.email || "No name given"} <Repeat sent={p.sent} />
+              </b>
               {emails && <span>{p.name && p.email}</span>}
-              <time>{p.when}</time>
+              <LocalTime at={p.at} />
             </Link>
           </li>
         ))}

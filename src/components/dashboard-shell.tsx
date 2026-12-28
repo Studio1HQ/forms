@@ -1,18 +1,20 @@
 "use client";
 
-import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Search, Settings, SquarePen, Trash2 } from "lucide-react";
+import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Fragment, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { authClient, settle } from "@/lib/auth-client";
+import { orgLabel } from "@/lib/org-label";
 import type { Sidebar, SidebarForm } from "@/lib/sidebar";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
+import { Going } from "./going";
 import { HelpMenu } from "./help-menu";
+import { OrgMark } from "./org-mark";
 import { PlanBadge } from "./plan-badge";
 import { Wordmark } from "./wordmark";
-
 
 const ICONS = {
   new: SquarePen,
@@ -21,6 +23,7 @@ const ICONS = {
   settings: Settings,
   profile: CircleUserRound,
   org: Building2,
+  add: Plus,
   password: KeyRound,
   plans: CreditCard,
   ask: MessageSquareText,
@@ -44,9 +47,10 @@ function McpLogo() {
   );
 }
 
+const ORGS = "/settings/organization";
 const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
   { href: "/settings", label: "Profile", icon: "profile" },
-  { href: "/settings/organization", label: "Organization", icon: "org" },
+  { href: ORGS, label: "Organizations", icon: "org" },
   { href: "/settings/password", label: "Password", icon: "password" },
   { href: "/settings/plans", label: "Plans", icon: "plans" },
   { href: "/settings/requests", label: "Requests", icon: "ask" },
@@ -61,6 +65,33 @@ const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.
  */
 let lastForms: { email: string; sidebar: Sidebar } | null = null;
 
+/** Whether one of these forms has ever been published. Until then, plans and what is new can wait. */
+const hasPublished = ({ groups }: Sidebar) => groups.some((group) => group.forms.some((form) => form.status !== "draft"));
+
+/** Shows "after" to people who have published a form, and "before" to everyone else and until the forms arrive. */
+function OncePublished({ forms, email, before = null, after }: { forms: Promise<Sidebar>; email: string; before?: ReactNode; after: ReactNode }) {
+  return (
+    <Suspense fallback={lastForms?.email === email && hasPublished(lastForms.sidebar) ? after : before}>
+      <Arrived forms={forms} before={before} after={after} />
+    </Suspense>
+  );
+}
+const Arrived = ({ forms, before, after }: { forms: Promise<Sidebar>; before: ReactNode; after: ReactNode }) => (hasPublished(use(forms)) ? after : before);
+
+/** This person's organizations, in the settings menu. The first one is open until another is picked. */
+function Orgs({ forms }: { forms: Promise<Sidebar> }) {
+  const orgs = use(forms).groups.filter((group) => group.id);
+  const [path, wanted] = [usePathname(), useSearchParams().get("org")];
+  const open = wanted === "new" ? undefined : (orgs.find((org) => org.id === wanted) ?? orgs[0]);
+  return orgs.map((org) => (
+    <Link key={org.id} href={`${ORGS}?org=${org.id}`} className={`${styles.row} ${styles.org}`} title={orgLabel(org.name)} aria-current={path === ORGS && org === open ? "page" : undefined}>
+      <OrgMark org={org} />
+      <span className={styles.name}>{orgLabel(org.name)}</span>
+      <Going />
+    </Link>
+  ));
+}
+
 type ListProps = { query: string; path: string; onDelete: (form: SidebarForm) => void };
 
 function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps & { sidebar: Sidebar }) {
@@ -73,13 +104,23 @@ function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps
       {total > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
       {(query.trim() ? shown : groups).map((group) => (
         <div key={group.id} className={styles.group}>
-          <h2>{group.id ? <Link href={`/settings/organization?org=${group.id}`}>{group.name}</Link> : group.name}</h2>
+          <h2>
+            {group.id ? (
+              <Link href={`${ORGS}?org=${group.id}`}>
+                <OrgMark org={group} size={16} />
+                <span className={styles.name}>{orgLabel(group.name)}</span>
+              </Link>
+            ) : (
+              group.name
+            )}
+          </h2>
           <ul>
             {group.forms.map((form) => (
               <li key={form.id} className={form.canDelete ? styles.item : undefined}>
                 <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
                   <span className={styles.name}>{form.title}</span>
                   <span className={styles.meta}>{detail(form)}</span>
+                  <Going />
                 </Link>
                 {form.canDelete && (
                   <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => onDelete(form)}>
@@ -100,6 +141,7 @@ function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps
                 <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
                   <span className={styles.name}>{form.title}</span>
                   <span className={styles.meta}>{detail(form)}</span>
+                  <Going />
                 </Link>
               </li>
             ))}
@@ -134,6 +176,7 @@ export function DashboardShell({
   user,
   forms,
   upgradePrice,
+  news,
   flush = false,
   children,
 }: {
@@ -142,6 +185,8 @@ export function DashboardShell({
   forms: Promise<Sidebar>;
   /** The cheapest paid plan, such as "₹1,599". */
   upgradePrice: string;
+  /** What is new, for the help menu. */
+  news: { id: string; title: string }[];
   flush?: boolean;
   children: ReactNode;
 }) {
@@ -154,6 +199,11 @@ export function DashboardShell({
   if (path !== lastPath) {
     setLastPath(path);
     if (sidebar === "open") setSidebar("auto");
+  }
+  /** Nor does the path change for a link to this same page, such as another organization. */
+  function onFollow({ target }: { target: EventTarget }) {
+    const link = (target as Element).closest("a");
+    if (link && new URL(link.href).pathname === path) setSidebar("auto");
   }
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<SidebarForm | null>(null);
@@ -174,15 +224,14 @@ export function DashboardShell({
 
   async function logout() {
     await settle(authClient.signOut());
-    lastForms = null;
-    router.push("/");
-    router.refresh();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a new page load leaves nothing of this account in the tab, also not behind the Back button
+    window.location.assign("/");
   }
 
   return (
     <div className={styles.shell} data-sidebar={sidebar}>
       {path.startsWith("/settings") ? (
-        <aside className={`${styles.sidebar} ${styles.split}`}>
+        <aside className={`${styles.sidebar} ${styles.split}`} onClick={onFollow}>
           <nav className={styles.rail} aria-label="One Forms">
             <Link href="/dashboard" className={styles.icon} aria-label="One Forms" title="One Forms">
               <svg width="26" height="15" viewBox="0 0 124 70" fill="#f4f1ea" aria-hidden="true">
@@ -198,7 +247,7 @@ export function DashboardShell({
             <Link href="/settings" className={styles.icon} aria-label="Settings" title="Settings" aria-current="true">
               <Icon name="settings" />
             </Link>
-            <HelpMenu className={styles.icon} />
+            <HelpMenu className={styles.icon} news={news} />
           </nav>
           <div className={styles.sub}>
             <div className={styles.subTop}>
@@ -210,11 +259,29 @@ export function DashboardShell({
               </button>
             </div>
             <nav className={styles.nav} aria-label="Settings">
-              {SETTINGS.map(({ href, label, icon }) => (
-                <Link key={href} href={href} className={styles.row} aria-current={path === href ? "page" : undefined}>
-                  <Icon name={icon} /> {label}
-                </Link>
-              ))}
+              {SETTINGS.map(({ href, label, icon }) =>
+                href === ORGS ? (
+                  <Fragment key={href}>
+                    <div className={styles.adding}>
+                      <Link href={href} className={styles.row}>
+                        <Icon name={icon} /> {label}
+                        <Going />
+                      </Link>
+                      <Link href={`${ORGS}?org=new`} className={styles.icon} aria-label="New organization" title="New organization">
+                        <Icon name="add" />
+                      </Link>
+                    </div>
+                    <Suspense>
+                      <Orgs forms={forms} />
+                    </Suspense>
+                  </Fragment>
+                ) : (
+                  <Link key={href} href={href} className={styles.row} aria-current={path === href ? "page" : undefined}>
+                    <Icon name={icon} /> {label}
+                    <Going />
+                  </Link>
+                ),
+              )}
             </nav>
             <div className={styles.account}>
               <div className={styles.person}>
@@ -233,7 +300,7 @@ export function DashboardShell({
           </div>
         </aside>
       ) : (
-        <aside className={styles.sidebar}>
+        <aside className={styles.sidebar} onClick={onFollow}>
           <div className={styles.top}>
             <Link href="/dashboard">
               <Wordmark className="text-[#f4f1ea]" />
@@ -255,12 +322,14 @@ export function DashboardShell({
             />
             <kbd>Ctrl K</kbd>
           </label>
-          <nav className={styles.nav}>
+          <nav className={styles.nav} aria-label="Main">
             <Link href="/dashboard" className={styles.row} aria-current={path === "/dashboard" ? "page" : undefined}>
               <Icon name="new" /> New form
+              <Going />
             </Link>
             <Link href="/mcp" className={styles.row} aria-current={path === "/mcp" ? "page" : undefined}>
-              <McpLogo /> MCP <NewMark />
+              <McpLogo /> MCP <OncePublished forms={forms} email={user.email} after={<NewMark />} />
+              <Going />
             </Link>
           </nav>
           <section className={styles.list} aria-label="Forms">
@@ -276,13 +345,27 @@ export function DashboardShell({
                 </span>
                 <span className={styles.who}>{user.name}</span>
               </Link>
-              <HelpMenu className={styles.icon} />
+              <HelpMenu className={styles.icon} news={news} />
               <Link href="/settings" className={styles.icon} aria-label="Settings" title="Settings">
                 <Icon name="settings" />
               </Link>
             </div>
-            <p title="Each time AI changes a form, it uses one credit.">{plural(user.credits, "credit")} left</p>
-            <Link href="/settings/plans">{user.plan === "free" ? `Upgrade for ${upgradePrice}/mo` : "Change plan"}</Link>
+            <p title="Each time AI writes or changes a form, it uses one credit.">{plural(user.credits, "credit")} left</p>
+            {/* Someone without credits needs it, published or not. */}
+            {user.plan !== "free" || user.credits === 0 ? (
+              <Link href="/settings/plans">{user.plan === "free" ? `Upgrade for ${upgradePrice}/mo` : "Change plan"}</Link>
+            ) : (
+              <OncePublished
+                forms={forms}
+                email={user.email}
+                before={
+                  <Link href="/settings/plans" data-quiet>
+                    See plans
+                  </Link>
+                }
+                after={<Link href="/settings/plans">Upgrade for {upgradePrice}/mo</Link>}
+              />
+            )}
           </div>
         </aside>
       )}

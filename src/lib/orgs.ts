@@ -1,25 +1,48 @@
 import "server-only";
-import { and, asc, count, desc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { cache } from "react";
 import { getDb, schema } from "@/db";
 import { MEMBERS_ONLY, mayEnter } from "./access";
 import { isUuid, listedStatus } from "./forms";
 import { MEMBER_DOMAIN } from "./members";
 import { can, type LinkRole, type Role } from "./roles";
 
-const { forms, orgs, orgInvites, orgMembers, users } = schema;
+const { forms, orgs, orgIcons, orgInvites, orgMembers, users } = schema;
 const MOST_PEOPLE = 200;
 const MOST_ORGS = 20;
 
 /** Someone can sign up with an email that isn't theirs, unless only the team can sign up. */
 export const provenEmail = (user: { emailVerified: boolean }) => MEMBERS_ONLY || user.emailVerified;
 
+let iconTable = false;
+
+/**
+ * Whether the database has its table for icons. Pages work without it, so they open before "npm run db:migrate" has run.
+ * Looking the table up by name is not an error when it isn't there, as reading it would be.
+ */
+export const canKeepIcons = cache(async () => {
+  if (!iconTable) {
+    const [row] = await (await getDb()).select({ found: sql<boolean>`to_regclass('org_icons') is not null` }).from(sql`(select 1) as one`);
+    iconTable = row.found;
+  }
+  return iconTable;
+});
+
+/** The ids of organizations' icons, by organization. */
+async function iconIds(which: SQL) {
+  if (!(await canKeepIcons())) return new Map<string, string>();
+  const rows = await (await getDb()).select({ orgId: orgIcons.orgId, id: orgIcons.id }).from(orgIcons).where(which);
+  return new Map(rows.map((row) => [row.orgId, row.id]));
+}
+
 export async function listOrgs(userId: string) {
-  return (await getDb())
-    .select({ id: orgs.id, name: orgs.name, role: orgMembers.role })
-    .from(orgMembers)
-    .innerJoin(orgs, eq(orgs.id, orgMembers.orgId))
-    .where(eq(orgMembers.userId, userId))
-    .orderBy(asc(orgMembers.createdAt));
+  const db = await getDb();
+  const mine = eq(orgMembers.userId, userId);
+  const [rows, icons] = await Promise.all([
+    db.select({ id: orgs.id, name: orgs.name, role: orgMembers.role }).from(orgMembers).innerJoin(orgs, eq(orgs.id, orgMembers.orgId)).where(mine).orderBy(asc(orgMembers.createdAt)),
+    iconIds(inArray(orgIcons.orgId, db.select({ id: orgMembers.orgId }).from(orgMembers).where(mine))),
+  ]);
+  return rows.map((org) => ({ ...org, icon: icons.get(org.id) ?? null }));
 }
 
 /** The organization with this person's role, or null if they aren't in it. */
@@ -39,6 +62,20 @@ export async function createOrg(name: string, userId: string) {
   const [org] = await db.insert(orgs).values({ name }).returning({ id: orgs.id });
   await db.insert(orgMembers).values({ orgId: org.id, userId, role: "owner" });
   return org;
+}
+
+/** Gives the organization this icon, a JPEG, or none. */
+export async function setIcon(orgId: string, jpeg: Buffer | null) {
+  const db = await getDb();
+  if (!jpeg) return void (await db.delete(orgIcons).where(eq(orgIcons.orgId, orgId)));
+  const icon = { id: sql`gen_random_uuid()`, jpeg: jpeg.toString("base64") };
+  await db.insert(orgIcons).values({ orgId, ...icon }).onConflictDoUpdate({ target: orgIcons.orgId, set: icon });
+}
+
+export async function readIcon(iconId: string) {
+  if (!isUuid(iconId)) return null;
+  const [row] = await (await getDb()).select({ jpeg: orgIcons.jpeg }).from(orgIcons).where(eq(orgIcons.id, iconId));
+  return row ? Buffer.from(row.jpeg, "base64") : null;
 }
 
 export async function listMembers(orgId: string) {
@@ -62,7 +99,7 @@ export async function invitedRole(orgId: string, email: string) {
 
 export async function listOrgForms(orgId: string) {
   return (await getDb())
-    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, ownerId: forms.ownerId, owner: users.name })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, responses: forms.responses, ownerId: forms.ownerId, owner: users.name })
     .from(forms)
     .innerJoin(users, eq(users.id, forms.ownerId))
     .where(eq(forms.orgId, orgId))
@@ -72,7 +109,7 @@ export async function listOrgForms(orgId: string) {
 /** This person's own forms that aren't in this organization yet. */
 export async function formsToAdd(orgId: string, userId: string) {
   return (await getDb())
-    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'` })
+    .select({ id: forms.id, title: sql<string>`forms.doc->>'title'`, status: listedStatus, responses: forms.responses })
     .from(forms)
     .where(and(eq(forms.ownerId, userId), or(isNull(forms.orgId), ne(forms.orgId, orgId))))
     .orderBy(desc(forms.updatedAt));
@@ -116,7 +153,7 @@ export async function claimInvites(userId: string) {
 export async function orgByToken(token: string) {
   if (!isUuid(token)) return null;
   const [row] = await (await getDb()).select({ id: orgs.id, name: orgs.name }).from(orgs).where(eq(orgs.inviteToken, token));
-  return row ?? null;
+  return row ? { ...row, icon: (await iconIds(eq(orgIcons.orgId, row.id))).get(row.id) ?? null } : null;
 }
 
 /**

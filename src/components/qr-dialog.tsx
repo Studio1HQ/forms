@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { qrPng, qrSvg, svgUrl } from "@/lib/qr";
+import { remember, SHARED } from "@/lib/use-remembered";
 import { Popup } from "./popup";
 
 /** The QR code for a form's link, to download or copy. Render it only while it should be open. */
@@ -20,6 +21,7 @@ export function QrDialog({ link, title, live, onClose }: { link: string; title: 
     a.href = URL.createObjectURL(blob);
     a.download = `${name || "form"}-qr-code.${type}`;
     a.click();
+    remember(SHARED);
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
 
@@ -45,6 +47,7 @@ export function QrDialog({ link, title, live, onClose }: { link: string; title: 
               .then(() => navigator.clipboard.write([new ClipboardItem({ "image/png": qrPng(svg) })]))
               .then(() => true, () => false);
             say(done ? "Copied" : "Couldn't copy");
+            if (done) remember(SHARED);
           }}
         >
           <span aria-live="polite">{state || "Copy picture"}</span>

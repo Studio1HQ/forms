@@ -9,7 +9,7 @@ import styles from "./dashboard.module.css";
 const LABELS: Record<Currency, string> = { INR: "₹ INR", USD: "$ USD" };
 
 /** Each plan has a colour, for its card, button and icons. White text is readable on all of them. */
-const TONES: Record<string, string> = { free: "#087f5b", starter: "#1971c2", growth: "#6741d9", scale: "#c2410c" };
+const TONES: Record<string, string> = { free: "#087f5b", starter: "#1971c2", growth: "#1b1a18", scale: "#c2410c" };
 
 function remember(currency: Currency) {
   document.cookie = `currency=${currency}; path=/; max-age=31536000; samesite=lax`;
@@ -118,7 +118,7 @@ export function PlanPicker({ current, initialCurrency, links }: Props) {
           </li>
         ))}
       </ul>
-      <p>Each time AI changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits. Blast emails are counted each month and are coming soon. With a setup request, Studio1 builds or designs a form, adds it to your website or connects another tool for you.</p>
+      <p>Each time AI writes or changes a form, it uses one credit. Templates, blank forms and MCP don&apos;t use credits. Blast emails are counted each month. With a setup request, Studio1 builds or designs a form, adds it to your website or connects another tool for you.</p>
     </div>
   );
 }

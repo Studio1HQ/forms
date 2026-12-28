@@ -39,11 +39,14 @@ export default async function Home() {
           <span className={styles.titleTop}>Describe a form.</span> <span className={styles.titleBelow}>Get one you can share.</span>
         </h1>
         <p className={styles.lead}>
-          Write what you need to ask. One Forms builds the form, checks every answer and stores the responses in your database.
+          Write what you need to ask. One Forms builds the form, checks every answer and keeps all the responses in one place.
         </p>
         <div className={styles.prompt}>
           <PromptBox signedIn={false} />
         </div>
+        <Link href="/example" className={styles.example}>
+          Try an example form
+        </Link>
       </main>
       <Maker />
       <script

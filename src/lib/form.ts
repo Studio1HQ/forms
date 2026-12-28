@@ -189,6 +189,8 @@ export const formDocSchema = z.object({
     .optional(),
   /** When a published form stops taking responses by itself: at a time, as an ISO date, or after so many responses. Read it with closesOf and statusNow. */
   closes: z.object({ at: z.string().max(40).optional(), after: z.number().optional() }).optional(),
+  /** False when people aren't offered to send another response afterwards. Read it with offersAgain. */
+  again: z.boolean().optional(),
 });
 
 export type Field = z.infer<typeof fieldSchema>;
@@ -426,7 +428,7 @@ function extras(field: Field): Partial<Field> {
 
 /** Carries over what the AI and coding agents don't handle: pictures, the design, the last button, emails, when it closes, and what only some kinds of question have. */
 export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
-  const { doneLink, emails, closes } = current;
+  const { doneLink, emails, closes, again } = current;
   // A banner keeps its height and position until it is swapped for another.
   const design =
     next.design && next.design.banner !== current.design?.banner
@@ -437,6 +439,7 @@ export function keepExtras(next: FormDoc, current: FormDoc): FormDoc {
     ...(doneLink && { doneLink }),
     ...(emails && { emails }),
     ...(closes && { closes }),
+    ...(again === false && { again }),
     ...next,
     ...("theme" in design && { design: design as Design }),
     fields: next.fields.map((field) => {
@@ -512,38 +515,49 @@ export function normalizeDoc(doc: FormDoc): FormDoc {
     successMessage: doc.successMessage.trim(),
     fields,
     ...(doc.design && { design: designOf(doc) }),
+    ...(doc.again === false && { again: false }),
     ...(link && { doneLink: { label: doc.doneLink!.label.trim() || "Continue", url: link } }),
     ...(doc.emails && { emails: { confirm, notify, ...written } }),
     ...((closes.at || closes.after) && { closes }),
   };
 }
 
+/** Whether people can send another response right after one. A star check takes one for each GitHub account, so never there. */
+export const offersAgain = (doc: FormDoc) => doc.again !== false && !doc.fields.some((f) => f.type === "github_star");
+
+/** Something to fix before a form can go live, and the question it is about. */
+export type PublishIssue = { id?: string; text: string };
+
 /** Problems that must be fixed before a form can go live. */
-export function publishProblems(doc: FormDoc): string[] {
-  const problems: string[] = [];
-  if (!doc.fields.some((f) => isQuestion(f.type))) problems.push("Add at least one question.");
+export function publishIssues(doc: FormDoc): PublishIssue[] {
+  const issues: PublishIssue[] = [];
+  if (!doc.fields.some((f) => isQuestion(f.type))) issues.push({ text: "Add at least one question." });
+  /** Questions a form can have only so many of. */
+  const extra = (type: FieldType, most: number, text: string) => {
+    const over = doc.fields.filter((f) => f.type === type)[most];
+    return over && { id: over.id, text };
+  };
   for (const field of doc.fields) {
     const name = plainText(field.label) || FIELD_LABELS[field.type];
-    if (field.type === "image" && !field.media) problems.push("Choose a picture for the empty image block, or remove it.");
-    if (field.type === "video" && !field.media) problems.push("Add a YouTube or Vimeo link to the empty video block, or remove it.");
-    if (field.type === "text" && !field.label && !field.help) problems.push("Write something in the empty text block, or remove it.");
+    const add = (text: string) => issues.push({ id: field.id, text });
+    if (field.type === "image" && !field.media) add("Choose a picture for the empty image block, or remove it.");
+    if (field.type === "video" && !field.media) add("Add a YouTube or Vimeo link to the empty video block, or remove it.");
+    if (field.type === "text" && !field.label && !field.help) add("Write something in the empty text block, or remove it.");
     if (isBlock(field.type)) continue;
-    if (!field.label) problems.push(field.type === "section" ? "Give every section a title." : `Write a question for "${FIELD_LABELS[field.type]}".`);
-    if (hasOptions(field.type) && field.options.length === 0) problems.push(`Add options to "${name}".`);
-    if (isGrid(field.type) && !(field.options.length && field.rows?.length)) problems.push(`Add rows and columns to "${name}".`);
-    if (field.type === "github_star" && !field.repo) problems.push(`Choose the repository to star for "${name}".`);
+    if (!field.label) add(field.type === "section" ? "Give every section a title." : `Write a question for "${FIELD_LABELS[field.type]}".`);
+    if (hasOptions(field.type) && field.options.length === 0) add(`Add options to "${name}".`);
+    if (isGrid(field.type) && !(field.options.length && field.rows?.length)) add(`Add rows and columns to "${name}".`);
+    if (field.type === "github_star" && !field.repo) add(`Choose the repository to star for "${name}".`);
   }
-  if (doc.fields.filter((f) => f.type === "upload").length > MAX_UPLOADS) {
-    problems.push(`Use at most ${MAX_UPLOADS} file uploads per form.`);
-  }
-  if (doc.fields.filter((f) => f.type === "github_star").length > 1) {
-    problems.push("Use only one GitHub star check per form.");
-  }
-  if (doc.fields.filter((f) => f.type === "referral_code").length > 1) {
-    problems.push("Use only one referral code question per form.");
-  }
-  return problems;
+  const limits = [
+    extra("upload", MAX_UPLOADS, `Use at most ${MAX_UPLOADS} file uploads per form.`),
+    extra("github_star", 1, "Use only one GitHub star check per form."),
+    extra("referral_code", 1, "Use only one referral code question per form."),
+  ];
+  return [...issues, ...limits.filter((issue) => issue !== undefined)];
 }
+
+export const publishProblems = (doc: FormDoc): string[] => publishIssues(doc).map((issue) => issue.text);
 
 export function visibleFields(doc: FormDoc, answers: Answers): Field[] {
   const visible: Field[] = [];

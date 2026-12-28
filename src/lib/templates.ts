@@ -14,7 +14,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     "Register for the hackathon",
     "Build something over one weekend with a team of up to four. Tell us who you are and what you want to work on.\n\nAlong the way we ask you to star our repository on GitHub, and check it for you.",
     "Register",
-    ["You're registered", "We'll email you to confirm your place."],
+    ["You're registered", "We have your registration."],
     ["Add a T-shirt size question", "Ask for dietary requirements", "Ask for a portfolio link"],
     [
       section("about", "About you"),
@@ -34,14 +34,14 @@ export const TEMPLATES: Record<TemplateId, Template> = {
       f("referral_code", "referral", "Referral code", { help: "If a community sent you, enter its code." }),
       f("consent", "conduct", "I agree to follow the code of conduct"),
     ],
-    { note: "Registering doesn't guarantee a place. We confirm by email." },
+    { note: "Registering doesn't guarantee a place." },
   ),
 
   event: make(
     "Sign up for the event",
     "Tell us who you are so we can save your place.",
     "Sign up",
-    ["You're signed up", "We'll email you the details before the event."],
+    ["You're signed up", "We have your details. See you at the event."],
     ["Add a T-shirt size question", "Ask how they heard about it", "Let them bring a guest"],
     [
       section("about", "About you"),
@@ -61,7 +61,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     "Save your place at our meetup",
     "Join us for talks, questions and time to meet each other.",
     "Save my place",
-    ["You're on the list", "We'll email you the address before the meetup."],
+    ["You're on the list", "We have your details. See you at the meetup."],
     ["Ask how they heard about it", "Let them bring a guest", "Ask if they want to speak"],
     [
       ...names(),
@@ -78,7 +78,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     "Register for the workshop",
     "A few answers help us pitch the session at the right level.",
     "Register",
-    ["You're registered", "We'll email you what to prepare."],
+    ["You're registered", "We have your answers. See you at the workshop."],
     ["Ask which date suits them", "Ask for their company", "Add a referral code question"],
     [
       ...names(),
