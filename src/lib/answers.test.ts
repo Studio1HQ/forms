@@ -58,6 +58,9 @@ test("a form closes by itself", () => {
   assert.equal(statusNow(form(undefined, 5), now), "live");
 
   assert.deepEqual(closesOf({ closes: { at: "soon", after: 0.2 } }), {});
+  // Postgres can't read these, so they must not be saved.
+  for (const at of ["+020270-01-01T00:00:00.000Z", "+275760-09-13T00:00:00.000Z", "-000044-03-15T00:00:00.000Z", "0001-01-01T00:00:00Z"]) assert.deepEqual(closesOf({ closes: { at } }), {});
+  assert.deepEqual(closesOf({ closes: { at: "2099-12-31T23:59:00Z" } }), { at: "2099-12-31T23:59:00.000Z" });
   assert.deepEqual(closesOf({ closes: { at: "2027-01-05T18:00:00+05:30", after: 5e9 } }), { at: "2027-01-05T12:30:00.000Z", after: 1_000_000 });
   assert.equal(docOf([{}], { closes: { at: "", after: 0 } }).closes, undefined);
 });

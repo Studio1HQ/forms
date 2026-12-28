@@ -207,11 +207,14 @@ export type StoredAnswer = {
 /** The most responses a form can be told to stop at. */
 export const MOST_RESPONSES = 1_000_000;
 
+/** From 1970 to 2099. Postgres can't read every year that JavaScript can, and one it can't would break each list the form is in. */
+const isNear = (time: number) => time >= 0 && time < Date.UTC(2100, 0);
+
 /** When a form stops by itself, without anything that isn't a date or a number. */
 export function closesOf({ closes }: Pick<FormDoc, "closes">): { at?: string; after?: number } {
   const time = Date.parse(closes?.at ?? "");
   const after = Math.round(closes?.after ?? 0);
-  return { ...(Number.isFinite(time) && { at: new Date(time).toISOString() }), ...(after >= 1 && { after: Math.min(after, MOST_RESPONSES) }) };
+  return { ...(isNear(time) && { at: new Date(time).toISOString() }), ...(after >= 1 && { after: Math.min(after, MOST_RESPONSES) }) };
 }
 
 type Published = { status: "draft" | "live" | "closed"; responses: number; doc: Pick<FormDoc, "closes"> };
