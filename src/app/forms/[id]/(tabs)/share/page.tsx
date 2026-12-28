@@ -17,7 +17,7 @@ import { siteOrigin } from "@/lib/origin";
 
 export const metadata: Metadata = { title: "Share" };
 
-export default async function Share({ params }: PageProps<"/forms/[id]/share">) {
+export default async function Share({ params, searchParams }: PageProps<"/forms/[id]/share">) {
   const { user, form, own } = await openEditableForm((await params).id);
   const live = statusNow(form) === "live";
   const [referrals, admins, origin, orgs, invites] = await Promise.all([listReferrals(form.id), listAdmins(form.id), siteOrigin(), own ? listOrgs(user.id) : [], offersEmail() ? listInvites(form.id, user.id) : null]);
@@ -28,6 +28,8 @@ export default async function Share({ params }: PageProps<"/forms/[id]/share">) 
         <ShareTabs id={form.id} page="share" />
         <h1 className="display text-3xl">Share</h1>
         <ShareForm
+          formId={form.id}
+          adding={(await searchParams).new === "code"}
           origin={origin}
           slug={form.slug}
           title={form.doc.title}

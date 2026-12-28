@@ -1,8 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { cleanCode, isReferralCode } from "./form";
+import { isReferralCode, readCode } from "./form";
 import { currentPlan, planOf } from "./plans";
 import { can, EDITING_ROLES, type Role } from "./roles";
 
@@ -83,7 +83,7 @@ export const ownerPlan = cache(async (ownerId: string) => {
 
 /** Finds a code that is currently accepted. */
 export async function findReferral(formId: string, input: string) {
-  const code = cleanCode(input);
+  const code = readCode(input);
   if (!isReferralCode(code)) return null;
   const db = await getDb();
   const t = schema.referrals;
@@ -94,24 +94,19 @@ export async function findReferral(formId: string, input: string) {
   return row ?? null;
 }
 
+/** A form's codes, oldest first, each with what it brought. */
 export async function listReferrals(formId: string) {
   const db = await getDb();
-  const { referrals: r, submissions: s } = schema;
-  return db
-    .select({
-      id: r.id,
-      name: r.name,
-      code: r.code,
-      active: r.active,
-      registrations: count(s.id),
-      /** Registrations with a confirmed GitHub star: only those have a dedupeKey. */
-      stars: count(s.dedupeKey),
-      /** How often the code's link was opened. */
-      opens: sql<number>`(select count(*)::int from form_views v where v.form_id = ${formId} and v.referral_id = referrals.id)`,
-    })
-    .from(r)
-    .leftJoin(s, eq(s.referralId, r.id))
-    .where(eq(r.formId, formId))
-    .groupBy(r.id)
-    .orderBy(asc(r.createdAt));
+  const { referrals: r, submissions: s, views: v } = schema;
+  // Each table is counted once for the whole form. Counting again for every code took seconds on a form with hundreds of codes.
+  const [codes, sent, opened] = await Promise.all([
+    db.select({ id: r.id, name: r.name, code: r.code, active: r.active }).from(r).where(eq(r.formId, formId)).orderBy(asc(r.createdAt)),
+    /** Registrations with a confirmed GitHub star: only those have a dedupeKey. */
+    db.select({ id: s.referralId, registrations: count(), stars: count(s.dedupeKey) }).from(s).where(and(eq(s.formId, formId), isNotNull(s.referralId))).groupBy(s.referralId),
+    /** How often the code's link was opened. */
+    db.select({ id: v.referralId, opens: count() }).from(v).where(and(eq(v.formId, formId), isNotNull(v.referralId))).groupBy(v.referralId),
+  ]);
+  const sentBy = new Map(sent.map((row) => [row.id, row]));
+  const opensOf = new Map(opened.map((row) => [row.id, row.opens]));
+  return codes.map((code) => ({ ...code, registrations: sentBy.get(code.id)?.registrations ?? 0, stars: sentBy.get(code.id)?.stars ?? 0, opens: opensOf.get(code.id) ?? 0 }));
 }

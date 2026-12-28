@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api } from "@/lib/client";
-import { cleanCode } from "@/lib/form";
+import { readCode } from "@/lib/form";
 
 type Props = {
   value: string;
@@ -14,7 +14,7 @@ type Props = {
 export function ReferralCode({ value, onChange, slug, inputProps }: Props) {
   const [checking, setChecking] = useState(false);
   const [outcome, setOutcome] = useState<{ good: boolean; text: string; code: string } | null>(null);
-  const code = cleanCode(value);
+  const code = readCode(value);
   const current = outcome?.code === code ? outcome : null;
 
   async function check() {

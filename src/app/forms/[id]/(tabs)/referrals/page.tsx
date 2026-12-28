@@ -4,7 +4,7 @@ import { FormBar } from "@/components/form-bar";
 import { ReferralManager } from "@/components/referral-manager";
 import { ShareTabs } from "@/components/share-tabs";
 import { getDb, schema } from "@/db";
-import { statusNow } from "@/lib/form";
+import { hasCodeQuestion, statusNow } from "@/lib/form";
 import { listReferrals } from "@/lib/forms";
 import { openEditableForm } from "@/lib/open-form";
 
@@ -26,9 +26,9 @@ export default async function Referrals({ params }: PageProps<"/forms/[id]/refer
         <ShareTabs id={form.id} page="referrals" />
         <h1 className="display text-3xl">Referrals</h1>
         <p className="mt-4 mb-8 max-w-xl text-dim">
-          Give each person or community their own code. Registrations count towards it when people open its link or type the code.
+          Give each person or community their own code. Registrations count towards it when people open its link. A link is remembered for 30 days, so people who come back later still count.
         </p>
-        <ReferralManager formId={form.id} slug={form.slug} initial={referrals} direct={direct} starred={form.doc.fields.some((field) => field.type === "github_star")} />
+        <ReferralManager formId={form.id} slug={form.slug} initial={referrals} direct={direct} starred={form.doc.fields.some((field) => field.type === "github_star")} question={hasCodeQuestion(form.doc)} />
       </div>
     </>
   );

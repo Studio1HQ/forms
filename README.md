@@ -147,7 +147,7 @@ The server checks the respondent's public stars on submit and accepts one respon
 
 ### Referrals
 
-Create a code for each person or community in a form's Referrals tab. Share its link (`/f/<form>?ref=CODE`), or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting, and past registrations keep their source.
+Create a code for each person or community in a form's Referrals tab, or with "New code" on its Share page. Share its link (`/f/<form>?ref=CODE`), or give out the code to type into a "Referral code" question, which "Let people type a code" on the Referrals tab adds to the form (`withCodeQuestion` in `src/lib/form.ts`). Only the code is read from what a visitor gives (`readCode`), so a full stop or bracket left behind it by a chat app doesn't lose the registration. A typed code wins over the link. The browser remembers the code of the link a form was opened by for 30 days (`src/lib/kept-code.ts`), so someone who comes back by the plain link still counts for it, and the newest link wins. Paused codes stop counting, and past registrations keep their source.
 
 ### Sharing and embedding
 

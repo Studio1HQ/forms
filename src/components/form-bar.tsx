@@ -34,7 +34,7 @@ const TABS: { key: Tab; label: string; icon: IconName; tone: string; path: strin
 ];
 
 /** The colours of the tools on the right. */
-const TONE = { history: "#3b5b86", preview: "#0c8599", link: "#1c7ed6", share: "#e8590c", stop: "#e03131" };
+const TONE = { history: "#3b5b86", preview: "#0c8599", link: "#1c7ed6", share: "#e8590c", ticket: "#7048e8", stop: "#e03131" };
 
 /** What only the editor can do, because it holds edits that aren't saved yet. */
 type EditorTools = {
@@ -221,6 +221,10 @@ export function FormBar({ id, slug, title, status, tab, canEdit = true, editor }
           <Link href={`/forms/${id}/share`} onClick={() => linkMenu.current?.hidePopover()}>
             <SilverIcon name="share" tone={TONE.share} />
             Embed and invite
+          </Link>
+          <Link href={`/forms/${id}/share?new=code`} onClick={() => linkMenu.current?.hidePopover()}>
+            <SilverIcon name="ticket" tone={TONE.ticket} />
+            Referral link
           </Link>
           <a href={`/forms/${id}/preview`} target="_blank" className={styles.narrow} onClick={editor?.onPreview}>
             <SilverIcon name="preview" tone={TONE.preview} />

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { api } from "@/lib/client";
 import { displayAnswer, givenGithub, gridKey, isBlock, isGrid, offersAgain, otherAnswer, parseProfile, PROFILE_SITES, scaleOf, siteOf, toSteps, typedOther, validateAnswers, visibleFields, type Answers, type AnswerValue, type Field, type FormDoc, type StoredAnswer } from "@/lib/form";
 import { designOf } from "@/lib/design";
+import { keepCode, keptCode } from "@/lib/kept-code";
 import { plainText } from "@/lib/links";
 import { useSubmitType } from "@/lib/use-ready";
 import { videoPlayer } from "@/lib/video";
@@ -115,6 +116,11 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     // Only when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
+
+  // The link's code is noted in this browser, so that coming back later by the plain link still counts for it.
+  useEffect(() => {
+    if (slug && referral) keepCode(slug, referral);
+  }, [slug, referral]);
 
   useEffect(() => {
     if (!done) return;
@@ -241,7 +247,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
       const website = new FormData(event.currentTarget).get("website");
       setSending(true);
       setMessage("");
-      const res = await api(`/api/f/${slug}`, "POST", { answers: filled, website, ref: referral || undefined, githubProof: github.proof });
+      // Without a code in the link, the one from the link they opened earlier counts.
+      const res = await api(`/api/f/${slug}`, "POST", { answers: filled, website, ref: referral || keptCode(slug) || undefined, githubProof: github.proof });
       setSending(false);
       if (!res.ok) return showErrors(res.fields, res.error);
     }

@@ -293,6 +293,12 @@ export function answerLink(input: string): string {
 /** Codes are typed from posters and chat messages, so case and spaces don't matter. */
 export const cleanCode = (value: string) => value.trim().toUpperCase().replace(/\s+/g, "-");
 export const isReferralCode = (value: string) => /^[A-Z0-9](?:[A-Z0-9-]{1,22}[A-Z0-9])$/.test(value);
+/**
+ * The code in what a visitor gave: the end of a link, or what they typed. Links get pasted into sentences and chats, which
+ * leaves a full stop, a bracket, a quote or a second "?utm_source=" behind the code, and phones turn a hyphen into a dash.
+ * So only the first run of letters, numbers and hyphens is read. "" when there is none.
+ */
+export const readCode = (value: string) => cleanCode(value.replace(/[_\u2010-\u2015\u2212]/g, "-")).match(/[A-Z0-9](?:[A-Z0-9-]*[A-Z0-9])?/)?.[0] ?? "";
 
 export const isGithubUsername = (value: string) => /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(value);
 
@@ -557,6 +563,31 @@ export function publishIssues(doc: FormDoc): PublishIssue[] {
   return [...issues, ...limits.filter((issue) => issue !== undefined)];
 }
 
+export const hasCodeQuestion = (doc: FormDoc) => doc.fields.some((field) => field.type === "referral_code");
+
+/**
+ * The form with a "Referral code" question, where people type a community's code, or without one.
+ * A new one goes at the end, but before the tick boxes a form closes with, and not on the page of a star check,
+ * which has that page to itself.
+ */
+export function withCodeQuestion(doc: FormDoc, on: boolean): FormDoc {
+  if (hasCodeQuestion(doc) === on) return doc;
+  if (!on) return { ...doc, fields: doc.fields.filter((field) => field.type !== "referral_code") };
+  const { fields } = doc;
+  const beforeTicks = (end: number) => {
+    while (end > 0 && fields[end - 1].type === "consent") end--;
+    return end;
+  };
+  let at = beforeTicks(fields.length);
+  const page = fields.map((field) => field.type).lastIndexOf("section", at - 1);
+  if (page > 0 && fields.slice(page, at).some((field) => field.type === "github_star")) at = beforeTicks(page);
+  const taken = new Set(fields.map((field) => field.id));
+  let id = "referral_code";
+  for (let n = 2; taken.has(id); n++) id = `referral_code_${n}`;
+  const question: Field = { ...newField("referral_code", id), help: "If a community sent you, enter its code." };
+  return { ...doc, fields: [...fields.slice(0, at), question, ...fields.slice(at)] };
+}
+
 export const publishProblems = (doc: FormDoc): string[] => publishIssues(doc).map((issue) => issue.text);
 
 export function visibleFields(doc: FormDoc, answers: Answers): Field[] {
@@ -691,7 +722,8 @@ export function validateAnswers(doc: FormDoc, raw: Record<string, unknown>) {
       // Stored as the whole address, however it was typed. Anything else stays as typed, and is refused below.
       answers[field.id] = typeof value === "string" ? profileUrl(siteOf(field), value) || value.trim() : "";
     } else if (field.type === "referral_code") {
-      answers[field.id] = typeof value === "string" ? cleanCode(value) : "";
+      // Stored as the code alone. Anything without one stays as typed, and is refused below.
+      answers[field.id] = typeof value === "string" ? readCode(value) || value.trim() : "";
     } else answers[field.id] = typeof value === "string" ? value.trim() : "";
   }
   const star = doc.fields.find((f) => f.type === "github_star");

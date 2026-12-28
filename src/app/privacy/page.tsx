@@ -10,12 +10,12 @@ export const metadata: Metadata = {
 
 const mail = <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
-// Keep this in step with src/db/schema.ts, src/lib/ai.ts, src/lib/auth.ts, src/lib/email-templates.ts and src/lib/views.ts: it describes what they store and send.
+// Keep this in step with src/db/schema.ts, src/lib/ai.ts, src/lib/auth.ts, src/lib/email-templates.ts, src/lib/kept-code.ts and src/lib/views.ts: it describes what they store and send.
 export default function Privacy() {
   return (
     <DocPage
       title="Privacy Policy"
-      updated="December 27, 2026"
+      updated="December 29, 2026"
       intro="This policy explains what personal data One Forms handles, why, and what you can do about it. One Forms is a product of Studio1 (“Studio1”, “we”, “us”)."
       highlights={[
         { title: "We don’t sell your data", text: "No ads, and no advertising trackers." },
@@ -204,7 +204,8 @@ export default function Privacy() {
                 <li>a cookie that remembers whether you want prices in rupees or dollars, for a year;</li>
                 <li>the language you picked for the docs and policies, kept in your browser;</li>
                 <li>storage in your browser tab that keeps a half-finished form or request until you send it or close the tab;</li>
-                <li>storage in your browser tab that notes when you opened a form, so that reloading it isn&apos;t counted as another visit.</li>
+                <li>storage in your browser tab that notes when you opened a form, so that reloading it isn&apos;t counted as another visit;</li>
+                <li>storage in your browser that notes the referral link you opened a form by, for 30 days, so that your response counts for it if you come back later.</li>
               </ul>
             </>
           ),

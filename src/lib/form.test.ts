@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { stakesOf, stepUp, tierFor } from "./ai-models";
 import { buttonStyle, embedCode, inkOn } from "./embed-code";
 import { bannerKey, bannerPrompt, coverPicture, designOf, needsCover, type Design } from "./design";
-import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, offersAgain, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, type Field, type FormDoc } from "./form";
+import { cleanLink, formDocSchema, givenGithub, keepExtras, parseProfile, profileUrl, newField, normalizeDoc, offersAgain, parseGithubUser, parseRepo, publishProblems, MOST_UPLOADS, readCode, reposOf, starTargets, starVia, UPLOAD_BYTES, UPLOAD_DAYS, UPLOAD_SHARES, UPLOAD_STORE_MB, UPLOAD_UNSENT_MINUTES, validateAnswers, toSteps, visibleFields, withCodeQuestion, type Field, type FormDoc } from "./form";
 import { BLANK, completion, matchTemplates, TEMPLATE_LIST } from "./template-list";
 import { blocksOf, linkParts, plainBlocks, plainText, styledRuns, type Run } from "./links";
 import { personOf, pictureOf } from "./responses";
@@ -113,6 +113,40 @@ test("referral codes ignore case and spaces", () => {
   assert.equal(validateAnswers(doc, { ref: " gdg delhi " }).stored[0].value, "GDG-DELHI");
   assert.ok(validateAnswers(doc, { ref: "no/slash" }).errors.ref);
   assert.deepEqual(validateAnswers(doc, {}).errors, {});
+});
+
+test("only the code is read from a link that was pasted into a sentence", () => {
+  for (const given of ["GDG-DELHI", "gdg-delhi.", "GDG-DELHI,", "(GDG-DELHI)", '"gdg-delhi"', "GDG-DELHI!", "GDG-DELHI/", "GDG-DELHI?utm_source=whatsapp", "gdg_delhi", "GDG\u2013DELHI", "GDG-DELHI-", " gdg delhi\n", "GDG-DELHI\u2026"]) {
+    assert.equal(readCode(given), "GDG-DELHI", given);
+  }
+  assert.equal(readCode("GDG-DELHI-2"), "GDG-DELHI-2");
+  assert.equal(readCode("GDG-DELH"), "GDG-DELH");
+  for (const none of ["", "  ", "!!!", "?", "-"]) assert.equal(readCode(none), "", none);
+  const doc: FormDoc = { ...hackathonTemplate, fields: [newField("referral_code", "ref")] };
+  assert.equal(validateAnswers(doc, { ref: "GDG-DELHI." }).stored[0].value, "GDG-DELHI");
+  assert.ok(validateAnswers(doc, { ref: "!!!" }).errors.ref);
+});
+
+test("the code question is added in a sensible place and taken out again", () => {
+  const f = (type: Field["type"], id: string) => newField(type, id);
+  const order = (fields: Field[]) => withCodeQuestion({ ...hackathonTemplate, fields }, true).fields.map((field) => field.id);
+  // At the end, before the tick boxes a form closes with.
+  assert.deepEqual(order([f("short_text", "name"), f("consent", "rules"), f("consent", "news")]), ["name", "referral_code", "rules", "news"]);
+  assert.deepEqual(order([]), ["referral_code"]);
+  // A star check keeps its page to itself.
+  assert.deepEqual(order([f("short_text", "name"), f("section", "last"), f("github_star", "star")]), ["name", "referral_code", "last", "star"]);
+  assert.deepEqual(order([f("short_text", "name"), f("consent", "rules"), f("section", "last"), f("github_star", "star"), f("consent", "news")]), ["name", "referral_code", "rules", "last", "star", "news"]);
+  assert.deepEqual(order([f("section", "only"), f("github_star", "star")]), ["only", "star", "referral_code"]);
+  // An id that is taken isn't used twice.
+  assert.deepEqual(order([f("short_text", "referral_code")]), ["referral_code", "referral_code_2"]);
+
+  const once = withCodeQuestion(hackathonTemplate, true);
+  assert.equal(once, hackathonTemplate, "a form that has the question stays as it is");
+  const without = withCodeQuestion(hackathonTemplate, false);
+  assert.equal(without.fields.length, hackathonTemplate.fields.length - 1);
+  assert.ok(!without.fields.some((field) => field.type === "referral_code"));
+  const back = withCodeQuestion(without, true).fields.find((field) => field.type === "referral_code")!;
+  assert.deepEqual([back.required, back.label], [false, "Referral code"]);
 });
 
 test("publishing needs a repository for the star check", () => {
