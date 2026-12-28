@@ -98,7 +98,17 @@ export async function listReferrals(formId: string) {
   const db = await getDb();
   const { referrals: r, submissions: s } = schema;
   return db
-    .select({ id: r.id, name: r.name, code: r.code, active: r.active, registrations: count(s.id) })
+    .select({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      active: r.active,
+      registrations: count(s.id),
+      /** Registrations with a confirmed GitHub star: only those have a dedupeKey. */
+      stars: count(s.dedupeKey),
+      /** How often the code's link was opened. */
+      opens: sql<number>`(select count(*)::int from form_views v where v.form_id = ${formId} and v.referral_id = referrals.id)`,
+    })
     .from(r)
     .leftJoin(s, eq(s.referralId, r.id))
     .where(eq(r.formId, formId))

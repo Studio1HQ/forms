@@ -14,9 +14,9 @@ export default async function Referrals({ params }: PageProps<"/forms/[id]/refer
   const { form } = await openEditableForm((await params).id);
   const db = await getDb();
   const s = schema.submissions;
-  const [referrals, [{ direct }]] = await Promise.all([
+  const [referrals, [direct]] = await Promise.all([
     listReferrals(form.id),
-    db.select({ direct: count() }).from(s).where(and(eq(s.formId, form.id), isNull(s.referralId))),
+    db.select({ registrations: count(), stars: count(s.dedupeKey) }).from(s).where(and(eq(s.formId, form.id), isNull(s.referralId))),
   ]);
 
   return (
@@ -26,9 +26,9 @@ export default async function Referrals({ params }: PageProps<"/forms/[id]/refer
         <ShareTabs id={form.id} page="referrals" />
         <h1 className="display text-3xl">Referrals</h1>
         <p className="mt-4 mb-8 max-w-xl text-dim">
-          Give each community its own code. Registrations count towards it when people open its link or type the code.
+          Give each person or community their own code. Registrations count towards it when people open its link or type the code.
         </p>
-        <ReferralManager formId={form.id} slug={form.slug} initial={referrals} direct={direct} />
+        <ReferralManager formId={form.id} slug={form.slug} initial={referrals} direct={direct} starred={form.doc.fields.some((field) => field.type === "github_star")} />
       </div>
     </>
   );

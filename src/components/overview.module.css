@@ -1,0 +1,230 @@
+/* The Overview page: every form with its numbers, and who sent people to them. */
+.page {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 3rem;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.head h1 {
+  font-size: 1.875rem;
+}
+.counts > div {
+  justify-content: flex-start;
+}
+.counts small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--dim);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.tools input {
+  grid-column: 1 / -1;
+}
+
+.names {
+  display: none;
+}
+.list {
+  min-height: calc(var(--rows, 0) * var(--row));
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  --row: 5.5rem;
+}
+.list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-content: center;
+  align-items: center;
+  height: var(--row);
+  border-top: 1px solid var(--hair);
+}
+.title {
+  min-width: 0;
+}
+.title a,
+.title small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.title a {
+  font-weight: 560;
+}
+.title a:hover,
+.number a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.title small {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.status {
+  justify-self: end;
+  padding: 0.125rem 0.625rem;
+  border-radius: 99px;
+  background: var(--raised);
+  color: var(--dim);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.status[data-status="live"] {
+  background: color-mix(in srgb, var(--good) 12%, var(--surface));
+  color: var(--good);
+}
+.numbers {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Phones have no room for the time. */
+.last {
+  display: none;
+}
+
+/* A referrer opens to show each of their codes. */
+.referrers {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+}
+.referrers > li {
+  border-top: 1px solid var(--hair);
+}
+.referrers summary,
+.codes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1rem;
+  align-items: center;
+  min-height: 3.25rem;
+}
+.referrers summary {
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  gap: 0 0.5rem;
+  list-style: none;
+}
+.referrers summary::-webkit-details-marker {
+  display: none;
+}
+.referrers summary > svg {
+  color: var(--dim);
+  transition: rotate 160ms ease;
+}
+.referrers details[open] > summary > svg {
+  rotate: 90deg;
+}
+.referrers b {
+  display: block;
+  overflow: hidden;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tally {
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tally strong {
+  display: block;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+/* On phones the numbers go under the name, which needs the whole line. */
+@container (max-width: 30rem) {
+  .referrers summary {
+    grid-template-columns: 1rem minmax(0, 1fr);
+    padding: 0.625rem 0;
+  }
+  .codes li {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.5rem 0;
+  }
+  .referrers .tally {
+    grid-column: -2 / -1;
+    text-align: left;
+  }
+}
+.codes {
+  padding: 0 0 0.75rem 1.5rem;
+}
+.codes .title a {
+  font-weight: 500;
+}
+
+@container (min-width: 44rem) {
+  .tools {
+    grid-template-columns: minmax(0, 1fr) 10rem 12rem;
+  }
+  .tools input {
+    grid-column: auto;
+  }
+  .names,
+  .list > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.5rem 5rem 6rem 6.5rem 9.5rem;
+    gap: 0 1rem;
+  }
+  .names {
+    margin-top: 1rem;
+    color: var(--dim);
+    font-size: 0.8125rem;
+  }
+  .names span:nth-child(n + 3) {
+    text-align: right;
+  }
+  .list {
+    --row: 3.75rem;
+    margin-top: 0.5rem;
+  }
+  .status {
+    justify-self: start;
+  }
+  .numbers {
+    display: contents;
+  }
+  .number {
+    color: var(--ink);
+    font-size: 0.875rem;
+    text-align: right;
+  }
+  .last {
+    display: block;
+  }
+  /* The column's name says it already. */
+  .number .unit {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

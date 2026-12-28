@@ -147,7 +147,7 @@ The server checks the respondent's public stars on submit and accepts one respon
 
 ### Referrals
 
-Create a code for each community in a form's Referrals tab. Share its link (`/f/<form>?ref=CODE`), or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting, and past registrations keep their source.
+Create a code for each person or community in a form's Referrals tab. Share its link (`/f/<form>?ref=CODE`), or give out the code to type into a "Referral code" question. A typed code wins over the link. Paused codes stop counting, and past registrations keep their source.
 
 ### Sharing and embedding
 
@@ -166,6 +166,10 @@ Every view of a live form is stored in `form_views` and shown on the form's Insi
 - City, region and country come from Cloudflare, so they are empty in local development and on other hosts.
 - No IP address is stored, and no cookie is set.
 - The chart is drawn in the viewer's own time zone.
+
+### Overview
+
+`/overview` lists every form someone can open with its status, views, responses and response rate, and adds up referral codes over all of them (`src/lib/overview.ts`). Codes belong to one form each, so those with the same name count as one referrer. Stars are the responses with a confirmed GitHub star, whether or not it is new. Views follow the rule of the Insights tab: only people who can change a form see them.
 
 ### Organizations
 

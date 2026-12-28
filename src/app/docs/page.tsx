@@ -100,7 +100,7 @@ export default function Docs() {
           {
             id: "referrals",
             title: "Referral codes",
-            body: <p>Open Share on a form, then Referrals. Create a code for each community. Share its link, which ends in <code>?ref=CODE</code>, or give out the code to type in. A typed code wins over the link. Pausing a code stops new registrations from counting, and past ones keep their source.</p>,
+            body: <p>Open Share on a form, then Referrals. Create a code for each person or community that sends people to you. Share its link, which ends in <code>?ref=CODE</code>, or give out the code to type in. A typed code wins over the link. Pausing a code stops new registrations from counting, and past ones keep their source. The page shows how often each link was opened and how many registrations came from it. If the form has a GitHub star check, it also shows how many of those people starred. That counts everyone whose star was confirmed, including people who had starred before. <Link href="/overview">Overview</Link> adds these up over all your forms: codes with the same name count as one person.</p>,
           },
           {
             id: "embed",
@@ -158,6 +158,11 @@ export default function Docs() {
                 <p>Turn on &ldquo;Email me new responses&rdquo; in the same place to hear about each response. A form sends at most 20 of these a day, to the person who made it.</p>
               </>
             ),
+          },
+          {
+            id: "overview",
+            title: "Overview",
+            body: <p>Press <Link href="/overview">Overview</Link> in the sidebar to see every form you can open, with its status, views, responses, response rate and latest response. You can search, filter and sort them. Below them are the people and communities who sent registrations, over all forms. Views are only shown for forms you can change.</p>,
           },
           {
             id: "insights",

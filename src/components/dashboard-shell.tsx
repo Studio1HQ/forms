@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen, Trash2 } from "lucide-react";
+import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import { Wordmark } from "./wordmark";
 
 const ICONS = {
   new: SquarePen,
+  overview: LayoutList,
   trash: Trash2,
   back: ChevronLeft,
   settings: Settings,
@@ -241,6 +242,9 @@ export function DashboardShell({
             <Link href="/dashboard" className={styles.icon} aria-label="New form" title="New form">
               <Icon name="new" />
             </Link>
+            <Link href="/overview" className={styles.icon} aria-label="Overview" title="Overview">
+              <Icon name="overview" />
+            </Link>
             <Link href="/mcp" className={styles.icon} aria-label="MCP" title="MCP">
               <McpLogo />
             </Link>
@@ -325,6 +329,10 @@ export function DashboardShell({
           <nav className={styles.nav} aria-label="Main">
             <Link href="/dashboard" className={styles.row} aria-current={path === "/dashboard" ? "page" : undefined}>
               <Icon name="new" /> New form
+              <Going />
+            </Link>
+            <Link href="/overview" className={styles.row} aria-current={path === "/overview" ? "page" : undefined}>
+              <Icon name="overview" /> Overview
               <Going />
             </Link>
             <Link href="/mcp" className={styles.row} aria-current={path === "/mcp" ? "page" : undefined}>

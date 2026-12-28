@@ -23,7 +23,7 @@ export function ShareForm({ origin, slug, title, label, live, codes, children }:
         <label className="block max-w-sm text-sm">
           <span className="mb-2 block font-medium">Count responses for</span>
           <select className="control" value={ref} onChange={(e) => setRef(e.target.value)}>
-            <option value="">No community</option>
+            <option value="">No one in particular</option>
             {codes.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.name} ({c.code})

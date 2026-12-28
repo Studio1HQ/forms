@@ -1,5 +1,6 @@
 /** Main ones are new features, not improvements. Those with "ai" need AI to be set up on the server. */
 const CHANGES: { date: string; title: string; text: string; main?: true; ai?: true }[] = [
+  { date: "2026-12-28", title: "Overview of all forms", main: true, text: "Press Overview in the sidebar to see every form with its status, views, responses and response rate, and which people and communities sent the most registrations and GitHub stars. The Referrals page of a form shows the stars and link opens for each code too." },
   { date: "2026-12-28", title: "Forms written by AI", main: true, ai: true, text: "Describe a form that no template covers, and AI can write all of it for one credit. Templates that fit still come first, and using one costs nothing." },
   { date: "2026-12-28", title: "One Share button", main: true, text: "Press Share at the top of a form for its link, its QR code, and ways to embed it or invite people. The same choices appear as soon as you publish." },
   { date: "2026-12-28", title: "Delete a response", main: true, text: "Remove a test or a double from a form's responses: open it under Individual and press Delete. Responses that came from the same email address now say so." },

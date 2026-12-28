@@ -10,7 +10,7 @@ const PICTURES = "/api/banners/";
 /** Open to search engines and AI crawlers. People's forms (/f/…) carry their own "noindex", which crawlers must be able to read. */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: ["/", PICTURES], disallow: ["/api/", "/dashboard", "/forms/"] },
+    rules: { userAgent: "*", allow: ["/", PICTURES], disallow: ["/api/", "/dashboard", "/overview", "/forms/"] },
     sitemap: `${siteUrl}/sitemap.xml`,
   };
 }

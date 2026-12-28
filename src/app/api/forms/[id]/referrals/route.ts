@@ -13,10 +13,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const form = await getEditableForm((await params).id, user.id);
   if (!form) return fail(404, "This form doesn't exist.");
   const parsed = body.safeParse(await readJson(request));
-  if (!parsed.success) return fail(400, "Enter a community name of up to 80 characters.", { fields: { name: "Enter a community name." } });
+  if (!parsed.success) return fail(400, "Enter a name of up to 80 characters.", { fields: { name: "Enter the name of a person or community." } });
 
   const result = await createReferral(form.id, parsed.data.name, parsed.data.code);
   if ("problem" in result) return fail(422, "Check the highlighted fields.", { fields: { code: result.problem } });
   const { id, name, code, active } = result.referral;
-  return Response.json({ id, name, code, active, registrations: 0 });
+  return Response.json({ id, name, code, active, registrations: 0, stars: 0, opens: 0 });
 }

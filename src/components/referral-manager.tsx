@@ -6,11 +6,11 @@ import { api } from "@/lib/client";
 import { useSubmitType } from "@/lib/use-ready";
 import { CopyButton } from "./copy-button";
 
-export type Referral = { id: string; name: string; code: string; active: boolean; registrations: number };
+export type Referral = { id: string; name: string; code: string; active: boolean; registrations: number; stars: number; opens: number };
 
-type Props = { formId: string; slug: string; initial: Referral[]; direct: number };
+type Props = { formId: string; slug: string; initial: Referral[]; direct: { registrations: number; stars: number }; /** The form checks for GitHub stars. */ starred: boolean };
 
-export function ReferralManager({ formId, slug, initial, direct }: Props) {
+export function ReferralManager({ formId, slug, initial, direct, starred }: Props) {
   const submitType = useSubmitType();
   const [referrals, setReferrals] = useState(initial);
   const [name, setName] = useState("");
@@ -19,6 +19,8 @@ export function ReferralManager({ formId, slug, initial, direct }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const url = `/api/forms/${formId}/referrals`;
+
+  const tally = (r: { registrations: number; stars: number }) => `${r.registrations} ${r.registrations === 1 ? "registration" : "registrations"}${starred || r.stars ? ` · ${r.stars} starred` : ""}`;
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -56,7 +58,7 @@ export function ReferralManager({ formId, slug, initial, direct }: Props) {
       <form onSubmit={create} noValidate className="grid items-start gap-4 sm:grid-cols-[1fr_1fr_auto]">
         <div>
           <label htmlFor="ref-name" className="mb-2 block text-sm font-medium">
-            Community
+            Person or community
           </label>
           <input
             id="ref-name"
@@ -105,11 +107,11 @@ export function ReferralManager({ formId, slug, initial, direct }: Props) {
               <p className="truncate font-medium">{r.name}</p>
               <p className="text-sm text-dim">
                 {r.code}
-                {!r.active && " (paused)"}
+                {!r.active && " (paused)"} · Link opened {r.opens} {r.opens === 1 ? "time" : "times"}
               </p>
             </div>
             <Link href={`/forms/${formId}/responses?from=${r.id}`} className="text-link py-2 text-sm tabular-nums">
-              {r.registrations} {r.registrations === 1 ? "registration" : "registrations"}
+              {tally(r)}
             </Link>
             <div className="flex flex-wrap gap-2">
               <CopyButton path={`/f/${slug}?ref=${r.code}`} label="Copy link" />
@@ -128,7 +130,7 @@ export function ReferralManager({ formId, slug, initial, direct }: Props) {
         <li className="flex flex-wrap items-center justify-between gap-4 border-b border-hair py-4">
           <p>No code</p>
           <Link href={`/forms/${formId}/responses?from=direct`} className="text-link py-2 text-sm tabular-nums">
-            {direct} {direct === 1 ? "registration" : "registrations"}
+            {tally(direct)}
           </Link>
         </li>
       </ul>
