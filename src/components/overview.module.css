@@ -28,14 +28,19 @@
   font-weight: 400;
   letter-spacing: 0;
 }
+/* One under the other on phones, where two beside each other would break "Most responses" in two. */
 .tools {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   margin-top: 1rem;
 }
-.tools input {
-  grid-column: 1 / -1;
+@container (min-width: 24rem) {
+  .tools {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tools input {
+    grid-column: 1 / -1;
+  }
 }
 
 .names {
@@ -53,7 +58,8 @@
   gap: 0.25rem 1rem;
   align-content: center;
   align-items: center;
-  height: var(--row);
+  min-height: var(--row);
+  padding: 0.5rem 0;
   border-top: 1px solid var(--hair);
 }
 .title {
@@ -93,8 +99,9 @@
 }
 .numbers {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
-  gap: 1rem;
+  gap: 0 1rem;
   color: var(--dim);
   font-size: 0.8125rem;
 }
@@ -104,7 +111,8 @@
 }
 
 /* Phones have no room for the time. */
-.last {
+.last,
+.none {
   display: none;
 }
 
@@ -216,8 +224,12 @@
     font-size: 0.875rem;
     text-align: right;
   }
-  .last {
+  .last,
+  .none {
     display: block;
+  }
+  .none {
+    color: var(--dim);
   }
   /* The column's name says it already. */
   .number .unit {

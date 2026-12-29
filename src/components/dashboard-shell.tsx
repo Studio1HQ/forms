@@ -58,7 +58,7 @@ const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
 ];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : plural(form.responses, "response"));
+const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : form.responses ? plural(form.responses, "response") : "Live");
 
 /**
  * The forms as they last arrived, and whose they are. Every page draws a sidebar of its own, so this is what

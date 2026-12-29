@@ -106,9 +106,7 @@ export default async function Responses({ params, searchParams }: PageProps<"/fo
         <header className={styles.head}>
           <div className={styles.top}>
             <div>
-              <h1 className="display">
-                {number.format(total)} {total === 1 ? "response" : "responses"}
-              </h1>
+              <h1 className="display">{total ? `${number.format(total)} ${total === 1 ? "response" : "responses"}` : "Responses"}</h1>
               {filter && (
                 <p className="mt-2 text-sm text-dim">
                   From {filter}.{" "}

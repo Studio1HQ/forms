@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { api } from "@/lib/client";
 import { confirmationFor } from "@/lib/email-templates";
 import { confirmationOf, emailsOf, MOST_NOTICES, normalizeDoc, type FormDoc } from "@/lib/form";
 import styles from "./editor.module.css";
+import { EmailPreview } from "./email-preview";
 import { styledBox, StyledSetting } from "./text-tools";
 
 type Emails = NonNullable<FormDoc["emails"]>;
@@ -59,15 +60,6 @@ function Writer({ formId, doc, plan, emails, onChange }: Props & { emails: Email
     onChange: (e: { target: { value: string } }) => onChange({ ...emails, [key]: e.target.value }),
   });
 
-  // Follows the typing a moment later, since each change draws the whole email again.
-  // This page may only show pictures from its own site, which has the same ones as the emails' address.
-  const html = confirmationFor(normalizeDoc(doc), plan).html.replace(/(<img src=")https?:\/\/[^/"]+/g, `$1${window.location.origin}`);
-  const [shown, setShown] = useState(html);
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(html), 300);
-    return () => clearTimeout(timer);
-  }, [html]);
-
   async function sendTest() {
     setTest({ sending: true });
     const res = await api<{ to: string }>(`/api/forms/${formId}/test-email`, "POST", { doc });
@@ -91,7 +83,7 @@ function Writer({ formId, doc, plan, emails, onChange }: Props & { emails: Email
       </div>
       <StyledSetting label="Email message" lists>{(box) => <textarea id={box} rows={6} {...words("message", 2000)} {...styledBox} />}</StyledSetting>
       <p className="text-dim">Start a line with - for a list, 1. for a numbered one, or ## for a heading. Leave an empty line between paragraphs.</p>
-      <iframe title="How the email looks" sandbox="" srcDoc={shown} className="h-96 w-full rounded-lg border border-hair" />
+      <EmailPreview html={confirmationFor(normalizeDoc(doc), plan).html} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="pill" disabled={test.sending} onClick={sendTest}>
           {test.sending ? "Sending…" : "Send me a test"}

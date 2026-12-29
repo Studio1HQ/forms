@@ -15,7 +15,8 @@ export function Popup({ title, close = "Done", onClose, children }: { title: str
       onMouseDown={(e) => e.target === dialog.current && dialog.current.close()}
       className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl border border-line text-sm backdrop:bg-black/60"
     >
-      <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+      {/* 2px for the border around it. */}
+      <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col">
         <div className="flex flex-none items-center justify-between gap-4 border-b border-hair py-3 pr-3 pl-6">
           <h2 id="popup-title" className="text-lg font-medium tracking-tight">
             {title}
@@ -24,7 +25,8 @@ export function Popup({ title, close = "Done", onClose, children }: { title: str
             {close}
           </button>
         </div>
-        <div className="min-h-0 space-y-5 overflow-y-auto p-6 [scrollbar-width:none]">{children}</div>
+        {/* "relative" keeps hidden labels in here. Without it they stretch the window, and the title scrolls away when one gets the focus. */}
+        <div className="relative min-h-0 space-y-5 overflow-y-auto p-6 [scrollbar-width:none]">{children}</div>
       </div>
     </dialog>
   );

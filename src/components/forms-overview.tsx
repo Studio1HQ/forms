@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { percent } from "@/lib/chart-image";
+import { orgLabel } from "@/lib/org-label";
 import type { OverviewForm } from "@/lib/overview";
 import insights from "./insights.module.css";
 import { LocalTime } from "./local-time";
@@ -19,13 +20,24 @@ const SORTS = {
 } as const;
 const SHOWN = 10;
 
+/** A number under its heading. Phones have no headings, so there it says what it counts, and is left out when there is nothing yet. */
+const Amount = ({ unit, children }: { unit: string; children: ReactNode }) =>
+  children ? (
+    <span className={styles.number}>
+      {children}
+      <span className={styles.unit}> {unit}</span>
+    </span>
+  ) : (
+    <span className={`${styles.number} ${styles.none}`}>–</span>
+  );
+
 /** Every form with its numbers, to search, filter and sort. */
 export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<OverviewForm["status"] | "">("");
   const [sort, setSort] = useState<keyof typeof SORTS>("newest");
   const wanted = query.trim().toLowerCase();
-  const shown = forms.filter((form) => (!status || form.status === status) && `${form.title} ${form.org ?? ""}`.toLowerCase().includes(wanted)).sort(SORTS[sort].by);
+  const shown = forms.filter((form) => (!status || form.status === status) && `${form.title} ${form.org ? orgLabel(form.org) : ""}`.toLowerCase().includes(wanted)).sort(SORTS[sort].by);
 
   return (
     <section className={insights.card}>
@@ -68,26 +80,17 @@ export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
                   <Link href={`/forms/${form.id}${form.canEdit ? "" : "/responses"}`} title={form.title}>
                     {form.title}
                   </Link>
-                  {form.org && <small title={form.org}>{form.org}</small>}
+                  {form.org && <small title={orgLabel(form.org)}>{orgLabel(form.org)}</small>}
                 </div>
                 <span className={styles.status} data-status={form.status}>
                   {STATUS[form.status]}
                 </span>
                 <div className={styles.numbers}>
-                  <span className={styles.number}>
-                    {form.views === null ? "–" : <Link href={`/forms/${form.id}/insights`}>{number.format(form.views)}</Link>}
-                    <span className={styles.unit}> {form.views === 1 ? "view" : "views"}</span>
-                  </span>
-                  <span className={styles.number}>
-                    <Link href={`/forms/${form.id}/responses`}>{number.format(form.responses)}</Link>
-                    <span className={styles.unit}> {form.responses === 1 ? "response" : "responses"}</span>
-                  </span>
+                  <Amount unit={form.views === 1 ? "view" : "views"}>{form.views ? <Link href={`/forms/${form.id}/insights`}>{number.format(form.views)}</Link> : null}</Amount>
+                  <Amount unit={form.responses === 1 ? "response" : "responses"}>{form.responses ? <Link href={`/forms/${form.id}/responses`}>{number.format(form.responses)}</Link> : null}</Amount>
                   {/* Responses from before views were counted would make this more than everyone. */}
-                  <span className={styles.number}>
-                    {form.views && form.responses <= form.views ? percent(form.responses, form.views) : "–"}
-                    <span className={styles.unit}> response rate</span>
-                  </span>
-                  <span className={`${styles.number} ${styles.last}`}>{form.lastResponse ? <LocalTime at={form.lastResponse} short /> : "–"}</span>
+                  <Amount unit="response rate">{form.responses && form.views && form.responses <= form.views ? percent(form.responses, form.views) : null}</Amount>
+                  <span className={`${styles.number} ${form.lastResponse ? styles.last : styles.none}`}>{form.lastResponse ? <LocalTime at={form.lastResponse} short /> : "–"}</span>
                 </div>
               </li>
             ))}

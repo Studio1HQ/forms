@@ -10,27 +10,30 @@ import { RefreshOnReturn } from "@/components/refresh-on-return";
 import { requireUser } from "@/lib/auth";
 import { percent } from "@/lib/chart-image";
 import { loadOverview } from "@/lib/overview";
+import { opened, registered } from "@/lib/referrers";
 
 export const metadata: Metadata = { title: "Overview" };
 
 const number = new Intl.NumberFormat("en");
 const SHOWN = 10;
+const lately = (n: number) => `${n ? number.format(n) : "None"} in 30 days`;
 const plural = (n: number, word: string) => `${number.format(n)} ${word}${n === 1 ? "" : "s"}`;
 /** The stars, and how often the links were opened. That is left out for people who may not see views. */
 const details = ({ stars, opens }: { stars: number; opens: number | null }) =>
-  [stars > 0 && `${number.format(stars)} starred on GitHub`, opens !== null && `Link opened ${plural(opens, "time")}`].filter(Boolean).join(" · ");
+  [stars > 0 && `${number.format(stars)} starred on GitHub`, opens !== null && opened(opens)].filter(Boolean).join(" · ");
 
 export default async function Overview() {
   const user = await requireUser();
   const { totals, forms, referrers } = await loadOverview(user.id);
   const states = [totals.live && `${totals.live} live`, totals.drafts && plural(totals.drafts, "draft"), totals.closed && `${totals.closed} closed`].filter(Boolean).join(", ");
+  // Nothing yet is left out, and the number of forms alone says no more than the list does.
   const counts = [
     { label: "Forms", value: totals.forms, note: states },
-    { label: "Responses", value: totals.responses, note: `${number.format(totals.recentResponses)} in 30 days` },
-    ...(totals.seesViews ? [{ label: "Views", value: totals.views, note: `${number.format(totals.recentViews)} in 30 days` }] : []),
-    ...(totals.stars ? [{ label: "GitHub stars", value: totals.stars, note: "Confirmed" }] : []),
+    { label: "Responses", value: totals.responses, note: lately(totals.recentResponses) },
+    { label: "Views", value: totals.views, note: lately(totals.recentViews) },
+    { label: "GitHub stars", value: totals.stars, note: "Confirmed" },
     { label: "From referrals", value: totals.referred, note: `${percent(totals.referred, totals.responses)} of responses` },
-  ];
+  ].filter(({ value }) => value > 0);
 
   return (
     <DashboardFrame user={user} flush>
@@ -46,17 +49,19 @@ export default async function Overview() {
           <p className="text-dim">You have no forms yet. Once you make one, its numbers appear here.</p>
         ) : (
           <div className={insights.page}>
-            <dl className={`${insights.counts} ${styles.counts}`}>
-              {counts.map(({ label, value, note }) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {number.format(value)}
-                    <small>{note}</small>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {counts.length > 1 && (
+              <dl className={`${insights.counts} ${styles.counts}`}>
+                {counts.map(({ label, value, note }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {number.format(value)}
+                      <small>{note}</small>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             <FormsOverview forms={forms} />
             <section className={insights.card}>
               <h2>Referrals</h2>
@@ -71,7 +76,7 @@ export default async function Overview() {
                           <ChevronRight size={16} aria-hidden="true" />
                           <b title={name}>{name}</b>
                           <span className={styles.tally}>
-                            <strong>{plural(registrations, "registration")}</strong>
+                            <strong>{registered(registrations)}</strong>
                             {details({ stars, opens })}
                           </span>
                         </summary>
@@ -88,7 +93,7 @@ export default async function Overview() {
                                 </small>
                               </div>
                               <span className={styles.tally}>
-                                <strong>{plural(code.registrations, "registration")}</strong>
+                                <strong>{registered(code.registrations)}</strong>
                                 {details(code)}
                               </span>
                             </li>

@@ -2,12 +2,15 @@
 
 import { ChevronDown, ChevronRight, Download, Table2 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { api } from "@/lib/client";
 import type { Glance } from "@/lib/response-rows";
+import { firstLetter, toneOf } from "./org-mark";
 import styles from "./responses-menu.module.css";
 
 const number = new Intl.NumberFormat("en");
+/** How many of them are new. Left out when nobody came lately. */
+const lately = ({ day, week }: Glance) => (day ? `${number.format(day)} in the last 24 hours` : week ? `${number.format(week)} in the last 7 days` : "");
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
 
 function ago(at: string) {
@@ -41,7 +44,7 @@ export function ResponsesMenu({ id }: { id: string }) {
         popoverTarget="responses-menu"
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          const width = Math.min(320, document.documentElement.clientWidth - 16);
+          const width = Math.min(368, document.documentElement.clientWidth - 16);
           const left = Math.min(Math.max(8, box.right - width / 2), document.documentElement.clientWidth - width - 8);
           Object.assign(panel.current!.style, { top: `${box.bottom + 6}px`, left: `${left}px`, width: `${width}px` });
         }}
@@ -63,29 +66,24 @@ export function ResponsesMenu({ id }: { id: string }) {
         {data && data.total === 0 && <p className="p-3">No one has responded yet.</p>}
         {data && data.total > 0 && (
           <>
-            <dl className={styles.counts}>
-              <div>
-                <dd>{number.format(data.total)}</dd>
-                <dt>In all</dt>
-              </div>
-              <div>
-                <dd>{number.format(data.week)}</dd>
-                <dt>Last 7 days</dt>
-              </div>
-              <div>
-                <dd>{number.format(data.day)}</dd>
-                <dt>Last 24 hours</dt>
-              </div>
-            </dl>
+            <p className={styles.head}>
+              <b>
+                {number.format(data.total)} {data.total === 1 ? "response" : "responses"}
+              </b>
+              <span>{lately(data)}</span>
+            </p>
             <ul>
               {data.latest.map(({ id: response, name, email, at }) => (
                 <li key={response}>
                   <Link href={`${base}?view=individual&r=${response}`} className={styles.person}>
+                    <i className={styles.avatar} style={{ "--tone": toneOf(email || name || response) } as CSSProperties} aria-hidden="true">
+                      {firstLetter(name || email || "No name given")}
+                    </i>
                     <span>
                       <b>{name || email || "No name given"}</b>
                       {name && email && <small>{email}</small>}
+                      <time dateTime={at}>{ago(at)}</time>
                     </span>
-                    <time dateTime={at}>{ago(at)}</time>
                   </Link>
                 </li>
               ))}

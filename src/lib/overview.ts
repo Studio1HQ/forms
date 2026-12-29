@@ -70,8 +70,6 @@ export async function loadOverview(userId: string) {
       referred: sum(registered.map((row) => row.count)),
       /** Responses with a confirmed GitHub star: only those have a dedupeKey. */
       stars: sum(answered.map((row) => row.stars)),
-      /** Whether any form's views may be shown. */
-      seesViews: editable.length > 0,
     },
     forms: rows.map(
       (row): OverviewForm => ({

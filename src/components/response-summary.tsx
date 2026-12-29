@@ -58,7 +58,7 @@ export function QuestionCard({ question, more }: { question: Question; more?: st
   const written = question.kind === "latest";
   const kind = question.kind === "bars" && question.pie ? "pie" : question.kind === "numbers" && question.scale ? "scale" : "bars";
   const Chart = DRAWN[kind];
-  const note = `${number.format(answered)} ${answered === 1 ? "answer" : "answers"}${question.kind === "bars" && question.several ? ". People could choose more than one" : ""}`;
+  const note = answered ? `${number.format(answered)} ${answered === 1 ? "answer" : "answers"}${question.kind === "bars" && question.several ? ". People could choose more than one" : ""}` : "No answers yet";
   return (
     <section className={styles.card}>
       {!written && answered > 0 && <CopyChart chart={{ title: label, note, kind, bars: question.bars, of: answered }} />}

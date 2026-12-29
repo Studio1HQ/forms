@@ -447,7 +447,8 @@
 .flush::after {
   content: none;
 }
-.flush .open {
+/* Beside that bar. Without one it scrolls away with the page, so it never lies over the text. */
+.flush:has(> header) .open {
   position: fixed;
   z-index: 11;
   top: 1rem;

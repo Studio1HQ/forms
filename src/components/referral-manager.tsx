@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
+import { opened, registered } from "@/lib/referrers";
 import { useSubmitType } from "@/lib/use-ready";
 import { CopyButton } from "./copy-button";
 import editor from "./editor.module.css";
@@ -23,7 +24,7 @@ export function ReferralManager({ formId, slug, initial, direct, starred, questi
   const [typingSaid, setTypingSaid] = useState("");
   const url = `/api/forms/${formId}/referrals`;
 
-  const tally = (r: { registrations: number; stars: number }) => `${r.registrations} ${r.registrations === 1 ? "registration" : "registrations"}${starred || r.stars ? ` · ${r.stars} starred` : ""}`;
+  const tally = (r: { registrations: number; stars: number }) => `${registered(r.registrations)}${r.registrations && (starred || r.stars) ? ` · ${r.stars || "none"} starred` : ""}`;
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -142,7 +143,7 @@ export function ReferralManager({ formId, slug, initial, direct, starred, questi
               <p className="truncate font-medium">{r.name}</p>
               <p className="text-sm text-dim">
                 {r.code}
-                {!r.active && " (paused)"} · Link opened {r.opens} {r.opens === 1 ? "time" : "times"}
+                {!r.active && " (paused)"} · {opened(r.opens)}
               </p>
             </div>
             <Link href={`/forms/${formId}/responses?from=${r.id}`} className="text-link py-2 text-sm tabular-nums">

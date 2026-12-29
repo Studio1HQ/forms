@@ -7,6 +7,7 @@ import type { Allowance, Blast } from "@/lib/blasts";
 import { api } from "@/lib/client";
 import type { Design } from "@/lib/design";
 import { blast as letterOf } from "@/lib/email-templates";
+import { EmailPreview } from "./email-preview";
 import { PagedList } from "./paged-list";
 import { Popup } from "./popup";
 import { styledBox, StyledSetting } from "./text-tools";
@@ -182,19 +183,19 @@ function Writer({ formId, about, questions, codes, draft, onChange, onClose, onM
   }, [url, key]);
   const now = reach?.key === key ? reach : null;
 
-  // Follows the typing a moment later. This page may only show pictures from its own site, which has the same ones as the emails' address.
-  const html = letterOf({ ...about, subject: subject.trim() || "Subject", message: message.trim() || "Your message", origin: window.location.origin, token: NOBODY }).html.replace(/(<img src=")https?:\/\/[^/"]+/g, `$1${window.location.origin}`);
-  const [shown, setShown] = useState(html);
-  useEffect(() => {
-    const timer = setTimeout(() => setShown(html), 300);
-    return () => clearTimeout(timer);
-  }, [html]);
+  const html = letterOf({ ...about, subject: subject.trim() || "Subject", message: message.trim() || "Your message", origin: window.location.origin, token: NOBODY }).html;
 
   const written = Boolean(subject.trim() && message.trim());
   const allowance = now?.allowance;
   const over = Boolean(now && allowance && now.people > allowance.left);
   const until = allowance?.until && day.format(new Date(allowance.until));
-  const limit = !allowance ? "" : until ? `You can email ${number.format(allowance.left)} more ${allowance.left === 1 ? "person" : "people"} until ${until}.` : `You can email ${people(allowance.most)} a month.`;
+  const limit = !allowance
+    ? ""
+    : !until
+      ? `You can email ${people(allowance.most)} a month.`
+      : allowance.left
+        ? `You can email ${number.format(allowance.left)} more ${allowance.left === 1 ? "person" : "people"} until ${until}.`
+        : `You can email more people after ${until}.`;
   const question = questions.find((q) => q.id === audience.question);
 
   async function sendTest() {
@@ -287,7 +288,7 @@ function Writer({ formId, about, questions, codes, draft, onChange, onClose, onM
         <StyledSetting label="Message" lists>{(box) => <textarea id={box} rows={7} className="control" maxLength={BLAST_TEXT.message} value={message} onChange={(e) => change({ message: e.target.value })} {...styledBox} />}</StyledSetting>
         <p className="text-dim">Start a line with - for a list, 1. for a numbered one, or ## for a heading. Leave an empty line between paragraphs.</p>
       </div>
-      <iframe title="How the email looks" sandbox="" srcDoc={shown} className="h-96 w-full rounded-lg border border-hair" />
+      <EmailPreview html={html} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="pill" disabled={!written || test.sending} onClick={sendTest}>
           {test.sending ? "Sending…" : "Send me a test"}

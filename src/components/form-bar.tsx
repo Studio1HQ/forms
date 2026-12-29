@@ -34,7 +34,7 @@ const TABS: { key: Tab; label: string; icon: IconName; tone: string; path: strin
 ];
 
 /** The colours of the tools on the right. */
-const TONE = { history: "#3b5b86", preview: "#0c8599", link: "#1c7ed6", share: "#e8590c", ticket: "#7048e8", stop: "#e03131" };
+const TONE = { history: "#3b5b86", preview: "#0c8599", link: "#1c7ed6", share: "#e8590c", ticket: "#099268", stop: "#e03131" };
 
 /** What only the editor can do, because it holds edits that aren't saved yet. */
 type EditorTools = {

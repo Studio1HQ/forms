@@ -61,7 +61,10 @@
 
 html {
   background: var(--night);
-  /* Pages scroll without showing a bar. */
+}
+/* Pages and text boxes scroll without showing a bar. */
+html,
+textarea {
   scrollbar-width: none;
 }
 

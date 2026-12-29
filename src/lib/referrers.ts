@@ -22,3 +22,8 @@ export function groupReferrers(codes: CodeCount[]): Referrer[] {
   for (const group of groups.values()) group.codes.sort((a, b) => most(a, b) || a.form.localeCompare(b.form));
   return [...groups.values()].sort((a, b) => most(a, b) || a.name.localeCompare(b.name));
 }
+
+const number = new Intl.NumberFormat("en");
+/** What a code brought. Nothing is said in words. */
+export const registered = (n: number) => (n ? `${number.format(n)} registration${n === 1 ? "" : "s"}` : "No registrations");
+export const opened = (n: number) => (n ? `Link opened ${number.format(n)} time${n === 1 ? "" : "s"}` : "Not opened yet");
