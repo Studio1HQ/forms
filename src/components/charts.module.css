@@ -330,7 +330,6 @@
   overflow-y: auto;
   border-radius: 0.625rem;
   font-size: 0.875rem;
-  scrollbar-width: none;
 }
 .answers li {
   padding: 0.625rem 0.875rem;
@@ -369,6 +368,12 @@
 .people span,
 .people time {
   color: var(--dim);
+}
+/* An address stays on one line. Pressing the row shows all of it. */
+.people span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .people time {
   font-size: 0.8125rem;
@@ -468,6 +473,15 @@
 .steps > span:not(.step) {
   white-space: nowrap;
 }
+/* On phones the list of questions has a line of its own, above the arrows. */
+@media (max-width: 40rem) {
+  .steps:has(> select) {
+    flex-wrap: wrap;
+  }
+  .steps > select {
+    flex-basis: 100%;
+  }
+}
 .page > .steps,
 .card > .steps {
   margin-top: 1.25rem;
@@ -515,7 +529,7 @@ a.step:hover {
   }
 }
 .card .who {
-  font-size: 1.5rem;
+  font-size: clamp(1rem, 5vw, 1.5rem);
 }
 .single {
   margin-top: 1.25rem;

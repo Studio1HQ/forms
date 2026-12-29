@@ -82,6 +82,12 @@
   background: var(--raised);
   color: var(--ink);
 }
+/* At the end of a row, a long name doesn't stick out. */
+.tool[data-side="end"]::after {
+  right: 0;
+  left: auto;
+  translate: none;
+}
 .tool[data-side="left"]::after {
   top: 50%;
   right: calc(100% + 0.5rem);

@@ -12,7 +12,7 @@ import { LineBox } from "./line-box";
 import { Styled } from "./linked";
 import { PictureButton } from "./picture-button";
 import { SilverIcon } from "./silver";
-import { styledBox, TextTools } from "./text-tools";
+import { styledBox, styledText, TextTools } from "./text-tools";
 import { TYPE_ICONS } from "./type-icons";
 
 type Props = {
@@ -135,9 +135,9 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, prob
   const card = open ? (
     <div ref={box} data-card data-open data-problem={problem ? "" : undefined} className={`${styles.card} space-y-4 text-sm`}>
       {problem && <p className="font-medium text-bad">{problem}</p>}
-      <div className={question ? "grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_13rem]" : ""}>
+      <div className={question ? "grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_14.5rem]" : ""}>
         {question ? (
-          <LineBox {...styledBox} className="control resize-none field-sizing-content [scrollbar-width:none]" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(label) => set({ label })} />
+          <LineBox {...styledBox} className="control resize-none field-sizing-content" autoFocus aria-label="Question" placeholder="Question" maxLength={300} value={field.label} onChange={(label) => set({ label })} />
         ) : (
           <LineBox
             {...styledBox}
@@ -167,8 +167,8 @@ export function FieldCard({ formId, field, earlier, tab, place, grip, open, prob
       </div>
 
       {type !== "image" && type !== "video" && (
-        <div className="flex flex-wrap items-end justify-end gap-2 sm:flex-nowrap">
-          <textarea className={`${styles.plain} text-base sm:text-sm`} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} {...styledBox} />
+        <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2 sm:flex-nowrap">
+          <textarea className={`${styles.plain} text-base sm:text-sm`} rows={1} aria-label="Description" placeholder="Description" maxLength={500} value={field.help} onChange={(e) => set({ help: e.target.value })} {...(heading ? styledText : styledBox)} />
           <TextTools within={box} lists={heading} />
         </div>
       )}
@@ -410,7 +410,7 @@ function Range({ field, set }: { field: Field; set: (patch: Partial<Field>) => v
     );
   }
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3">
+    <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-2 gap-y-3 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-x-3">
       {pick("Lowest number", min, 0, 1, (n) => set({ min: n }))}
       <input className="control" aria-label="Lowest label" placeholder="Label" maxLength={60} value={field.minLabel ?? ""} onChange={(e) => set({ minLabel: e.target.value })} />
       {pick("Highest number", max, 2, 10, (n) => set({ max: n }))}
@@ -478,8 +478,11 @@ function Options({ name, type, options, onChange, other, onOther }: OptionsProps
           <span className="grid w-(--mark) flex-none items-center justify-items-center text-muted" aria-hidden="true">
             {mark ? <SilverIcon name={mark} size={18} /> : `${options.length + 1}.`}
           </span>
-          <LineBox className={styles.plain} aria-label="Choice with a text box" placeholder="Other" maxLength={60} value={other} onChange={onOther} onBlur={() => !other.trim() && onOther("Other")} />
-          <span className="flex-none text-dim">with a text box</span>
+          {/* On phones the note goes under the words, which then have the whole line. */}
+          <div className="min-w-0 flex-1 sm:contents">
+            <LineBox className={styles.plain} aria-label="Choice with a text box" placeholder="Other" maxLength={60} value={other} onChange={onOther} onBlur={() => !other.trim() && onOther("Other")} />
+            <span className="flex-none text-sm text-dim">with a text box</span>
+          </div>
           <IconButton icon="remove" name="Remove the choice with a text box" onClick={() => onOther(undefined)} />
         </div>
       )}

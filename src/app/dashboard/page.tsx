@@ -18,8 +18,7 @@ export default async function Dashboard() {
     <DashboardFrame user={user}>
       <h1>
         Hi {user.name.split(/\s+/)[0]}!
-        <br />
-        {first ? "What are you making?" : "What do you need to ask?"}
+        <span className="block text-balance">{first ? "What are you making?" : "What do you need to ask?"}</span>
       </h1>
       <div className={styles.prompt}>
         <PromptBox signedIn suggestions={first ? "first" : "popular"} ai={aiReady() && user.credits > 0} />

@@ -17,13 +17,15 @@ export function Linked({ text }: { text: string }) {
   );
 }
 
-/** What the owner of a form wrote: bold, italic, codes and links. "still" shows links without opening them, for text inside a button. "copy" gives codes a button that copies them. */
+/** What the owner of a form wrote: bold, italic, underlined, codes and links. "still" shows links without opening them, for text inside a button. "copy" gives codes a button that copies them. */
 export function Styled({ text, still = false, copy = false }: { text: string; still?: boolean; copy?: boolean }) {
   return styledRuns(text).map((run, i) => {
     if (run.code && copy && !run.href) return <CopyCode key={i} text={run.text} />;
     let shown: ReactNode = run.code ? <code className="font-mono">{run.text}</code> : run.text;
     if (run.italic) shown = <em>{shown}</em>;
     if (run.bold) shown = <strong className="font-semibold">{shown}</strong>;
+    // The words of a link are underlined already.
+    if (run.underline && !run.named) shown = <u className="underline-offset-4">{shown}</u>;
     if (!run.href) return <span key={i}>{shown}</span>;
     // An address looks like a link by itself. Words don't, so they are underlined.
     const look = `wrap-anywhere underline-offset-4 ${run.named ? "underline" : "font-bold hover:underline"}`;
@@ -36,7 +38,7 @@ export function Styled({ text, still = false, copy = false }: { text: string; st
   });
 }
 
-/** A longer text its owner wrote: paragraphs, lists and headings, each with its bold, italic and links. Codes in it can be copied. */
+/** A longer text its owner wrote: paragraphs, lists and headings, each with its styles and links. Codes in it can be copied. */
 export function Prose({ text }: { text: string }) {
   return blocksOf(text).map((block, i) => {
     if (block.kind === "heading") {

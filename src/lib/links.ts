@@ -30,12 +30,27 @@ export function linkParts(text: string): { text: string; href?: string }[] {
   return parts;
 }
 
-/** Some text in one style. "named" is a link whose words the form's owner chose. */
-export type Run = { text: string; href?: string; named?: true; bold?: true; italic?: true; code?: true };
+/** Some text in one style. "named" is for a link whose words the form's owner chose: its address as they typed it. */
+export type Run = { text: string; href?: string; named?: string; bold?: true; italic?: true; underline?: true; code?: true };
+type Style = Omit<Run, "text">;
 
-/** An address first, so a star or bracket inside it is left alone. Then [words](address), **bold**, *italic* and `code`. */
-const STYLES =
-  /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)|\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])|`(?=\S)([^`\n]+)(?<=\S)`/gi;
+/**
+ * An address first, so a star or bracket inside it is left alone. Then [words](address), *italic*, **bold**, __underline__ and `code`.
+ * Italic comes before bold because it can have bold words at its ends, as in *read **this***.
+ */
+const STYLES = new RegExp(
+  [
+    /((?<![\w@])(?:https?:\/\/|www\.)[^\s<>"]+)/,
+    /\[([^[\]\n]+)\]\(([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)/,
+    /(?<![a-z\d*])\*(?=\S)((?:\*\*(?=[^\s*])[^*\n]+(?<=[^\s*])\*\*|[^*\n]|(?<=\s)\*(?=\s)|(?<=\w)\*(?=\w))+?)(?<=\S)\*(?![a-z\d*])/,
+    /\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/,
+    /(?<!\w)__(?=[^\s_])(.+?)(?<=[^\s_])__(?!\w|\.\w)/,
+    /`(?=\S)([^`\n]+)(?<=\S)`/,
+  ]
+    .map((style) => style.source)
+    .join("|"),
+  "gi",
+);
 
 /** Sites that words seem to name, such as "google.com", in any alphabet. Characters that can't be seen and other kinds of dots count too. */
 const NAMED_SITE = /(?:[\p{L}\p{N}\p{M}\p{Cf}-]+[.。．｡․])+[\p{L}\p{M}\p{Cf}][\p{L}\p{N}\p{M}\p{Cf}-]+/gu;
@@ -73,30 +88,36 @@ function honest(runs: Run[]): Run[] {
   return shown;
 }
 
-/**
- * What the owner of a form wrote, in its styles: **bold**, *italic*, `code`, [words](address), and addresses as they are.
- * Anything half written stays as typed. Answers are never read this way: people get back exactly what they wrote.
- */
-export const styledRuns = (text: string): Run[] => honest(runsOf(text));
-
-function runsOf(text: string, style: Omit<Run, "text"> = {}): Run[] {
-  const runs: Run[] = [];
+/** Goes through a text as it was typed, and gives each piece of its words with their style and their place. */
+export function eachPiece(text: string, give: (words: string, style: Style, at: number) => void, style: Style = {}, from = 0) {
   let end = 0;
   const upTo = (to: number) => {
-    if (to > end) runs.push(...linkParts(text.slice(end, to)).map((part) => ({ ...part, ...style })));
+    if (to > end) give(text.slice(end, to), style, from + end);
   };
   for (const match of text.matchAll(STYLES)) {
-    const [whole, address, words, url, bold, italic, code] = match;
+    const [whole, address, words, url, italic, bold, underline, code] = match;
     const href = words && webUrl(url);
     if (address || (words && !href)) continue;
     upTo(match.index);
-    if (href) runs.push(...runsOf(words, { ...style, href, named: true }));
-    else if (code) runs.push({ text: code, ...style, code: true });
-    else runs.push(...runsOf(bold ?? italic, { ...style, ...(bold ? { bold: true } : { italic: true }) }));
+    const at = from + match.index;
+    if (code) give(code, { ...style, code: true }, at + 1);
+    else if (href) eachPiece(words, give, { ...style, href, named: url }, at + 1);
+    else if (italic) eachPiece(italic, give, { ...style, italic: true }, at + 1);
+    else if (bold) eachPiece(bold, give, { ...style, bold: true }, at + 2);
+    else eachPiece(underline, give, { ...style, underline: true }, at + 2);
     end = match.index + whole.length;
   }
   upTo(text.length);
-  return runs;
+}
+
+/**
+ * What the owner of a form wrote, in its styles: **bold**, *italic*, __underline__, `code`, [words](address), and addresses as they are.
+ * Anything half written stays as typed. Answers are never read this way: people get back exactly what they wrote.
+ */
+export function styledRuns(text: string): Run[] {
+  const runs: Run[] = [];
+  eachPiece(text, (words, style) => runs.push(...(style.code ? [{ text: words }] : linkParts(words)).map((part) => ({ ...part, ...style }))));
+  return honest(runs);
 }
 
 /** The words alone, for places that can't show styles: column names, emails' subjects, and names read aloud. */

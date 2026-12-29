@@ -74,7 +74,6 @@
   padding: 0 0.75rem 1rem;
   overflow-y: auto;
   background: #f7f7f8;
-  scrollbar-width: none;
 }
 .groups button {
   display: flex;
@@ -104,7 +103,6 @@
   gap: 1.25rem 1rem;
   padding: 0.25rem 1.5rem 2.5rem;
   overflow-y: auto;
-  scrollbar-width: none;
   /* The last row fades out, which shows that there is more. */
   mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent);
 }
@@ -274,7 +272,6 @@
     padding: 0.75rem 1rem;
     overflow-x: auto;
     background: none;
-    scrollbar-width: none;
   }
   .groups button[aria-pressed="true"] {
     background: var(--night);

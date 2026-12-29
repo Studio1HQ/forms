@@ -35,7 +35,7 @@ export function accessTo(row: Row | null, userId: string) {
   const own = row.form.ownerId === userId;
   const role = row.members.find((member) => member.id === userId)?.role;
   if (!own && !can(role, "seeForms") && !row.admins.includes(userId)) return null;
-  return { form: row.form, org: row.org, own, canEdit: own || can(role, "editForms"), canDelete: own || can(role, "manageForms") };
+  return { form: row.form, org: row.org, role, own, canEdit: own || can(role, "editForms"), canDelete: own || can(role, "manageForms") };
 }
 
 /** For anything about responses, which a form's admins can see too. */

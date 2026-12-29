@@ -129,7 +129,7 @@ export function ShareForm({ formId, origin, slug, title, label, live, codes: kno
       <section>
         <h2 className="text-lg font-medium">Link for responders</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-line p-3 pl-4">
-          <p className="min-w-0 flex-1 basis-48 truncate text-sm" title={link}>
+          <p className="min-w-0 flex-1 basis-48 truncate text-sm max-sm:basis-full" title={link}>
             {link.replace(/^https?:\/\//, "")}
           </p>
           <button type="button" className="pill" onClick={() => setQr(true)}>

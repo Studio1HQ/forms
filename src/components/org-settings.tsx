@@ -13,6 +13,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { CopyButton } from "./copy-button";
 import { Going } from "./going";
 import tool from "./icon-button.module.css";
+import { MenuItem } from "./menu-item";
 import menuStyles from "./menu.module.css";
 import { firstLetter, OrgMark, toneOf, type Org } from "./org-mark";
 import styles from "./org-settings.module.css";
@@ -192,22 +193,6 @@ function NameDialog({ url, name: before, show, onClose }: { url: string; name: s
         </div>
       </form>
     </dialog>
-  );
-}
-
-/** A line of a menu, which closes it. */
-function MenuItem({ icon, label, danger, onPick }: { icon: PhosphorName; label: string; danger?: boolean; onPick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-danger={danger}
-      onClick={(e) => {
-        e.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-        onPick();
-      }}
-    >
-      <Phosphor name={icon} /> {label}
-    </button>
   );
 }
 

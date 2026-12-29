@@ -14,9 +14,10 @@ export function DeleteResponse({ formId, id, from, next }: Props) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <button type="button" className="pill" onClick={() => setAsking(true)}>
+      {/* On phones only the icon shows, which leaves room for the name beside it. */}
+      <button type="button" className="pill flex-none max-sm:size-9 max-sm:p-0" onClick={() => setAsking(true)}>
         <Trash2 size={16} aria-hidden="true" />
-        Delete
+        <span className="max-sm:sr-only">Delete</span>
       </button>
       {asking && (
         <ConfirmDialog

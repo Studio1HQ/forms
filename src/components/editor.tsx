@@ -11,6 +11,7 @@ import { makeCover } from "@/lib/picture";
 import { planOf } from "@/lib/plans";
 import { isCovered } from "@/lib/questions";
 import { useHistory } from "@/lib/use-history";
+import { useCopyForm } from "@/lib/use-copy-form";
 import { useReorder } from "@/lib/use-reorder";
 import { AddBar } from "./add-bar";
 import { Banner } from "./art";
@@ -33,7 +34,7 @@ import { IconButton } from "./icon-button";
 import { ImportQuestions } from "./import-questions";
 import { Popup } from "./popup";
 import type { IconName } from "./silver";
-import { styledBox, StyledSetting, TextTools } from "./text-tools";
+import { styledBox, StyledSetting, styledText, TextTools } from "./text-tools";
 
 type Props = {
   id: string;
@@ -113,6 +114,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
   const [aiError, setAiError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const { copy, copying, problem: copyProblem } = useCopyForm();
   const [settings, setSettings] = useState(initialTab === "settings");
   const unsaved = useRef<{ doc: FormDoc; saved: FormDoc } | null>(null);
   /** The version on the server that these edits build on. */
@@ -479,7 +481,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
                   rows={2}
                   maxLength={4000}
                   placeholder="Ask AI to change this form"
-                  className="block w-full resize-none bg-transparent px-1 text-base [scrollbar-width:none] placeholder:text-muted sm:text-sm focus:outline-none"
+                  className="block w-full resize-none bg-transparent px-1 text-base placeholder:text-muted sm:text-sm focus:outline-none"
                   value={instruction}
                   onChange={(e) => setInstruction(e.target.value)}
                   onKeyDown={(e) => {
@@ -528,8 +530,8 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
               <div className={styles.item} onFocus={() => setSelected(TITLE)}>
                 <div data-card data-open={selected === TITLE || undefined} className={styles.card} onClick={() => setSelected(TITLE)}>
                   <LineBox aria-label="Form title" className={`${styles.plain} font-headline text-3xl font-medium tracking-tight`} maxLength={200} value={doc.title} onChange={(title) => setDoc({ ...doc, title })} />
-                  <div ref={introBox} className="mt-4 flex flex-wrap items-end justify-end gap-2 sm:flex-nowrap">
-                    <textarea aria-label="Introduction" rows={1} placeholder="Description" className={`${styles.plain} text-base sm:text-sm`} {...text("intro", 3000)} {...styledBox} />
+                  <div ref={introBox} className="mt-4 flex flex-wrap items-end justify-end gap-x-5 gap-y-2 sm:flex-nowrap">
+                    <textarea aria-label="Introduction" rows={1} placeholder="Description" className={`${styles.plain} text-base sm:text-sm`} {...text("intro", 3000)} {...styledText} />
                     {selected === TITLE && <TextTools within={introBox} lists />}
                   </div>
                 </div>
@@ -577,7 +579,7 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
             <span className="mb-2 block font-medium">Heading after submitting</span>
             <input className="control" {...text("successTitle", 200)} />
           </label>
-          <StyledSetting label="Message after submitting" lists>{(box) => <textarea id={box} rows={3} className="control" {...text("successMessage", 1000)} {...styledBox} />}</StyledSetting>
+          <StyledSetting label="Message after submitting" lists>{(box) => <textarea id={box} rows={3} className="control" {...text("successMessage", 1000)} {...styledText} />}</StyledSetting>
           {offersAgain({ ...doc, again: undefined }) && (
             <label className="flex items-start justify-between gap-4">
               Let people submit another response
@@ -589,22 +591,25 @@ export function Editor({ id, slug, initialTab, initialDoc, initialStatus, initia
           <EmailPanel formId={id} plan={planOf(plan)} doc={doc} onChange={(emails) => setDoc((now) => ({ ...now, emails }))} />
           <ConnectionsPanel formId={id} />
           <p role="alert" className="text-bad empty:hidden">
-            {error}
+            {error || copyProblem}
           </p>
-          {canDelete && (
-            <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
-            <button
-              type="button"
-              className="pill text-bad"
-              onClick={() => {
-                closeSettings();
-                setDeleting(true);
-              }}
-            >
-              Delete form
+          <div className="flex flex-wrap gap-2 border-t border-hair pt-5">
+            <button type="button" className="pill" disabled={copying || saving} onClick={async () => (!dirty || (await save(doc))) && copy(id)}>
+              {copying ? "Copying…" : "Make a copy"}
             </button>
-            </div>
-          )}
+            {canDelete && (
+              <button
+                type="button"
+                className="pill text-bad"
+                onClick={() => {
+                  closeSettings();
+                  setDeleting(true);
+                }}
+              >
+                Delete form
+              </button>
+            )}
+          </div>
         </Popup>
       )}
       {checklist && issues.length > 0 && (

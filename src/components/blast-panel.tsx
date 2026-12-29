@@ -10,7 +10,7 @@ import { blast as letterOf } from "@/lib/email-templates";
 import { EmailPreview } from "./email-preview";
 import { PagedList } from "./paged-list";
 import { Popup } from "./popup";
-import { styledBox, StyledSetting } from "./text-tools";
+import { StyledSetting, styledText } from "./text-tools";
 
 type Draft = { subject: string; message: string; audience: Audience };
 type Props = {
@@ -285,7 +285,7 @@ function Writer({ formId, about, questions, codes, draft, onChange, onClose, onM
         <input id={`${id}-subject`} className="control" maxLength={BLAST_TEXT.subject} placeholder="The venue has changed" value={subject} onChange={(e) => change({ subject: e.target.value })} />
       </div>
       <div className="space-y-2">
-        <StyledSetting label="Message" lists>{(box) => <textarea id={box} rows={7} className="control" maxLength={BLAST_TEXT.message} value={message} onChange={(e) => change({ message: e.target.value })} {...styledBox} />}</StyledSetting>
+        <StyledSetting label="Message" lists>{(box) => <textarea id={box} rows={7} className="control" maxLength={BLAST_TEXT.message} value={message} onChange={(e) => change({ message: e.target.value })} {...styledText} />}</StyledSetting>
         <p className="text-dim">Start a line with - for a list, 1. for a numbered one, or ## for a heading. Leave an empty line between paragraphs.</p>
       </div>
       <EmailPreview html={html} />

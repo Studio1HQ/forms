@@ -44,7 +44,7 @@ const DARK = { page: NIGHT, card: "#24231f", ink: "#ffffff", dim: "#aaa8a3", hai
 type Colors = typeof LIGHT;
 const FONT = "font-family:'Helvetica Neue',Helvetica,Arial,sans-serif";
 
-/** The words of a form's owner, with their bold, italic and links. */
+/** The words of a form's owner, with their styles and links. */
 const styled = (text: string, c: Colors) =>
   styledRuns(text)
     .map((run) => {
@@ -52,6 +52,7 @@ const styled = (text: string, c: Colors) =>
       if (run.code) shown = `<code style="font-family:ui-monospace,Menlo,Consolas,monospace">${shown}</code>`;
       if (run.italic) shown = `<em>${shown}</em>`;
       if (run.bold) shown = `<strong style="font-weight:600">${shown}</strong>`;
+      if (run.underline && !run.href) shown = `<u>${shown}</u>`;
       return run.href ? `<a href="${escape(run.href)}" style="color:${c.ink};text-decoration:underline">${shown}</a>` : shown;
     })
     .join("");

@@ -235,7 +235,6 @@
   overflow-y: auto;
   border-radius: 0 0 1rem 1rem;
   background: var(--raised);
-  scrollbar-width: none;
 }
 .languages li button {
   display: flex;

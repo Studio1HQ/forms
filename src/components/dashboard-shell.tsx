@@ -1,25 +1,30 @@
 "use client";
 
-import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen, Trash2 } from "lucide-react";
+import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { authClient, settle } from "@/lib/auth-client";
 import { orgLabel } from "@/lib/org-label";
-import type { Sidebar, SidebarForm } from "@/lib/sidebar";
+import type { ListedForm, Sidebar, SidebarForm } from "@/lib/sidebar";
+import { under } from "@/lib/under";
+import { useCopyForm } from "@/lib/use-copy-form";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
 import { DeleteDialog } from "./delete-dialog";
 import { Going } from "./going";
 import { HelpMenu } from "./help-menu";
+import { MenuItem } from "./menu-item";
+import menuStyles from "./menu.module.css";
 import { OrgMark } from "./org-mark";
+import { Phosphor } from "./phosphor";
 import { PlanBadge } from "./plan-badge";
 import { Wordmark } from "./wordmark";
 
 const ICONS = {
   new: SquarePen,
   overview: LayoutList,
-  trash: Trash2,
   back: ChevronLeft,
   settings: Settings,
   profile: CircleUserRound,
@@ -93,9 +98,9 @@ function Orgs({ forms }: { forms: Promise<Sidebar> }) {
   ));
 }
 
-type ListProps = { query: string; path: string; onDelete: (form: SidebarForm) => void };
+type ListProps = { query: string; path: string; onMore: (event: MouseEvent<HTMLButtonElement>, form: ListedForm) => void };
 
-function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps & { sidebar: Sidebar }) {
+function Forms({ sidebar: { groups, shared }, query, path, onMore }: ListProps & { sidebar: Sidebar }) {
   const matches = (form: SidebarForm) => form.title.toLowerCase().includes(query.trim().toLowerCase());
   const total = shared.length + groups.reduce((sum, group) => sum + group.forms.length, 0);
   const shown = groups.map((group) => ({ ...group, forms: group.forms.filter(matches) })).filter((group) => group.forms.length > 0);
@@ -117,15 +122,15 @@ function Forms({ sidebar: { groups, shared }, query, path, onDelete }: ListProps
           </h2>
           <ul>
             {group.forms.map((form) => (
-              <li key={form.id} className={form.canDelete ? styles.item : undefined}>
+              <li key={form.id} className={form.canCopy ? styles.item : undefined}>
                 <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
                   <span className={styles.name}>{form.title}</span>
                   <span className={styles.meta}>{detail(form)}</span>
                   <Going />
                 </Link>
-                {form.canDelete && (
-                  <button type="button" aria-label={`Delete ${form.title}`} title="Delete" onClick={() => onDelete(form)}>
-                    <Icon name="trash" />
+                {form.canCopy && (
+                  <button type="button" aria-label={`More for ${form.title}`} title="More" popoverTarget="form-menu" onClick={(e) => onMore(e, form)}>
+                    <Phosphor name="dots-three" />
                   </button>
                 )}
               </li>
@@ -207,9 +212,25 @@ export function DashboardShell({
     if (link && new URL(link.href).pathname === path) setSidebar("auto");
   }
   const [query, setQuery] = useState("");
-  const [deleting, setDeleting] = useState<SidebarForm | null>(null);
+  /** The form whose menu is open, or was last. */
+  const [chosen, setChosen] = useState<ListedForm | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { copy, copying, problem, forget } = useCopyForm();
+  const menu = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const list: ListProps = { query, path, onDelete: setDeleting };
+  const list: ListProps = {
+    query,
+    path,
+    onMore(event, form) {
+      // Open for another form, it stays open and moves here.
+      if (chosen?.id !== form.id && menu.current!.matches(":popover-open")) event.preventDefault();
+      flushSync(() => {
+        setChosen(form);
+        forget();
+      });
+      under(event.currentTarget, menu.current!, 0);
+    },
+  };
   const initials = user.name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
   useEffect(() => {
@@ -222,6 +243,11 @@ export function DashboardShell({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Stays open while a form is copied, until the copy is there.
+  useEffect(() => {
+    if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
+  }, [path]);
 
   async function logout() {
     await settle(authClient.signOut());
@@ -377,19 +403,30 @@ export function DashboardShell({
           </div>
         </aside>
       )}
-      {deleting && (
+      <div ref={menu} id="form-menu" popover="auto" data-theme="light" className={menuStyles.menu}>
+        <button type="button" disabled={copying} onClick={() => copy(chosen!.id)}>
+          <Phosphor name="copy-simple" /> {copying ? "Copying…" : "Make a copy"}
+        </button>
+        {chosen?.canDelete && <MenuItem icon="trash" label="Delete" danger onPick={() => setDeleting(true)} />}
+        {problem && (
+          <p role="alert" className="max-w-56 text-bad">
+            {problem}
+          </p>
+        )}
+      </div>
+      {deleting && chosen && (
         <DeleteDialog
-          form={deleting}
-          onClose={() => setDeleting(null)}
+          form={chosen}
+          onClose={() => setDeleting(false)}
           onDeleted={() => {
             // The next page shows the kept list first, and the deleted form must not come back in it.
             if (lastForms) {
               const { groups, shared } = lastForms.sidebar;
-              const kept = <T extends SidebarForm>(forms: T[]) => forms.filter((form) => form.id !== deleting.id);
+              const kept = <T extends SidebarForm>(forms: T[]) => forms.filter((form) => form.id !== chosen.id);
               lastForms = { ...lastForms, sidebar: { groups: groups.map((group) => ({ ...group, forms: kept(group.forms) })), shared: kept(shared) } };
             }
-            setDeleting(null);
-            if (path.startsWith(`/forms/${deleting.id}`)) router.push("/dashboard");
+            setDeleting(false);
+            if (path.startsWith(`/forms/${chosen.id}`)) router.push("/dashboard");
             router.refresh();
           }}
         />

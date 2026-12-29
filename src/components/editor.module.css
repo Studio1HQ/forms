@@ -67,11 +67,10 @@
     margin-inline: -1rem;
     padding-inline: 1rem;
     overflow-x: auto;
-    scrollbar-width: none;
   }
   .ideas > button {
     flex: none;
-    max-width: 85%;
+    max-width: max(85%, 17.5rem);
   }
 }
 
@@ -261,7 +260,6 @@ button.card:hover {
   background: transparent;
   field-sizing: content;
   resize: none;
-  scrollbar-width: none;
 }
 .plain::placeholder {
   color: var(--muted);
@@ -396,14 +394,14 @@ button.card:hover {
   align-items: flex-start;
   gap: 0.625rem;
 }
-.option > :is(textarea, span) {
+.option :is(textarea, span) {
   padding-top: 0.375rem;
 }
 /* The circle, square or number is centred on that line, whatever its size. */
 .option > span:first-child {
   height: calc(1lh + 0.375rem);
 }
-.option > textarea {
+.option textarea {
   min-width: 0;
 }
 .option > button {

@@ -2,7 +2,7 @@ import type { ComponentProps, CSSProperties } from "react";
 import styles from "./icon-button.module.css";
 import { SilverIcon, type IconName } from "./silver";
 
-type Props = Omit<ComponentProps<"button">, "children" | "className"> & { icon: IconName; name: string; tone?: string; side?: "left" };
+type Props = Omit<ComponentProps<"button">, "children" | "className"> & { icon: IconName; name: string; tone?: string; side?: "left" | "end" };
 
 /** Gives a tool a colour: a pale tint of it shows behind the icon on hover. */
 export const toned = (tone: string) => ({ "data-toned": true, style: { "--tone": tone } as CSSProperties });

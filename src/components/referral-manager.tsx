@@ -142,8 +142,11 @@ export function ReferralManager({ formId, slug, initial, direct, starred, questi
             <div className="min-w-0 flex-1 basis-48">
               <p className="truncate font-medium">{r.name}</p>
               <p className="text-sm text-dim">
-                {r.code}
-                {!r.active && " (paused)"} · {opened(r.opens)}
+                <span className="whitespace-nowrap">
+                  {r.code}
+                  {!r.active && " (paused)"} ·
+                </span>{" "}
+                <span className="whitespace-nowrap">{opened(r.opens)}</span>
               </p>
             </div>
             <Link href={`/forms/${formId}/responses?from=${r.id}`} className="text-link py-2 text-sm tabular-nums">

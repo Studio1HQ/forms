@@ -14,7 +14,6 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
 }
 .scroll:focus-visible {
   outline-offset: -2px;
@@ -99,7 +98,6 @@
   font-size: 0.9375rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
-  scrollbar-width: none;
   text-wrap: pretty;
 }
 .about p:first-child {
@@ -361,7 +359,6 @@
   padding: 0.5rem 1.5rem 1.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
 }
 .panel header {
   display: grid;

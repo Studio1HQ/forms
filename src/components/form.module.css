@@ -81,7 +81,6 @@ button > .banner,
 }
 :global(html):has(.embed) {
   background: var(--night);
-  scrollbar-width: thin;
 }
 :global(html):has(.page[data-page="light"]) {
   background: #fff;
@@ -459,12 +458,17 @@ button > .banner,
   z-index: 2;
   outline: 3px solid var(--ring);
 }
-/* Wide grids scroll inside their own box. */
+/* Wide grids scroll inside their own box. A shade marks a side with more columns: two covers that scroll along hide it at the ends. */
 .gridBox {
+  --shade: color-mix(in srgb, var(--edge) 45%, transparent);
   overflow-x: auto;
   border: 1px solid var(--edge);
   border-radius: 0.25rem;
-  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--solid) 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(to left, var(--solid) 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 1.25rem 100% no-repeat,
+    linear-gradient(to left, var(--shade), transparent) right / 1.25rem 100% no-repeat;
 }
 .grid {
   width: 100%;

@@ -6,7 +6,7 @@ import { confirmationFor } from "@/lib/email-templates";
 import { confirmationOf, emailsOf, MOST_NOTICES, normalizeDoc, type FormDoc } from "@/lib/form";
 import styles from "./editor.module.css";
 import { EmailPreview } from "./email-preview";
-import { styledBox, StyledSetting } from "./text-tools";
+import { StyledSetting, styledText } from "./text-tools";
 
 type Emails = NonNullable<FormDoc["emails"]>;
 type Props = { formId: string; doc: FormDoc; plan: { unbranded: boolean; doneLink: boolean }; onChange: (emails: Emails) => void };
@@ -81,7 +81,7 @@ function Writer({ formId, doc, plan, emails, onChange }: Props & { emails: Email
         </label>
         <input id={`${id}-title`} {...words("title", 200)} />
       </div>
-      <StyledSetting label="Email message" lists>{(box) => <textarea id={box} rows={6} {...words("message", 2000)} {...styledBox} />}</StyledSetting>
+      <StyledSetting label="Email message" lists>{(box) => <textarea id={box} rows={6} {...words("message", 2000)} {...styledText} />}</StyledSetting>
       <p className="text-dim">Start a line with - for a list, 1. for a numbered one, or ## for a heading. Leave an empty line between paragraphs.</p>
       <EmailPreview html={confirmationFor(normalizeDoc(doc), plan).html} />
       <div className="flex flex-wrap items-center gap-3">

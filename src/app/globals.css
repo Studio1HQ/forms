@@ -62,10 +62,13 @@
 html {
   background: var(--night);
 }
-/* Pages and text boxes scroll without showing a bar. */
-html,
-textarea {
+/* Everything scrolls without showing a bar. */
+* {
   scrollbar-width: none;
+}
+/* The same for Safari before 18.2. */
+::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -84,6 +87,11 @@ body {
   summary,
   select {
     cursor: pointer;
+  }
+  /* No lonely word on the last line. */
+  p,
+  li {
+    text-wrap-style: pretty;
   }
 }
 
@@ -112,6 +120,9 @@ body {
   }
   .control::placeholder {
     color: var(--muted);
+  }
+  .control:placeholder-shown {
+    text-overflow: ellipsis;
   }
   .control:hover {
     border-color: var(--muted);

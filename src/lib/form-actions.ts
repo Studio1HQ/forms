@@ -1,6 +1,6 @@
 import "server-only";
-import { randomBytes, randomInt } from "node:crypto";
-import { and, count, eq, isNull, or, sql } from "drizzle-orm";
+import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { cleanCode, closesOf, endedBy, isReferralCode, normalizeDoc, publishProblems, reposOf, type FormDoc } from "./form";
 import { findRepo } from "./github";
@@ -8,13 +8,39 @@ import { findRepo } from "./github";
 type Form = typeof schema.forms.$inferSelect;
 type Status = Form["status"];
 
+const newSlug = () => randomBytes(8).toString("base64url");
+
 export async function createForm(ownerId: string, doc: FormDoc, suggestions: string[] = []): Promise<Form> {
   const db = await getDb();
-  const [form] = await db
-    .insert(schema.forms)
-    .values({ ownerId, slug: randomBytes(8).toString("base64url"), doc, suggestions })
-    .returning();
+  const [form] = await db.insert(schema.forms).values({ ownerId, slug: newSlug(), doc, suggestions }).returning();
   return form;
+}
+
+/** Makes a draft with the same questions, look and settings. Responses, referral codes, viewers and connections stay with the first form. */
+export async function copyForm(form: Form, ownerId: string, orgId: string | null): Promise<Form> {
+  const { banners, forms } = schema;
+  return (await getDb()).transaction(async (tx) => {
+    // The copy gets pictures of its own, or it would lose them when the first form is deleted.
+    const text = JSON.stringify(form.doc);
+    const ids = [...new Set(text.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi))];
+    const found = ids.length ? await tx.select({ id: banners.id }).from(banners).where(inArray(banners.id, ids)) : [];
+    const pictures = found.map(({ id }) => ({ from: id, to: randomUUID() }));
+    const doc: FormDoc = JSON.parse(pictures.reduce((copy, { from, to }) => copy.replaceAll(from, to), text));
+
+    const { at, ...closes } = closesOf(doc);
+    const closed = endedBy({ doc, responses: 0 }) === "date";
+    // The database refuses half an emoji, so a name isn't cut inside one.
+    const title = `Copy of ${doc.title}`.slice(0, 200).replace(/[\uD800-\uDBFF]$/, "");
+    const [copy] = await tx
+      .insert(forms)
+      .values({ ownerId, orgId, slug: newSlug(), suggestions: form.suggestions, doc: normalizeDoc({ ...doc, title, closes: closed ? closes : { at, ...closes } }) })
+      .returning();
+    if (pictures.length) {
+      const pairs = sql.join(pictures.map(({ from, to }) => sql`(${from}::uuid, ${to}::uuid)`), sql`, `);
+      await tx.execute(sql`insert into banners (id, form_id, jpeg) select pair.id, ${copy.id}::uuid, banners.jpeg from banners join (values ${pairs}) as pair (old, id) on pair.old = banners.id`);
+    }
+    return copy;
+  });
 }
 
 /** Star checks compare names, so store every repository under its current one. */

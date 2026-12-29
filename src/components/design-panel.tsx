@@ -106,7 +106,7 @@ export function DesignPanel({ formId, title, design, making = false, onChange }:
             value={idea}
             onChange={(e) => setIdea(e.target.value)}
           />
-          <p tabIndex={0} role="group" aria-label="Prompt" className="max-h-40 overflow-y-auto border-t border-hair bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-dim [scrollbar-width:none]">
+          <p tabIndex={0} role="group" aria-label="Prompt" className="max-h-40 overflow-y-auto border-t border-hair bg-raised px-4 py-3 text-[0.8125rem] leading-relaxed whitespace-pre-line text-dim">
             {prompt}
           </p>
           <div className="flex justify-end border-t border-hair p-2">

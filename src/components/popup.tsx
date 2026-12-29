@@ -26,7 +26,7 @@ export function Popup({ title, close = "Done", onClose, children }: { title: str
           </button>
         </div>
         {/* "relative" keeps hidden labels in here. Without it they stretch the window, and the title scrolls away when one gets the focus. */}
-        <div className="relative min-h-0 space-y-5 overflow-y-auto p-6 [scrollbar-width:none]">{children}</div>
+        <div className="relative min-h-0 space-y-5 overflow-y-auto p-6">{children}</div>
       </div>
     </dialog>
   );

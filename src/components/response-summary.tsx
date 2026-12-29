@@ -120,7 +120,7 @@ function People({ people: list, total, more }: { people: Person[]; total: number
               <b>
                 {p.name || p.email || "No name given"} <Repeat sent={p.sent} />
               </b>
-              {emails && <span>{p.name && p.email}</span>}
+              {emails && <span title={p.name && p.email}>{p.name && p.email}</span>}
               <LocalTime at={p.at} />
             </Link>
           </li>
