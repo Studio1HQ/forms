@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, ChevronLeft, CircleUserRound, CreditCard, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen } from "lucide-react";
+import { Building2, Check, ChevronLeft, CircleUserRound, CreditCard, Funnel, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -34,6 +34,8 @@ const ICONS = {
   plans: CreditCard,
   ask: MessageSquareText,
   search: Search,
+  filter: Funnel,
+  check: Check,
   sidebar: PanelLeft,
   logout: LogOut,
 };
@@ -70,6 +72,8 @@ const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.
  * the next page shows until its own list arrives. Only the browser fills it in.
  */
 let lastForms: { email: string; sidebar: Sidebar } | null = null;
+/** Which part of that list was last chosen, for the next page as well. Only the browser changes it. */
+let lastFilter = "all";
 
 /** Whether one of these forms has ever been published. Until then, plans and what is new can wait. */
 const hasPublished = ({ groups }: Sidebar) => groups.some((group) => group.forms.some((form) => form.status !== "draft"));
@@ -98,28 +102,78 @@ function Orgs({ forms }: { forms: Promise<Sidebar> }) {
   ));
 }
 
-type ListProps = { query: string; path: string; onMore: (event: MouseEvent<HTMLButtonElement>, form: ListedForm) => void };
+/** A part of the list: "all", "" for their own forms, the id of an organization, or "shared". */
+type Choice = { id: string; label: string; mark: ReactNode };
 
-function Forms({ sidebar: { groups, shared }, query, path, onMore }: ListProps & { sidebar: Sidebar }) {
+/** What this person can choose from: their own forms, and every organization they made or joined. */
+const choicesIn = ({ groups, shared }: Sidebar): Choice[] => [
+  { id: "all", label: "All forms", mark: <Phosphor name="files" /> },
+  ...groups.map((group) =>
+    group.id
+      ? { id: group.id, label: orgLabel(group.name), mark: <OrgMark org={group} size={18} /> }
+      : { id: "", label: "Personal", mark: <Phosphor name="file-text" /> },
+  ),
+  ...(shared.length > 0 ? [{ id: "shared", label: "Shared with you", mark: <Phosphor name="users-three" /> }] : []),
+];
+
+type ListProps = {
+  query: string;
+  path: string;
+  filter: string;
+  onFilter: (event: MouseEvent<HTMLButtonElement>, choices: Choice[]) => void;
+  onMore: (event: MouseEvent<HTMLButtonElement>, form: ListedForm) => void;
+};
+
+/** Which of them is chosen. Someone who has left the organization they chose sees everything again. */
+const chosenFrom = (choices: Choice[], filter: string) => choices.find(({ id }) => id === filter) ?? choices[0];
+
+/** Beside the title. Someone with only their own forms has nothing to choose, so they don't see it. */
+function Filter({ sidebar, filter, onFilter }: ListProps & { sidebar: Sidebar }) {
+  const choices = choicesIn(sidebar);
+  const chosen = chosenFrom(choices, filter);
+  return (
+    choices.length > 2 && (
+      <button
+        type="button"
+        className={styles.icon}
+        aria-label={`Filter forms: ${chosen.label}`}
+        title={`Filter: ${chosen.label}`}
+        data-on={chosen.id !== "all" || undefined}
+        popoverTarget="form-filter"
+        onClick={(e) => onFilter(e, choices)}
+      >
+        <Icon name="filter" />
+      </button>
+    )
+  );
+}
+
+function Forms({ sidebar, query, path, filter, onMore }: ListProps & { sidebar: Sidebar }) {
+  const chosen = chosenFrom(choicesIn(sidebar), filter).id;
+  const searching = query.trim() !== "";
+  // A search looks through everything, so that a form is found whatever was chosen before.
+  const shows = (id: string) => searching || chosen === "all" || chosen === id;
   const matches = (form: SidebarForm) => form.title.toLowerCase().includes(query.trim().toLowerCase());
-  const total = shared.length + groups.reduce((sum, group) => sum + group.forms.length, 0);
-  const shown = groups.map((group) => ({ ...group, forms: group.forms.filter(matches) })).filter((group) => group.forms.length > 0);
-  const shownShared = shared.filter(matches);
+  const groups = sidebar.groups
+    .filter(({ id }) => shows(id))
+    .map((group) => ({ ...group, forms: group.forms.filter(matches) }))
+    // An organization is named before it has a form. Their own forms come right under the title.
+    .filter(({ id, forms }) => forms.length > 0 || (id !== "" && !searching));
+  const shared = shows("shared") ? sidebar.shared.filter(matches) : [];
+  const none = shared.length === 0 && groups.every(({ forms }) => forms.length === 0);
+  const anywhere = sidebar.shared.length > 0 || sidebar.groups.some(({ forms }) => forms.length > 0);
   return (
     <>
-      {total > 0 && shown.length + shownShared.length === 0 && <p>No forms match your search.</p>}
-      {(query.trim() ? shown : groups).map((group) => (
-        <div key={group.id} className={styles.group}>
-          <h2>
-            {group.id ? (
+      {groups.map((group) => (
+        <div key={group.id}>
+          {group.id !== "" && (
+            <h2>
               <Link href={`${ORGS}?org=${group.id}`}>
                 <OrgMark org={group} size={16} />
                 <span className={styles.name}>{orgLabel(group.name)}</span>
               </Link>
-            ) : (
-              group.name
-            )}
-          </h2>
+            </h2>
+          )}
           <ul>
             {group.forms.map((form) => (
               <li key={form.id} className={form.canCopy ? styles.item : undefined}>
@@ -138,11 +192,11 @@ function Forms({ sidebar: { groups, shared }, query, path, onMore }: ListProps &
           </ul>
         </div>
       ))}
-      {shownShared.length > 0 && (
-        <div className={styles.group}>
+      {shared.length > 0 && (
+        <div>
           <h2>Shared with you</h2>
           <ul>
-            {shownShared.map((form) => (
+            {shared.map((form) => (
               <li key={form.id}>
                 <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
                   <span className={styles.name}>{form.title}</span>
@@ -154,9 +208,12 @@ function Forms({ sidebar: { groups, shared }, query, path, onMore }: ListProps &
           </ul>
         </div>
       )}
+      {none && (searching ? anywhere && <p>No forms match your search.</p> : chosen !== "all" && <p>No forms yet.</p>)}
     </>
   );
 }
+
+const FreshFilter = ({ arriving, ...list }: ListProps & { arriving: Promise<Sidebar> }) => <Filter sidebar={use(arriving)} {...list} />;
 
 /** Waits for this page's list, and keeps it for the next page. */
 function FreshForms({ arriving, email, ...list }: ListProps & { arriving: Promise<Sidebar>; email: string }) {
@@ -212,15 +269,29 @@ export function DashboardShell({
     if (link && new URL(link.href).pathname === path) setSidebar("auto");
   }
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState(lastFilter);
+  /** What the filter offered when it was last opened. */
+  const [choices, setChoices] = useState<Choice[]>([]);
+  const picked = choices.some(({ id }) => id === filter) ? filter : "all";
   /** The form whose menu is open, or was last. */
   const [chosen, setChosen] = useState<ListedForm | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { copy, copying, problem, forget } = useCopyForm();
   const menu = useRef<HTMLDivElement>(null);
+  const filterMenu = useRef<HTMLDivElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  /** What the last page listed, until this page's own list arrives. */
+  const kept = lastForms?.email === user.email ? lastForms.sidebar : null;
   const list: ListProps = {
     query,
     path,
+    filter,
+    onFilter(event, offered) {
+      // Drawn first, because its size decides where it goes.
+      flushSync(() => setChoices(offered));
+      under(event.currentTarget, filterMenu.current!, 0);
+    },
     onMore(event, form) {
       // Open for another form, it stays open and moves here.
       if (chosen?.id !== form.id && menu.current!.matches(":popover-open")) event.preventDefault();
@@ -367,9 +438,18 @@ export function DashboardShell({
             </Link>
           </nav>
           <section className={styles.list} aria-label="Forms">
-            <Suspense fallback={lastForms?.email === user.email ? <Forms sidebar={lastForms.sidebar} {...list} /> : <FormsLoading />}>
-              <FreshForms arriving={forms} email={user.email} {...list} />
-            </Suspense>
+            <div className={styles.listTop}>
+              <h2>Your forms</h2>
+              <Suspense fallback={kept && <Filter sidebar={kept} {...list} />}>
+                <FreshFilter arriving={forms} {...list} />
+              </Suspense>
+            </div>
+            {/* This is what scrolls, so it stays while the forms in it are replaced by newer ones. */}
+            <div ref={rows} className={styles.rows}>
+              <Suspense fallback={kept ? <Forms sidebar={kept} {...list} /> : <FormsLoading />}>
+                <FreshForms arriving={forms} email={user.email} {...list} />
+              </Suspense>
+            </div>
           </section>
           <div className={styles.account}>
             <div className={styles.person}>
@@ -413,6 +493,25 @@ export function DashboardShell({
             {problem}
           </p>
         )}
+      </div>
+      <div ref={filterMenu} id="form-filter" popover="auto" data-theme="light" className={`${menuStyles.menu} ${styles.choices}`}>
+        {choices.map(({ id, label, mark }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === picked}
+            onClick={() => {
+              filterMenu.current!.hidePopover();
+              rows.current!.scrollTop = 0;
+              lastFilter = id;
+              setFilter(id);
+            }}
+          >
+            {mark}
+            <span className={styles.name}>{label}</span>
+            {id === picked && <Icon name="check" />}
+          </button>
+        ))}
       </div>
       {deleting && chosen && (
         <DeleteDialog
