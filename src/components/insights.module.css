@@ -181,6 +181,55 @@
   background: none;
   opacity: 0.35;
 }
+/* What each referral code brought. On phones each takes two lines: the name, then its numbers with their words. */
+.linkNames {
+  display: none;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.links {
+  min-height: calc(var(--rows, 0) * 3.75rem);
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+.links li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+  align-content: center;
+  height: 3.75rem;
+  border-top: 1px solid var(--hair);
+}
+.links li > span {
+  flex: 0 0 100%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.links span small {
+  margin-left: 0.5rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.links b,
+.links em {
+  color: var(--dim);
+  font-size: 0.8125rem;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.links :is(b, em) small {
+  font-size: inherit;
+}
+.note {
+  margin-top: 0.75rem;
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
 /* The newest views. On phones each takes two lines, with the place under the source and the device under the time. */
 .names {
   display: none;
@@ -304,6 +353,47 @@
   .live em svg {
     width: 1.125rem;
     height: 1.125rem;
+  }
+}
+@container (min-width: 36rem) {
+  .linkNames,
+  .links li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 5rem 6rem 4rem;
+    gap: 0 1rem;
+    align-items: center;
+  }
+  .linkNames {
+    margin-top: 0.75rem;
+    padding-bottom: 0.5rem;
+  }
+  .linkNames > :not(:first-child),
+  .links :is(b, em) {
+    text-align: right;
+  }
+  .links {
+    min-height: calc(var(--rows, 0) * 2.75rem);
+    margin-top: 0;
+  }
+  .links li {
+    height: 2.75rem;
+  }
+  .links b {
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 560;
+  }
+  .links em {
+    font-size: 0.875rem;
+  }
+  /* The columns have names here, so the words stay for screen readers only. */
+  .links :is(b, em) small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 @container (min-width: 44rem) {

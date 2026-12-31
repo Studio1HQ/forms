@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
-import { opened, registered } from "@/lib/referrers";
+import { opened, rate, registered } from "@/lib/referrers";
 import { useSubmitType } from "@/lib/use-ready";
 import { CopyButton } from "./copy-button";
 import editor from "./editor.module.css";
@@ -147,6 +147,8 @@ export function ReferralManager({ formId, slug, initial, direct, starred, questi
                   {!r.active && " (paused)"} ·
                 </span>{" "}
                 <span className="whitespace-nowrap">{opened(r.opens)}</span>
+                {/* Typed codes can bring more registrations than opens. A rate says nothing then. */}
+                {r.registrations > 0 && r.registrations <= r.opens && <span className="whitespace-nowrap"> · {rate(r.registrations, r.opens)} registered</span>}
               </p>
             </div>
             <Link href={`/forms/${formId}/responses?from=${r.id}`} className="text-link py-2 text-sm tabular-nums">

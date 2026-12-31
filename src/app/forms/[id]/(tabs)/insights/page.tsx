@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import charts from "@/components/charts.module.css";
 import { CopyButton } from "@/components/copy-button";
@@ -13,6 +14,7 @@ import { ViewsChart } from "@/components/views-chart";
 import { percent } from "@/lib/chart-image";
 import { statusNow } from "@/lib/form";
 import { openEditableForm } from "@/lib/open-form";
+import { rate, type LinkRow } from "@/lib/referrers";
 import { insights, RANGES, SLOT, type Range, type Share } from "@/lib/views";
 
 export const metadata: Metadata = { title: "Insights" };
@@ -23,6 +25,7 @@ const DEVICES = { Computer: "laptop", Phone: "device-mobile", Tablet: "device-ta
 /** Lines on one page of a list. */
 const SHOWN = 6;
 const SHOWN_LIVE = 8;
+const SHOWN_LINKS = 10;
 
 /** "3m ago", "2h ago" or "5d ago". */
 function ago(at: Date, now: number) {
@@ -54,6 +57,55 @@ function Shares({ title, list, of, icon }: { title: string; list: Share[]; of: n
           </li>
         ))}
       </PagedList>
+    </section>
+  );
+}
+
+/**
+ * What each referral code brought in the period: opens of its link, registrations, and the part of the opens that registered.
+ * On a phone the numbers go under the name with their words. On a wide page the words are the names of the columns.
+ */
+function Links({ rows, formId, period }: { rows: LinkRow[]; formId: string; period: string }) {
+  if (!rows.length) return null;
+  return (
+    <section className={styles.card}>
+      <div className={styles.top}>
+        <h2>Referrals</h2>
+        <Link href={`/forms/${formId}/referrals`} className="text-link text-sm">
+          Manage codes
+        </Link>
+      </div>
+      <div className={styles.linkNames} aria-hidden="true">
+        <span>Person or community</span>
+        <span>Opens</span>
+        <span>Registered</span>
+        <span>Rate</span>
+      </div>
+      <PagedList name="Referrals" className={styles.links} size={SHOWN_LINKS}>
+        {rows.map((row) => (
+          <li key={row.id ?? "none"}>
+            <span title={row.code ? `${row.name} (${row.code})` : row.name}>
+              {row.name}
+              {row.code && <small>{row.code}</small>}
+            </span>
+            <b>
+              {number.format(row.opens)}
+              <small> {row.opens === 1 ? "open" : "opens"}</small>
+            </b>
+            <b>
+              {number.format(row.registrations)}
+              <small> registered</small>
+            </b>
+            <em>
+              {rate(row.registrations, row.opens) || "–"}
+              <small> rate</small>
+            </em>
+          </li>
+        ))}
+      </PagedList>
+      {rows.some((row) => row.registrations > row.opens) && (
+        <p className={styles.note}>Where more people registered than opened the link in the {period}, they typed the code, or opened the link earlier.</p>
+      )}
     </section>
   );
 }
@@ -124,6 +176,7 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
                 <Shares title="Devices" list={data.devices} of={totals.inRange} icon={deviceIcon} />
               </div>
             )}
+            <Links rows={data.links} formId={form.id} period={RANGES[range].toLowerCase()} />
             <section className={`${styles.card} ${placed ? "" : styles.placeless}`}>
               <h2>Live traffic</h2>
               <div className={styles.names} aria-hidden="true">
@@ -153,7 +206,6 @@ export default async function InsightsPage({ params, searchParams }: PageProps<"
             </section>
             <div className={styles.more}>
               <Shares title="Cities" list={data.places} of={totals.inRange} />
-              <Shares title="Referral links" list={data.links} of={totals.inRange} />
               <Shares title="UTM sources" list={data.utmSources} of={totals.inRange} icon={(name) => <UtmIcon name={name} />} />
               <Shares title="UTM campaigns" list={data.utmCampaigns} of={totals.inRange} />
             </div>

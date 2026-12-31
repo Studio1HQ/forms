@@ -1,5 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, gt, ne, sql } from "drizzle-orm";
+import { linkRows } from "./referrers";
 import { getDb, onWorkers, schema } from "@/db";
 import { findReferral } from "./forms";
 import { clip, deviceOf, placeName, referrerHost, sourceName, type Device } from "./sources";
@@ -59,7 +60,7 @@ export async function insights(formId: string, range: Range) {
   const recent = and(mine, within(SPAN[range]));
   const since = (span: string) => sql<number>`(count(*) filter (where ${within(span)}))::int`;
 
-  const [[totals], slots, sources, places, utmSources, utmCampaigns, devices, links, live, [{ responses }]] = await Promise.all([
+  const [[totals], slots, sources, places, utmSources, utmCampaigns, devices, opened, live, sent, codes] = await Promise.all([
     db.select({ all: count(), day: since("24 hours"), week: since("7 days"), month: since("30 days"), inRange: since(SPAN[range]) }).from(v).where(mine),
     db
       .select({ slot: sql<number>`floor(extract(epoch from ${v.createdAt}) / ${sql.raw(String(SLOT))})::int`, count: count() })
@@ -71,15 +72,22 @@ export async function insights(formId: string, range: Range) {
     db.select({ label: v.utmSource, count: count() }).from(v).where(and(recent, ne(v.utmSource, ""))).groupBy(v.utmSource),
     db.select({ label: v.utmCampaign, count: count() }).from(v).where(and(recent, ne(v.utmCampaign, ""))).groupBy(v.utmCampaign),
     db.select({ device: v.device, count: count() }).from(v).where(recent).groupBy(v.device),
-    db.select({ label: referrals.name, count: count() }).from(v).innerJoin(referrals, eq(referrals.id, v.referralId)).where(recent).groupBy(referrals.id, referrals.name),
+    // Views and responses are each counted once for all codes, as in listReferrals. Those without a code have no id.
+    db.select({ id: v.referralId, count: count() }).from(v).where(recent).groupBy(v.referralId),
     db
       .select({ id: v.id, referrer: v.referrer, embed: v.embed, city: v.city, region: v.region, country: v.country, device: v.device, createdAt: v.createdAt })
       .from(v)
       .where(mine)
       .orderBy(desc(v.createdAt))
       .limit(LIVE),
-    db.select({ responses: count() }).from(submissions).where(and(eq(submissions.formId, formId), gt(submissions.createdAt, sql`now() - ${SPAN[range]}::interval`))),
+    db
+      .select({ id: submissions.referralId, count: count() })
+      .from(submissions)
+      .where(and(eq(submissions.formId, formId), gt(submissions.createdAt, sql`now() - ${SPAN[range]}::interval`)))
+      .groupBy(submissions.referralId),
+    db.select({ id: referrals.id, name: referrals.name, code: referrals.code }).from(referrals).where(eq(referrals.formId, formId)),
   ]);
+  const responses = sent.reduce((sum, row) => sum + row.count, 0);
 
   // Regions are shown inside the country most visitors are in, and the country's name outside it.
   const byCountry = shares(places.filter((p) => p.country).map((p) => ({ label: p.country, count: p.count })));
@@ -96,7 +104,8 @@ export async function insights(formId: string, range: Range) {
     utmSources: shares(utmSources),
     utmCampaigns: shares(utmCampaigns),
     devices: shares(devices.map((d) => ({ label: DEVICES[d.device], count: d.count }))),
-    links: shares(links),
+    // Only a form that has codes gets the table.
+    links: codes.length ? linkRows(codes, opened, sent) : [],
     live: live.map((row) => ({ id: row.id, source: sourceName(row.referrer, row.embed), place: placeName(row, home), device: DEVICES[row.device], at: row.createdAt })),
   };
 }
