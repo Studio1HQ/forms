@@ -334,6 +334,10 @@ button > .banner,
 .added {
   flex-basis: 100%;
 }
+.added button {
+  display: block;
+  cursor: zoom-in;
+}
 .added img {
   max-width: 12rem;
   max-height: 9rem;

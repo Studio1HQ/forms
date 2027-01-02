@@ -4,7 +4,8 @@ import { Check, FileUp, ImageUp, LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { FILE_ACCEPT, FILE_NAMES } from "@/lib/file-kind";
 import { FILE_BYTES, UPLOAD_DAYS } from "@/lib/form";
-import { fileProblem, uploadAnswer } from "@/lib/picture";
+import { fileProblem, NOT_A_PICTURE, showAnswer, uploadAnswer } from "@/lib/picture";
+import { PicturePopup } from "./picture-popup";
 import styles from "./form.module.css";
 
 type Props = {
@@ -37,7 +38,9 @@ export function PictureAnswer({ fieldId, name, value, onChange, slug, original =
     if (!slug) {
       const problem = original && fileProblem(file);
       if (problem) return setError(problem);
-      setShown({ id: PREVIEW_ID, picture: "", name: file.name });
+      const picture = await showAnswer(file, original);
+      if (picture === null) return setError(NOT_A_PICTURE);
+      setShown({ id: PREVIEW_ID, picture, name: file.name });
       return onChange(PREVIEW_ID);
     }
     setUploading(true);
@@ -62,8 +65,10 @@ export function PictureAnswer({ fieldId, name, value, onChange, slug, original =
       </p>
       {current?.picture && !uploading && (
         <span className={styles.added}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- held in the page, already resized */}
-          <img src={current.picture} alt="" />
+          <PicturePopup src={current.picture} title={current.name} label={`See ${current.name} larger`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- held in the page */}
+            <img src={current.picture} alt="" />
+          </PicturePopup>
         </span>
       )}
       <div className={styles.taskActions}>

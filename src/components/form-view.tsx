@@ -60,6 +60,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
     return field ? { [field.id]: referral } : {};
   };
   const [answers, setAnswers] = useState(blank);
+  /** The newest answers. An upload answers its question some time after it began, and must not undo what was typed since. */
+  const latest = useRef(answers);
   const [stepIndex, setStepIndex] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState(notice ?? "");
@@ -107,6 +109,7 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
         page = Math.min(Number(kept(pageKey)) || 0, open < 0 ? pages.length - 1 : open);
         // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage can't be read while server rendering
         setAnswers(before);
+        latest.current = before;
         setStepIndex(page);
       }
     } catch {
@@ -206,7 +209,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   }
 
   function setAnswer(id: string, value: AnswerValue) {
-    const all = { ...answers, [id]: value };
+    const all = { ...latest.current, [id]: value };
+    latest.current = all;
     setAnswers(all);
     clearError(id);
     keep(draftKey, JSON.stringify(all));
@@ -262,7 +266,8 @@ export function FormView({ doc, slug, embed = false, github: known = { signIn: f
   }
 
   function again() {
-    setAnswers(blank());
+    latest.current = blank();
+    setAnswers(latest.current);
     setErrors({});
     setSent([]);
     setDone(false);

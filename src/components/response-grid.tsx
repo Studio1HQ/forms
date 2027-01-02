@@ -237,8 +237,8 @@ export function ResponseGrid({ formId, columns, rows, children }: Props) {
                   id={`row-${row.id}`}
                   data-open={row.id === open || undefined}
                   onClick={(e) => {
-                    // Links open by themselves, and selected text is being copied.
-                    if (!(e.target as HTMLElement).closest("a") && !getSelection()?.toString()) show(row);
+                    // Links and pictures open by themselves, and selected text is being copied.
+                    if (!(e.target as HTMLElement).closest("a, button, dialog") && !getSelection()?.toString()) show(row);
                   }}
                 >
                   <th scope="row">

@@ -172,11 +172,11 @@
   font-style: normal;
   font-weight: 500;
 }
-.grid td a {
+.grid td :is(a, button) {
   color: #1a5cb8;
   text-decoration: none;
 }
-.grid td a:hover {
+.grid td :is(a, button):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

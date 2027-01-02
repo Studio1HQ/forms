@@ -33,11 +33,18 @@ const dataUrl = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-const NOT_A_PICTURE = "This file can't be used. Choose a JPG, PNG or WebP picture.";
+export const NOT_A_PICTURE = "This file can't be used. Choose a JPG, PNG or WebP picture.";
 const NOT_SENT = "The picture didn't upload. Check your connection and try again.";
 
 /** What is wrong with a file that is to be kept as it is, before it is sent. "" when nothing is. The server checks what is in it. */
 export const fileProblem = (file: File) => (file.size > FILE_BYTES ? `This file is larger than ${FILE_BYTES / 1_000_000} MB. Choose a smaller one.` : file.size ? "" : "This file is empty. Choose another one.");
+
+/** The picture as people see it once it is added, without sending it, for the preview of a form. "" for a file that browsers don't draw. Null when it can't be used. */
+export async function showAnswer(file: File, original = false): Promise<string | null> {
+  if (original) return isDrawn(file.name) ? dataUrl(file) : "";
+  const picture = await toJpeg(file);
+  return picture && dataUrl(picture.blob);
+}
 
 /**
  * Uploads the picture someone answers an upload question with, or with "original" the file as it is. Returns its id and
