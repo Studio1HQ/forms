@@ -34,16 +34,19 @@ const Amount = ({ unit, children }: { unit: string; children: ReactNode }) =>
 /** Every form with its numbers, to search, filter and sort. */
 export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<OverviewForm["status"] | "">("");
+  const [status, setStatus] = useState<OverviewForm["status"] | "archived" | "">("");
   const [sort, setSort] = useState<keyof typeof SORTS>("newest");
   const wanted = query.trim().toLowerCase();
-  const shown = forms.filter((form) => (!status || form.status === status) && `${form.title} ${form.org ? orgLabel(form.org) : ""}`.toLowerCase().includes(wanted)).sort(SORTS[sort].by);
+  const placeOf = (form: OverviewForm) => [form.org && orgLabel(form.org), form.folder].filter(Boolean).join(" · ");
+  // A search finds archived forms too. Otherwise they are only listed when asked for.
+  const listed = (form: OverviewForm) => (status === "archived" ? form.archived : status ? !form.archived && form.status === status : !form.archived || wanted !== "");
+  const shown = forms.filter((form) => listed(form) && `${form.title} ${placeOf(form)}`.toLowerCase().includes(wanted)).sort(SORTS[sort].by);
 
   return (
     <section className={insights.card}>
       <h2>All forms</h2>
       <div className={styles.tools}>
-        <input type="search" className="control" aria-label="Search all forms" placeholder="Search by name or organization" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" className="control" aria-label="Search all forms" placeholder="Search by name, organization or folder" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select className="control" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
           <option value="">Any status</option>
           {Object.entries(STATUS).map(([value, label]) => (
@@ -51,6 +54,7 @@ export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
               {label}
             </option>
           ))}
+          {forms.some((form) => form.archived) && <option value="archived">Archived</option>}
         </select>
         <select className="control" aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
           {Object.entries(SORTS).map(([value, { label }]) => (
@@ -61,7 +65,7 @@ export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
         </select>
       </div>
       {shown.length === 0 ? (
-        <p className="mt-4 text-sm text-dim">No forms match.</p>
+        <p className="mt-4 text-sm text-dim">{wanted || status ? "No forms match." : "All your forms are in the archive. Choose Archived to see them."}</p>
       ) : (
         <>
           <div className={styles.names} aria-hidden="true">
@@ -80,7 +84,7 @@ export function FormsOverview({ forms }: { forms: OverviewForm[] }) {
                   <Link href={`/forms/${form.id}${form.canEdit ? "" : "/responses"}`} title={form.title}>
                     {form.title}
                   </Link>
-                  {form.org && <small title={orgLabel(form.org)}>{orgLabel(form.org)}</small>}
+                  {placeOf(form) && <small title={placeOf(form)}>{placeOf(form)}</small>}
                 </div>
                 <span className={styles.status} data-status={form.status}>
                   {STATUS[form.status]}

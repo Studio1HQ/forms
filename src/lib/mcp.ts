@@ -117,19 +117,19 @@ export function createMcpServer(userId: string, origin: string) {
     "list_forms",
     {
       title: "List forms",
-      description: "Lists this person's forms and those of their organizations, with their status and number of responses.",
+      description: "Lists this person's forms and those of their organizations, with their status, number of responses, and whether they are in the archive.",
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
       const db = await getDb();
       const { forms } = schema;
       const rows = await db
-        .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: forms.responses })
+        .select({ id: forms.id, slug: forms.slug, status: forms.status, doc: forms.doc, responses: forms.responses, archivedAt: forms.archivedAt })
         .from(forms)
         .where(editableBy(userId))
         .orderBy(desc(forms.updatedAt))
         .limit(100);
-      return reply(rows.map((row) => ({ ...summary(row), responses: row.responses })));
+      return reply(rows.map((row) => ({ ...summary(row), responses: row.responses, archived: row.archivedAt !== null })));
     },
   );
 

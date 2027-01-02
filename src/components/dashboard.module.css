@@ -247,7 +247,7 @@
 }
 /* On the inside, where nothing cuts it off. */
 .rows .row,
-.item button,
+.more,
 .listTop .icon {
   outline-offset: -2px;
 }
@@ -275,12 +275,13 @@
 .choices {
   max-width: min(18rem, calc(100vw - 1rem));
   max-height: 60dvh;
+  overflow-y: auto;
 }
 /* The three dots take the place of the status while the row is in use. */
 .item {
   position: relative;
 }
-.item button {
+.more {
   position: absolute;
   top: 50%;
   right: 0.25rem;
@@ -294,12 +295,12 @@
   opacity: 0;
   transform: translateY(-50%);
 }
-.item button:hover {
+.more:hover {
   background: rgb(255 255 255 / 0.16);
   color: #fff;
 }
-.item:hover button,
-.item:focus-within button {
+.item:hover .more,
+.item:focus-within .more {
   opacity: 1;
 }
 .item:hover .meta,
@@ -308,7 +309,7 @@
 }
 /* No hover on touch screens, so both are always there. */
 @media (hover: none) {
-  .item button {
+  .more {
     opacity: 1;
   }
   .item .row {
@@ -317,6 +318,14 @@
   .item .meta {
     visibility: inherit !important;
   }
+}
+/* The forms of a folder, in line with its name. */
+.nested .row {
+  padding-left: 2.125rem;
+}
+.list .empty {
+  padding: 0.25rem 0.625rem 0.375rem 2.125rem;
+  font-size: 0.75rem;
 }
 .list h2 a {
   display: flex;

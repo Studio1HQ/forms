@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import { editableBy, listedStatus, visibleTo } from "./forms";
 import { groupReferrers } from "./referrers";
 
-const { forms, formAdmins, orgs, submissions: s, views: v, referrals: r } = schema;
+const { folders, forms, formAdmins, orgs, submissions: s, views: v, referrals: r } = schema;
 const recent = (column: typeof s.createdAt | typeof v.createdAt) => sql<number>`(count(*) filter (where ${column} > now() - interval '30 days'))::int`;
 
 export type OverviewForm = {
@@ -12,6 +12,9 @@ export type OverviewForm = {
   title: string;
   status: "draft" | "live" | "closed";
   org: string | null;
+  /** Null for people it is only shared with, who don't see the folders. */
+  folder: string | null;
+  archived: boolean;
   responses: number;
   /** Null for people who can't see the form's Insights. */
   views: number | null;
@@ -30,12 +33,15 @@ export async function loadOverview(userId: string) {
       title: sql<string>`forms.doc->>'title'`,
       status: listedStatus,
       org: orgs.name,
+      folder: sql<string | null>`case when ${visibleTo(userId)} then ${folders.name} end`,
+      archived: sql<boolean>`(forms.archived_at is not null and ${visibleTo(userId)} is true)`,
       responses: forms.responses,
       createdAt: forms.createdAt,
       canEdit: sql<boolean>`(${editableBy(userId)} is true)`,
     })
     .from(forms)
     .leftJoin(orgs, eq(orgs.id, forms.orgId))
+    .leftJoin(folders, eq(folders.id, forms.folderId))
     .where(or(visibleTo(userId), inArray(forms.id, shared)))
     .orderBy(desc(forms.createdAt));
 
@@ -55,7 +61,7 @@ export async function loadOverview(userId: string) {
   const opens = new Map(followed.map((row) => [row.id, row.count]));
   const formOf = new Map(rows.map((row) => [row.id, row]));
   const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
-  const having = (status: OverviewForm["status"]) => rows.filter((row) => row.status === status).length;
+  const having = (status: OverviewForm["status"]) => rows.filter((row) => !row.archived && row.status === status).length;
 
   return {
     totals: {
@@ -63,6 +69,7 @@ export async function loadOverview(userId: string) {
       live: having("live"),
       drafts: having("draft"),
       closed: having("closed"),
+      archived: rows.filter((row) => row.archived).length,
       responses: sum(rows.map((row) => row.responses)),
       recentResponses: sum(answered.map((row) => row.recent)),
       views: sum(opened.map((row) => row.all)),

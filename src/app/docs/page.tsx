@@ -44,6 +44,7 @@ export default function Docs() {
                   <li>Make it yours. Click any text to change it, or tell the AI what to change.</li>
                   <li>Press Publish. If something is missing, you see what it is and where. Then copy the form&apos;s link from the window that opens, or later from Share at the top of the form.</li>
                   <li>To start from a form you already have, press the three dots beside it in the sidebar and choose Make a copy. The copy is a draft with the same questions, look and settings. Responses and referral codes stay with the first form.</li>
+                  <li>To keep the list of forms tidy, make folders with the button above it, then press the three dots beside a form and choose Move to folder. Choose Archive there for a form you are done with: it goes to Archived at the end of the list and keeps its responses. Archiving doesn&apos;t close a form, so to end a live one, also press Published and choose Stop taking responses. Take it out of the archive in the same menu. In an organization, everyone sees the same folders and archive, and everyone except viewers can change them.</li>
                   <li>To stop taking responses on a certain date or after a certain number of them, open Settings in the editor and look under &ldquo;Close the form by itself&rdquo;. The date is in your own time zone. To open the form again, change or remove the limit there.</li>
                   <li>To invite people by email, open the Share page and paste their addresses under &ldquo;Invite people by email&rdquo;. Each gets one email with your name and a link to the form. You can invite {MOST_INVITES} people a week, to all your forms together, and anyone can ask not to be invited again.</li>
                   <li>For posters and slides, press Share, choose QR code and download it as a PNG or SVG.</li>
@@ -163,7 +164,7 @@ export default function Docs() {
           {
             id: "overview",
             title: "Overview",
-            body: <p>Press <Link href="/overview">Overview</Link> in the sidebar to see every form you can open, with its status, views, responses, response rate and latest response. You can search, filter and sort them. Below them are the people and communities who sent registrations, over all forms. Views are only shown for forms you can change.</p>,
+            body: <p>Press <Link href="/overview">Overview</Link> in the sidebar to see every form you can open, with its status, views, responses, response rate and latest response. You can search, filter and sort them. Archived forms still count in the totals, and are listed when you search or choose Archived. Below them are the people and communities who sent registrations, over all forms. Views are only shown for forms you can change.</p>,
           },
           {
             id: "insights",

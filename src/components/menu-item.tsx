@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { Phosphor, type PhosphorName } from "./phosphor";
 
 /** A line of a menu, which closes it. */
-export function MenuItem({ icon, label, danger, onPick }: { icon: PhosphorName; label: string; danger?: boolean; onPick: () => void }) {
+export function MenuItem({ icon, label, danger, onPick }: { icon: PhosphorName | Exclude<ReactNode, string>; label: string; danger?: boolean; onPick: () => void }) {
   return (
     <button
       type="button"
@@ -11,7 +12,7 @@ export function MenuItem({ icon, label, danger, onPick }: { icon: PhosphorName; 
         onPick();
       }}
     >
-      <Phosphor name={icon} /> {label}
+      {typeof icon === "string" ? <Phosphor name={icon as PhosphorName} /> : icon} {label}
     </button>
   );
 }

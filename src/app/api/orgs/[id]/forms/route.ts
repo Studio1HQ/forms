@@ -15,7 +15,7 @@ export async function POST(request: Request, context: OrgContext) {
   if (stop) return stop;
   const parsed = body.safeParse(await readJson(request));
   if (!parsed.success) return fail(400, "Choose a form.");
-  const moved = await (await getDb()).update(t).set({ orgId: org.id }).where(and(eq(t.id, parsed.data.formId), eq(t.ownerId, user.id))).returning({ id: t.id });
+  const moved = await (await getDb()).update(t).set({ orgId: org.id, folderId: null }).where(and(eq(t.id, parsed.data.formId), eq(t.ownerId, user.id))).returning({ id: t.id });
   return moved.length ? Response.json({ ok: true }) : fail(404, MISSING);
 }
 
@@ -27,7 +27,7 @@ export async function DELETE(request: Request, context: OrgContext) {
   if (!parsed.success) return fail(400, "Choose a form.");
   const moved = await (await getDb())
     .update(t)
-    .set({ orgId: null })
+    .set({ orgId: null, folderId: null })
     .where(and(eq(t.id, parsed.data.formId), eq(t.orgId, org.id), can(org.role, "manageForms") ? sql`true` : eq(t.ownerId, user.id)))
     .returning({ id: t.id });
   return moved.length ? Response.json({ ok: true }) : fail(404, MISSING);

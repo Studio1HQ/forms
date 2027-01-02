@@ -1,18 +1,21 @@
 "use client";
 
-import { Building2, Check, ChevronLeft, CircleUserRound, CreditCard, Funnel, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen } from "lucide-react";
+import { Archive, ArchiveRestore, Building2, Check, ChevronLeft, CircleUserRound, CreditCard, Folder as FolderIcon, FolderOpen, FolderPlus, Funnel, KeyRound, LayoutList, LogOut, MessageSquareText, PanelLeft, Plus, Search, Settings, SquarePen } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { authClient, settle } from "@/lib/auth-client";
+import { api } from "@/lib/client";
 import { orgLabel } from "@/lib/org-label";
-import type { ListedForm, Sidebar, SidebarForm } from "@/lib/sidebar";
+import type { Folder, Group, ListedForm, Sidebar, SidebarForm } from "@/lib/sidebar";
 import { under } from "@/lib/under";
 import { useCopyForm } from "@/lib/use-copy-form";
 import { NewMark } from "./new-mark";
 import styles from "./dashboard.module.css";
+import { ConfirmDialog } from "./confirm-dialog";
 import { DeleteDialog } from "./delete-dialog";
+import { FolderDialog } from "./folder-dialog";
 import { Going } from "./going";
 import { HelpMenu } from "./help-menu";
 import { MenuItem } from "./menu-item";
@@ -35,6 +38,11 @@ const ICONS = {
   ask: MessageSquareText,
   search: Search,
   filter: Funnel,
+  folder: FolderIcon,
+  folderOpen: FolderOpen,
+  newFolder: FolderPlus,
+  archive: Archive,
+  unarchive: ArchiveRestore,
   check: Check,
   sidebar: PanelLeft,
   logout: LogOut,
@@ -43,6 +51,12 @@ const ICONS = {
 function Icon({ name }: { name: keyof typeof ICONS }) {
   const Glyph = ICONS[name];
   return <Glyph size={18} strokeWidth={2} aria-hidden="true" />;
+}
+
+/** In a menu, between the Phosphor icons: with the same pale filling. */
+function Toned({ name }: { name: keyof typeof ICONS }) {
+  const Glyph = ICONS[name];
+  return <Glyph size={18} strokeWidth={2} fill="currentColor" fillOpacity={0.2} aria-hidden="true" />;
 }
 
 /** The official MCP logo. */
@@ -65,7 +79,8 @@ const SETTINGS: { href: string; label: string; icon: keyof typeof ICONS }[] = [
 ];
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : form.responses ? plural(form.responses, "response") : "Live");
+/** An archived form that still takes responses says so. */
+const detail = (form: SidebarForm & { archived?: boolean }) => (form.status === "draft" ? "Draft" : form.status === "closed" ? "Closed" : form.responses && !form.archived ? plural(form.responses, "response") : "Live");
 
 /**
  * The forms as they last arrived, and whose they are. Every page draws a sidebar of its own, so this is what
@@ -74,6 +89,8 @@ const detail = (form: SidebarForm) => (form.status === "draft" ? "Draft" : form.
 let lastForms: { email: string; sidebar: Sidebar } | null = null;
 /** Which part of that list was last chosen, for the next page as well. Only the browser changes it. */
 let lastFilter = "all";
+/** The folders that were opened or closed, by id. Only the browser changes it. */
+let lastOpened: Record<string, boolean> = {};
 
 /** Whether one of these forms has ever been published. Until then, plans and what is new can wait. */
 const hasPublished = ({ groups }: Sidebar) => groups.some((group) => group.forms.some((form) => form.status !== "draft"));
@@ -121,11 +138,28 @@ type ListProps = {
   path: string;
   filter: string;
   onFilter: (event: MouseEvent<HTMLButtonElement>, choices: Choice[]) => void;
-  onMore: (event: MouseEvent<HTMLButtonElement>, form: ListedForm) => void;
+  opened: Record<string, boolean>;
+  onOpen: (key: string, open: boolean) => void;
+  onMore: (event: MouseEvent<HTMLButtonElement>, form: ListedForm, group: Group) => void;
+  onFolder: (event: MouseEvent<HTMLButtonElement>, folder: Folder) => void;
+  onNewFolder: (groups: Group[], place: string) => void;
 };
 
 /** Which of them is chosen. Someone who has left the organization they chose sees everything again. */
 const chosenFrom = (choices: Choice[], filter: string) => choices.find(({ id }) => id === filter) ?? choices[0];
+
+/** Beside the title. There is nothing to sort before the first form. */
+function NewFolder({ sidebar, filter, onNewFolder }: ListProps & { sidebar: Sidebar }) {
+  const groups = sidebar.groups.filter((group) => group.canEdit);
+  const place = groups.find(({ id }) => id === filter) ?? groups[0];
+  return (
+    groups.some(({ forms }) => forms.length > 0) && (
+      <button type="button" className={styles.icon} aria-label="New folder" title="New folder" onClick={() => onNewFolder(groups, place.id)}>
+        <Icon name="newFolder" />
+      </button>
+    )
+  );
+}
 
 /** Beside the title. Someone with only their own forms has nothing to choose, so they don't see it. */
 function Filter({ sidebar, filter, onFilter }: ListProps & { sidebar: Sidebar }) {
@@ -148,57 +182,113 @@ function Filter({ sidebar, filter, onFilter }: ListProps & { sidebar: Sidebar })
   );
 }
 
-function Forms({ sidebar, query, path, filter, onMore }: ListProps & { sidebar: Sidebar }) {
+/** A row that opens and closes the forms under it. */
+function Fold({ mark, name, count, open, onToggle }: { mark: ReactNode; name: string; count: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className={styles.row} title={name} aria-expanded={open} onClick={onToggle}>
+      {mark}
+      <span className={styles.name}>{name}</span>
+      <span className={styles.meta}>{count}</span>
+    </button>
+  );
+}
+
+function Forms({ sidebar, query, path, filter, opened, onOpen, onMore, onFolder }: ListProps & { sidebar: Sidebar }) {
   const chosen = chosenFrom(choicesIn(sidebar), filter).id;
-  const searching = query.trim() !== "";
+  const wanted = query.trim().toLowerCase();
+  const searching = wanted !== "";
   // A search looks through everything, so that a form is found whatever was chosen before.
   const shows = (id: string) => searching || chosen === "all" || chosen === id;
-  const matches = (form: SidebarForm) => form.title.toLowerCase().includes(query.trim().toLowerCase());
+  const has = (text: string) => text.toLowerCase().includes(wanted);
+  const matches = (form: SidebarForm) => has(form.title);
+  const isOpen = (form: SidebarForm) => path.startsWith(`/forms/${form.id}`);
   const groups = sidebar.groups
     .filter(({ id }) => shows(id))
-    .map((group) => ({ ...group, forms: group.forms.filter(matches) }))
+    .map((group) => {
+      const active = group.forms.filter((form) => !form.archived);
+      return {
+        ...group,
+        // A folder is found by its own name too, with everything in it.
+        folders: group.folders
+          .map((folder) => ({ ...folder, forms: active.filter((form) => form.folderId === folder.id && (has(folder.name) || matches(form))) }))
+          .filter(({ name, forms }) => forms.length > 0 || has(name)),
+        loose: active.filter((form) => !group.folders.some(({ id }) => id === form.folderId) && matches(form)),
+        archived: group.forms.filter((form) => form.archived && matches(form)),
+      };
+    })
     // An organization is named before it has a form. Their own forms come right under the title.
-    .filter(({ id, forms }) => forms.length > 0 || (id !== "" && !searching));
+    .filter(({ id, folders, loose, archived }) => folders.length + loose.length + archived.length > 0 || (id !== "" && !searching));
   const shared = shows("shared") ? sidebar.shared.filter(matches) : [];
-  const none = shared.length === 0 && groups.every(({ forms }) => forms.length === 0);
-  const anywhere = sidebar.shared.length > 0 || sidebar.groups.some(({ forms }) => forms.length > 0);
+  const none = shared.length === 0 && groups.every(({ folders, loose, archived }) => folders.length + loose.length + archived.length === 0);
+  const anywhere = sidebar.shared.length > 0 || sidebar.groups.some(({ forms, folders }) => forms.length + folders.length > 0);
+  // Until someone opens or closes it, a folder is open while it holds the form on the screen.
+  const unfolded = (key: string, forms: SidebarForm[]) => searching || (opened[key] ?? forms.some(isOpen));
+
+  const item = (form: ListedForm, group: Group) => (
+    <li key={form.id} className={form.canEdit ? styles.item : undefined}>
+      <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={isOpen(form) ? "page" : undefined}>
+        <span className={styles.name}>{form.title}</span>
+        <span className={styles.meta}>{detail(form)}</span>
+        <Going />
+      </Link>
+      {form.canEdit && (
+        <button type="button" className={styles.more} aria-label={`More for ${form.title}`} title="More" popoverTarget="form-menu" onClick={(e) => onMore(e, form, group)}>
+          <Phosphor name="dots-three" />
+        </button>
+      )}
+    </li>
+  );
+
   return (
     <>
-      {groups.map((group) => (
-        <div key={group.id}>
-          {group.id !== "" && (
-            <h2>
-              <Link href={`${ORGS}?org=${group.id}`}>
-                <OrgMark org={group} size={16} />
-                <span className={styles.name}>{orgLabel(group.name)}</span>
-              </Link>
-            </h2>
-          )}
-          <ul>
-            {group.forms.map((form) => (
-              <li key={form.id} className={form.canCopy ? styles.item : undefined}>
-                <Link href={`/forms/${form.id}`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
-                  <span className={styles.name}>{form.title}</span>
-                  <span className={styles.meta}>{detail(form)}</span>
-                  <Going />
+      {groups.map((group) => {
+        const archive = `archive ${group.id}`;
+        const archiveOpen = unfolded(archive, group.archived);
+        return (
+          <div key={group.id}>
+            {group.id !== "" && (
+              <h2>
+                <Link href={`${ORGS}?org=${group.id}`}>
+                  <OrgMark org={group} size={16} />
+                  <span className={styles.name}>{orgLabel(group.name)}</span>
                 </Link>
-                {form.canCopy && (
-                  <button type="button" aria-label={`More for ${form.title}`} title="More" popoverTarget="form-menu" onClick={(e) => onMore(e, form)}>
-                    <Phosphor name="dots-three" />
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+              </h2>
+            )}
+            <ul>
+              {group.folders.map(({ id, name, forms }) => {
+                const open = unfolded(id, forms);
+                return (
+                  <li key={id}>
+                    <div className={group.canEdit ? styles.item : undefined}>
+                      <Fold mark={<Icon name={open ? "folderOpen" : "folder"} />} name={name} count={forms.length} open={open} onToggle={() => onOpen(id, !open)} />
+                      {group.canEdit && (
+                        <button type="button" className={styles.more} aria-label={`More for the folder ${name}`} title="More" popoverTarget="folder-menu" onClick={(e) => onFolder(e, { id, name })}>
+                          <Phosphor name="dots-three" />
+                        </button>
+                      )}
+                    </div>
+                    {open && (forms.length > 0 ? <ul className={styles.nested}>{forms.map((form) => item(form, group))}</ul> : <p className={styles.empty}>No forms in this folder.</p>)}
+                  </li>
+                );
+              })}
+              {group.loose.map((form) => item(form, group))}
+              {group.archived.length > 0 && (
+                <li>
+                  <Fold mark={<Icon name="archive" />} name="Archived" count={group.archived.length} open={archiveOpen} onToggle={() => onOpen(archive, !archiveOpen)} />
+                  {archiveOpen && <ul className={styles.nested}>{group.archived.map((form) => item(form, group))}</ul>}
+                </li>
+              )}
+            </ul>
+          </div>
+        );
+      })}
       {shared.length > 0 && (
         <div>
           <h2>Shared with you</h2>
           <ul>
             {shared.map((form) => (
               <li key={form.id}>
-                <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={path.startsWith(`/forms/${form.id}`) ? "page" : undefined}>
+                <Link href={`/forms/${form.id}/responses`} className={styles.row} title={form.title} aria-current={isOpen(form) ? "page" : undefined}>
                   <span className={styles.name}>{form.title}</span>
                   <span className={styles.meta}>{detail(form)}</span>
                   <Going />
@@ -213,7 +303,13 @@ function Forms({ sidebar, query, path, filter, onMore }: ListProps & { sidebar: 
   );
 }
 
-const FreshFilter = ({ arriving, ...list }: ListProps & { arriving: Promise<Sidebar> }) => <Filter sidebar={use(arriving)} {...list} />;
+const Tools = (props: ListProps & { sidebar: Sidebar }) => (
+  <div className="flex">
+    <NewFolder {...props} />
+    <Filter {...props} />
+  </div>
+);
+const FreshTools = ({ arriving, ...list }: ListProps & { arriving: Promise<Sidebar> }) => <Tools sidebar={use(arriving)} {...list} />;
 
 /** Waits for this page's list, and keeps it for the next page. */
 function FreshForms({ arriving, email, ...list }: ListProps & { arriving: Promise<Sidebar>; email: string }) {
@@ -276,6 +372,19 @@ export function DashboardShell({
   /** The form whose menu is open, or was last. */
   const [chosen, setChosen] = useState<ListedForm | null>(null);
   const [deleting, setDeleting] = useState(false);
+  /** Where that form is listed, and whether its menu shows the folders there. */
+  const [group, setGroup] = useState<Group | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [placeProblem, setPlaceProblem] = useState("");
+  const [opened, setOpened] = useState(lastOpened);
+  /** The folder whose menu is open, or was last. */
+  const [folder, setFolder] = useState<Folder | null>(null);
+  /** What is asked about folders. A new one can be for the chosen form. */
+  const [asking, setAsking] = useState<{ what: "new"; groups: Group[]; place: string; form?: ListedForm } | { what: "rename" | "delete"; folder: Folder } | null>(null);
+  /** The button that opened the form's menu. */
+  const opener = useRef<HTMLButtonElement>(null);
+  const folderMenu = useRef<HTMLDivElement>(null);
   const { copy, copying, problem, forget } = useCopyForm();
   const menu = useRef<HTMLDivElement>(null);
   const filterMenu = useRef<HTMLDivElement>(null);
@@ -283,6 +392,38 @@ export function DashboardShell({
   const search = useRef<HTMLInputElement>(null);
   /** What the last page listed, until this page's own list arrives. */
   const kept = lastForms?.email === user.email ? lastForms.sidebar : null;
+  const unfold = (key: string, open: boolean) => setOpened((now) => ({ ...now, [key]: open }));
+  useEffect(() => {
+    lastOpened = opened;
+  }, [opened]);
+  /** Shows the folders in the form's menu, which then has another size. */
+  function chooseFolder() {
+    flushSync(() => setMoving(true));
+    under(opener.current!, menu.current!, 0);
+    menu.current!.querySelector("button")?.focus();
+  }
+  /** Archives the chosen form or takes it back, or moves it. */
+  async function place(change: { archived?: boolean; folderId?: string | null }) {
+    setPlacing(true);
+    setPlaceProblem("");
+    const res = await api(`/api/forms/${chosen!.id}/place`, "PATCH", change);
+    setPlacing(false);
+    if (!res.ok) return setPlaceProblem(res.error);
+    menu.current?.hidePopover();
+    if (change.folderId) unfold(change.folderId, true);
+    router.refresh();
+  }
+  async function makeFolder(name: string, orgId: string, form?: ListedForm) {
+    const made = await api<{ id: string }>("/api/folders", "POST", { name, orgId: orgId || null });
+    if (!made.ok) return made.error;
+    router.refresh();
+    unfold(made.data.id, true);
+    if (!form) return;
+    const moved = await api(`/api/forms/${form.id}/place`, "PATCH", { folderId: made.data.id });
+    router.refresh();
+    // The folder is there, so trying again here would make a second one.
+    if (!moved.ok) return `The folder was made, but the form couldn't be moved to it. ${moved.error}`;
+  }
   const list: ListProps = {
     query,
     path,
@@ -292,13 +433,25 @@ export function DashboardShell({
       flushSync(() => setChoices(offered));
       under(event.currentTarget, filterMenu.current!, 0);
     },
-    onMore(event, form) {
+    opened,
+    onOpen: unfold,
+    onFolder(event, next) {
+      if (folder?.id !== next.id && folderMenu.current!.matches(":popover-open")) event.preventDefault();
+      flushSync(() => setFolder(next));
+      under(event.currentTarget, folderMenu.current!, 0);
+    },
+    onNewFolder: (groups, place) => setAsking({ what: "new", groups, place }),
+    onMore(event, form, where) {
       // Open for another form, it stays open and moves here.
       if (chosen?.id !== form.id && menu.current!.matches(":popover-open")) event.preventDefault();
       flushSync(() => {
         setChosen(form);
+        setGroup(where);
+        setMoving(false);
+        setPlaceProblem("");
         forget();
       });
+      opener.current = event.currentTarget;
       under(event.currentTarget, menu.current!, 0);
     },
   };
@@ -440,8 +593,8 @@ export function DashboardShell({
           <section className={styles.list} aria-label="Forms">
             <div className={styles.listTop}>
               <h2>Your forms</h2>
-              <Suspense fallback={kept && <Filter sidebar={kept} {...list} />}>
-                <FreshFilter arriving={forms} {...list} />
+              <Suspense fallback={kept && <Tools sidebar={kept} {...list} />}>
+                <FreshTools arriving={forms} {...list} />
               </Suspense>
             </div>
             {/* This is what scrolls, so it stays while the forms in it are replaced by newer ones. */}
@@ -483,17 +636,83 @@ export function DashboardShell({
           </div>
         </aside>
       )}
-      <div ref={menu} id="form-menu" popover="auto" data-theme="light" className={menuStyles.menu}>
-        <button type="button" disabled={copying} onClick={() => copy(chosen!.id)}>
-          <Phosphor name="copy-simple" /> {copying ? "Copying…" : "Make a copy"}
-        </button>
-        {chosen?.canDelete && <MenuItem icon="trash" label="Delete" danger onPick={() => setDeleting(true)} />}
-        {problem && (
+      <div ref={menu} id="form-menu" popover="auto" data-theme="light" className={`${menuStyles.menu} ${styles.choices}`}>
+        {moving && group && chosen ? (
+          <>
+            {[{ id: null, name: "No folder" }, ...group.folders].map(({ id, name }) => {
+              const here = id === (group.folders.some((one) => one.id === chosen.folderId) ? chosen.folderId : null);
+              return (
+                <button key={id} type="button" aria-pressed={here} disabled={placing} onClick={() => (here ? menu.current!.hidePopover() : place({ folderId: id }))}>
+                  {id ? <Toned name="folder" /> : <Phosphor name="minus-circle" />}
+                  <span className={styles.name}>{name}</span>
+                  {here && <Icon name="check" />}
+                </button>
+              );
+            })}
+            <MenuItem icon={<Toned name="newFolder" />} label="New folder" onPick={() => setAsking({ what: "new", groups: [group], place: group.id, form: chosen })} />
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={copying} onClick={() => copy(chosen!.id)}>
+              <Phosphor name="copy-simple" /> {copying ? "Copying…" : "Make a copy"}
+            </button>
+            {/* In the archive, folders aren't shown. Taken out of it, a form is in its folder again. */}
+            {!chosen?.archived && (
+              <button type="button" onClick={chooseFolder}>
+                <Toned name="folder" /> Move to folder
+              </button>
+            )}
+            <button type="button" disabled={placing} onClick={() => place({ archived: !chosen!.archived })}>
+              <Toned name={chosen?.archived ? "unarchive" : "archive"} /> {chosen?.archived ? "Take out of archive" : "Archive"}
+            </button>
+            {chosen?.canDelete && <MenuItem icon="trash" label="Delete" danger onPick={() => setDeleting(true)} />}
+          </>
+        )}
+        {(problem || placeProblem) && (
           <p role="alert" className="max-w-56 text-bad">
-            {problem}
+            {problem || placeProblem}
           </p>
         )}
       </div>
+      <div ref={folderMenu} id="folder-menu" popover="auto" data-theme="light" className={menuStyles.menu}>
+        <MenuItem icon="pencil-simple" label="Rename" onPick={() => setAsking({ what: "rename", folder: folder! })} />
+        <MenuItem icon="trash" label="Delete folder" danger onPick={() => setAsking({ what: "delete", folder: folder! })} />
+      </div>
+      {asking?.what === "new" && (
+        <FolderDialog
+          title="New folder"
+          action="Create folder"
+          places={asking.groups.map(({ id, name }) => ({ id, label: id ? orgLabel(name) : "Personal" }))}
+          place={asking.place}
+          onSave={(name, orgId) => makeFolder(name, orgId, asking.form)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.what === "rename" && (
+        <FolderDialog
+          title="Rename folder"
+          action="Rename"
+          initial={asking.folder.name}
+          onSave={async (name) => {
+            const res = await api(`/api/folders/${asking.folder.id}`, "PATCH", { name });
+            if (!res.ok) return res.error;
+            router.refresh();
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+      {asking?.what === "delete" && (
+        <ConfirmDialog
+          title={`Delete “${asking.folder.name}”?`}
+          text="The forms in it are kept, and go back to the list without a folder."
+          action="Delete folder"
+          onConfirm={async () => {
+            const res = await api(`/api/folders/${asking.folder.id}`, "DELETE");
+            return res.ok ? undefined : res.error;
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
       <div ref={filterMenu} id="form-filter" popover="auto" data-theme="light" className={`${menuStyles.menu} ${styles.choices}`}>
         {choices.map(({ id, label, mark }) => (
           <button

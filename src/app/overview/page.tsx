@@ -25,7 +25,7 @@ const details = ({ stars, opens }: { stars: number; opens: number | null }) =>
 export default async function Overview() {
   const user = await requireUser();
   const { totals, forms, referrers } = await loadOverview(user.id);
-  const states = [totals.live && `${totals.live} live`, totals.drafts && plural(totals.drafts, "draft"), totals.closed && `${totals.closed} closed`].filter(Boolean).join(", ");
+  const states = [totals.live && `${totals.live} live`, totals.drafts && plural(totals.drafts, "draft"), totals.closed && `${totals.closed} closed`, totals.archived && `${totals.archived} archived`].filter(Boolean).join(", ");
   // Nothing yet is left out, and the number of forms alone says no more than the list does.
   const counts = [
     { label: "Forms", value: totals.forms, note: states },

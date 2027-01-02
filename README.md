@@ -33,6 +33,7 @@ One Forms turns a short description into a form you can share. Start from a temp
 - **Slack and Google Sheets:** each new response can go to a channel, a spreadsheet or both.
 - **Design and embedding:** themes, banners, and forms inside your own website.
 - **Insights:** how many people opened a form, when, and where they came from.
+- **Folders and an archive:** sort your forms, and put away the ones that are done.
 - **Organizations:** share forms with your team.
 - **Emails:** confirmations, new responses, invites and password resets.
 - **Blasts:** email everyone who answered a form, or one group of them.
@@ -133,6 +134,8 @@ scripts/          Cloudflare build script
 - **Design** sets a light or dark theme, a background and a banner. Uploaded banners are cropped in the browser and stored in Postgres. The picture for the form's link (`cover` in `src/lib/design.ts`) is made from the banner in the browser when the banner changes or Design is opened, unless the owner uploads their own. Until then the link shows the banner itself.
 - A **File upload** question takes one picture. The browser shrinks it to a JPEG of at most 400 KB and sends it before the response, so the answer is the picture's id. Pictures are stored in Postgres (`uploads`), served only to people who can read the form's responses, and deleted 40 days after the response (`UPLOAD_DAYS` in `src/lib/form.ts`). One that is never sent with a response is deleted after an hour. Nothing runs on a timer: old pictures are cleared whenever someone uploads a new one, and a picture past its date is never served. A form takes at most 500 pictures a day. All pictures together take at most 200 MB (set `UPLOADS_MAX_MB` to change that), so uploads can't fill the database. Of that, the forms one person made get half, and their pictures that were never sent with a response two fifths (a fifth on one form). One network can send 30 pictures an hour to a form and 60 to all forms. Two hours' worth of that, sent close together, still stays below those shares, as long as `UPLOADS_MAX_MB` is 200 or more.
 - With **Keep the original file** (`original`) that question takes a file of up to 4 MB and stores it unchanged, for as long as the response. The server goes by what is in the file, not by its name (`src/lib/file-kind.ts`), and files are always downloaded, never opened on the site. They take at most half of the space for uploads, and a quarter for the forms one person made (`FILE_SHARES`).
+
+- **Folders and the archive** only change where a form is listed (`src/lib/folders.ts`): an archived form that is live still takes responses. A folder belongs to one person or to one organization, and a form leaves its folder when it goes to or leaves an organization. Everyone who can change a form can move and archive it.
 
 ### GitHub star checks
 

@@ -232,6 +232,6 @@ export async function removeMember(orgId: string, userId: string, byOwner: boole
     const [still] = await db.select({ role: orgMembers.role }).from(orgMembers).where(and(eq(orgMembers.orgId, orgId), eq(orgMembers.userId, userId)));
     return still?.role === "owner" && !byOwner ? NOT_THEIRS : LAST_OWNER;
   }
-  await db.update(forms).set({ orgId: null }).where(and(eq(forms.orgId, orgId), eq(forms.ownerId, userId)));
+  await db.update(forms).set({ orgId: null, folderId: null }).where(and(eq(forms.orgId, orgId), eq(forms.ownerId, userId)));
   await renewInviteLink(orgId);
 }

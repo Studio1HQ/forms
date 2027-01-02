@@ -31,9 +31,11 @@ export async function copyForm(form: Form, ownerId: string, orgId: string | null
     const closed = endedBy({ doc, responses: 0 }) === "date";
     // The database refuses half an emoji, so a name isn't cut inside one.
     const title = `Copy of ${doc.title}`.slice(0, 200).replace(/[\uD800-\uDBFF]$/, "");
+    // Beside the first form, if it is in the same list.
+    const folderId = orgId === form.orgId && (orgId || ownerId === form.ownerId) ? form.folderId : null;
     const [copy] = await tx
       .insert(forms)
-      .values({ ownerId, orgId, slug: newSlug(), suggestions: form.suggestions, doc: normalizeDoc({ ...doc, title, closes: closed ? closes : { at, ...closes } }) })
+      .values({ ownerId, orgId, folderId, slug: newSlug(), suggestions: form.suggestions, doc: normalizeDoc({ ...doc, title, closes: closed ? closes : { at, ...closes } }) })
       .returning();
     if (pictures.length) {
       const pairs = sql.join(pictures.map(({ from, to }) => sql`(${from}::uuid, ${to}::uuid)`), sql`, `);

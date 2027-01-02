@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { FormDoc, StoredAnswer } from "@/lib/form";
 // A relative path, because drizzle-kit reads this file too and doesn't know "@/".
 import { LINK_ROLES, ROLES } from "../lib/roles";
@@ -160,6 +161,19 @@ export const orgInvites = pgTable(
   (t) => [primaryKey({ columns: [t.orgId, t.email] }), index("org_invites_email_idx").on(t.email)],
 );
 
+/** Folders that sort the list of forms. Each belongs to one person, for their own forms, or to an organization, for everyone in it. */
+export const folders = pgTable(
+  "folders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    orgId: uuid("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("folders_user_idx").on(t.userId), index("folders_org_idx").on(t.orgId), check("folders_one_owner", sql`num_nonnulls(${t.userId}, ${t.orgId}) = 1`)],
+);
+
 export const forms = pgTable(
   "forms",
   {
@@ -168,6 +182,10 @@ export const forms = pgTable(
     ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     /** The organization it was put in, if any. */
     orgId: uuid("org_id").references(() => orgs.id, { onDelete: "set null" }),
+    /** Its folder in the list. Cleared when the form goes to or leaves an organization. */
+    folderId: uuid("folder_id").references(() => folders.id, { onDelete: "set null" }),
+    /** When it was put in the archive. That only changes where it is listed: a live form can still be answered. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     slug: text("slug").notNull().unique(),
     status: text("status", { enum: ["draft", "live", "closed"] }).notNull().default("draft"),
     doc: jsonb("doc").$type<FormDoc>().notNull(),
@@ -183,7 +201,7 @@ export const forms = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("forms_owner_idx").on(t.ownerId), index("forms_org_idx").on(t.orgId)],
+  (t) => [index("forms_owner_idx").on(t.ownerId), index("forms_org_idx").on(t.orgId), index("forms_folder_idx").on(t.folderId)],
 );
 
 /** People the owner lets see a form's responses. */
